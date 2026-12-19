@@ -539,7 +539,7 @@ branch = "main"
             self.assertTrue(delete_response.json["deleted"])
             self.assertFalse((root / "content/posts/2026-12-17-working-draft.txt").exists())
             rebuilt_posts = client.get("/posts")
-            self.assertIn(b"Deleted 'working-draft'", rebuilt_posts.data)
+            self.assertIn(b"Deleted &#39;working-draft&#39;", rebuilt_posts.data)
             self.assertNotIn(b'data-post-title="Working draft"', rebuilt_posts.data)
             release_site = (root / "release/index.html").read_text(encoding="utf-8")
             self.assertNotIn("working-draft", release_site)

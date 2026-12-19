@@ -24,6 +24,7 @@
       <nav class="app-nav" aria-label="Folio pages">
         <a href="/">New post</a>
         <a href="/posts">Browse existing posts</a>
+        <a href="/submissions">Submissions</a>
         <a href="/media">Media audit</a>
         <a href="/settings" aria-current="page">Settings</a>
       </nav>
@@ -89,6 +90,22 @@
 
         <fieldset>
           <legend>Blog appearance</legend>
+          <input type="hidden" name="show_submit_link_submitted" value="1">
+          <label class="toggle-switch" for="settings-show-submit-link">
+            <input
+              id="settings-show-submit-link"
+              class="toggle-switch-input"
+              name="show_submit_link"
+              type="checkbox"
+              role="switch"
+              {% if settings.show_submit_link %}checked{% endif %}
+            >
+            <span class="toggle-switch-track" aria-hidden="true">
+              <span class="toggle-switch-thumb"></span>
+            </span>
+            <span class="toggle-switch-label">Show Submit link in site header</span>
+          </label>
+          <p>The form page remains available at <code>submit.html</code> when this link is hidden.</p>
           <input type="hidden" name="dark_mode_submitted" value="1">
           <label class="toggle-switch" for="settings-blog-dark-mode">
             <input
@@ -109,6 +126,9 @@
 
         <fieldset>
           <legend>Cloudflare Pages</legend>
+          <label for="submissions-database">Submissions D1 database</label>
+          <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64">
+          <p>The local Submissions page reads this database through Wrangler.</p>
           <label>
             <input
               id="pages-enabled"

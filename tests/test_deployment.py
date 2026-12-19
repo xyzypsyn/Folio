@@ -24,6 +24,7 @@ class DeploymentTests(unittest.TestCase):
             json.dumps({"assets": [], "last_allocated_id": 0}),
             encoding="utf-8",
         )
+
         (root / "config.toml").write_text(
             """[site]
 title = "Test journal"
@@ -43,6 +44,23 @@ branch = "main"
 """,
             encoding="utf-8",
         )
+
+    def test_submit_header_link_follows_site_setting(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.make_project(root)
+            build(root)
+            output = root / "release/site/index.html"
+            self.assertNotIn('href="./submit.html">Submit</a>', output.read_text(encoding="utf-8"))
+            config_path = root / "config.toml"
+            config_path.write_text(
+                config_path.read_text(encoding="utf-8").replace(
+                    'title = "Test journal"', 'title = "Test journal"\nshow_submit_link = true'
+                ),
+                encoding="utf-8",
+            )
+            build(root)
+            self.assertIn('href="./submit.html">Submit</a>', output.read_text(encoding="utf-8"))
 
     def test_builds_configured_output_and_calls_wrangler_with_explicit_target(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

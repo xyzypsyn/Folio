@@ -13,6 +13,7 @@ from .config import load_config, output_directory
 from .deployment import validate_pages_target
 from .frontmatter import SourceError
 from .site_branding import LOGO_SOURCE
+from .submissions import DATABASE_NAME, submission_database
 
 
 def _read_config_document(config_path: Path):
@@ -80,6 +81,9 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     dark_mode = site.get("dark_mode", False)
     if not isinstance(dark_mode, bool):
         raise SourceError("config.toml: site.dark_mode must be a boolean")
+    show_submit_link = site.get("show_submit_link", False)
+    if not isinstance(show_submit_link, bool):
+        raise SourceError("config.toml: site.show_submit_link must be a boolean")
     if not isinstance(paths, dict):
         raise SourceError("config.toml: project requires a [paths] table")
     if not isinstance(deploy, dict):
@@ -94,7 +98,9 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "project_name": deploy.get("project_name", ""),
         "branch": deploy.get("branch", ""),
         "dark_mode": dark_mode,
+        "show_submit_link": show_submit_link,
         "has_logo": (project_root / LOGO_SOURCE).is_file(),
+        "submissions_database": submission_database(project_root),
     }
 
 
@@ -122,6 +128,8 @@ def save_project_settings(
     email: str | None = None,
     phone: str | None = None,
     dark_mode: bool | None = None,
+    show_submit_link: bool | None = None,
+    submissions_database: str | None = None,
 ) -> dict[str, Any]:
     root = project_root.resolve()
     config_path = root / "config.toml"
@@ -139,6 +147,10 @@ def save_project_settings(
         ):
             raise SourceError("Site title must contain 1 to 120 characters")
         site_title = site_title.strip()
+
+    if submissions_database is not None:
+        if not DATABASE_NAME.fullmatch(submissions_database):
+            raise SourceError("D1 database name must contain 1 to 64 letters, digits, hyphens, or underscores")
 
     contacts: dict[str, str | None] = {}
     for key, value, limit in (("email", email, 254), ("phone", phone, 40)):
@@ -184,6 +196,12 @@ def save_project_settings(
             raise SourceError("config.toml: project requires a [site] table")
         site_table["dark_mode"] = bool(dark_mode)
 
+    if show_submit_link is not None:
+        site_table = document.get("site")
+        if not isinstance(site_table, Table):
+            raise SourceError("config.toml: project requires a [site] table")
+        site_table["show_submit_link"] = bool(show_submit_link)
+
     if site_title is not None:
         site_table = document.get("site")
         if not isinstance(site_table, Table):
@@ -204,6 +222,14 @@ def save_project_settings(
     if not isinstance(paths_table, Table):
         raise SourceError("config.toml: project requires a [paths] table")
     paths_table["output"] = output
+    if submissions_database is not None:
+        submissions_table = document.get("submissions")
+        if submissions_table is None:
+            submissions_table = tomlkit.table()
+            document["submissions"] = submissions_table
+        if not isinstance(submissions_table, Table):
+            raise SourceError("config.toml: submissions must be a table")
+        submissions_table["database"] = submissions_database
     _write_config_document(root, config_path, document)
 
     return project_settings(root)

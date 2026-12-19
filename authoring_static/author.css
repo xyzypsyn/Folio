@@ -166,6 +166,30 @@ h3 {
   background: var(--surface-raised);
 }
 
+.submission-record h2 {
+  margin-top: 0;
+}
+
+.submission-record dl > div {
+  margin: 0.85rem 0;
+}
+
+.submission-record dt {
+  font-weight: 700;
+}
+
+.submission-record dd {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.submission-pagination {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
 fieldset {
   min-width: 0;
   margin: 1rem 0;

@@ -205,7 +205,8 @@ Build or deploy afterward to update the published files.
 
 ### Receive visitor submissions
 
-The generated site includes `submit.html` and a **Submit** link in the header.
+The generated site includes `submit.html`. The **Submit** header link is off
+by default and can be enabled under Blog appearance in Settings.
 The form collects a name or an Anonymous selection, plus optional contact details,
 social links, other links, and a message. The message limit is 4,000 characters, and the
 endpoint accepts at most 16 KiB per submission. It accepts one submission per
@@ -215,8 +216,8 @@ Before deploying the form, create a D1 database with Wrangler, then run the
 schema against it:
 
 ```bash
-wrangler d1 create author-submissions
-wrangler d1 execute author-submissions --remote --file=migrations/0001_submissions.sql
+wrangler d1 create folio-submissions
+wrangler d1 execute folio-submissions --remote --file=/path/to/folio/migrations/0001_submissions.sql
 ```
 
 Bind the database to
@@ -226,7 +227,10 @@ Redeploy after adding the binding and secret. The existing Wrangler deployment
 will include the project-root `functions/api/submit.js` Pages Function.
 Without both settings, the endpoint returns a configuration error.
 
-Responses can be read in the Cloudflare D1 dashboard or with Wrangler. The
+Open **Submissions** in the local Folio editor to read the latest 50 records at
+a time. This view uses your Wrangler login to query the remote D1 database.
+Set its name in Settings if you chose a name other than `folio-submissions`.
+Responses can also be read in the Cloudflare D1 dashboard or with Wrangler. The
 database stores names, contact details, links, messages, and submission times.
 Review and delete records there as needed. This first version does not accept
 file uploads.

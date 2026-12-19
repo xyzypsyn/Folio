@@ -12,6 +12,22 @@ from src.site_settings import project_settings, save_project_settings, save_site
 
 
 class SiteSettingsTests(unittest.TestCase):
+    def test_submit_link_is_off_by_default_and_can_be_enabled(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            self.assertFalse(project_settings(root)["show_submit_link"])
+            saved = save_project_settings(
+                root,
+                output="build",
+                pages_enabled=False,
+                project_name="",
+                branch="",
+                show_submit_link=True,
+            )
+            self.assertTrue(saved["show_submit_link"])
+            config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
+            self.assertTrue(config["site"]["show_submit_link"])
+
     def test_logo_generates_header_image_and_icons(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))

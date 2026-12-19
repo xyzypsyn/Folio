@@ -15,7 +15,7 @@
   <body>
     <header class="site-header">
       <a class="site-title" href="./">{{ site.title }}</a>
-      <a class="site-submit-link" href="./submit.html">Submit</a>
+      {% if show_submit_link %}<a class="site-submit-link" href="./submit.html">Submit</a>{% endif %}
       {% if site.email or site.phone %}
       <nav class="site-contact" aria-label="Contact">
         {% if site.email %}

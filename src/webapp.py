@@ -9,6 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from jinja2 import select_autoescape
 from flask import (
     Flask,
     abort,
@@ -43,6 +44,7 @@ from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import parse_post, render_markdown
 from .site_settings import project_settings, save_project_settings, save_site_dark_mode
 from .site_branding import LOGO_SOURCE, save_logo
+from .submissions import list_submissions, submission_database
 from .workspaces import APPLICATION_ROOT
 from .youtube import extract_youtube_video_id
 
@@ -128,6 +130,7 @@ def create_app(project_root: Path) -> Flask:
         static_folder=str(APPLICATION_ROOT / "authoring_static"),
         static_url_path="/authoring-static",
     )
+    app.jinja_env.autoescape = select_autoescape(("html", "htm", "xml", "xhtml", "svg", "jinja"))
     app.secret_key = secrets.token_bytes(32)
     app.config.update(
         TRUSTED_HOSTS=["127.0.0.1", "localhost"],
@@ -289,6 +292,31 @@ def create_app(project_root: Path) -> Flask:
             settings=settings,
         )
 
+    @app.get("/submissions")
+    def submissions_page():
+        try:
+            page = int(request.args.get("page", "1"))
+            if page < 1 or page > 10000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        try:
+            database_name = submission_database(project_root)
+            records, has_next = list_submissions(project_root, page)
+            error = None
+        except SourceError as exc:
+            database_name = ""
+            records, has_next, error = [], False, str(exc)
+        return render_template(
+            "submissions.html.jinja",
+            project_root=project_root,
+            database_name=database_name,
+            records=records,
+            page=page,
+            has_next=has_next,
+            error=error,
+        )
+
     @app.post("/api/settings/pages-projects")
     def refresh_pages_projects():
         origin = request.headers.get("Origin")
@@ -318,6 +346,10 @@ def create_app(project_root: Path) -> Flask:
                 dark_mode: bool | None = request.form.get("dark_mode") in {"on", "true", "1"}
             else:
                 dark_mode = None
+            if "show_submit_link_submitted" in request.form or "show_submit_link" in request.form:
+                show_submit_link: bool | None = request.form.get("show_submit_link") in {"on", "true", "1"}
+            else:
+                show_submit_link = None
             settings = save_project_settings(
                 project_root,
                 output=request.form.get("output", ""),
@@ -328,6 +360,8 @@ def create_app(project_root: Path) -> Flask:
                 email=request.form.get("email"),
                 phone=request.form.get("phone"),
                 dark_mode=dark_mode,
+                show_submit_link=show_submit_link,
+                submissions_database=request.form.get("submissions_database"),
             )
             logo_upload = request.files.get("logo")
             if logo_upload and logo_upload.filename:

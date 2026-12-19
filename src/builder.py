@@ -229,6 +229,9 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
             loader=FileSystemLoader(templates_dir),
             autoescape=select_autoescape(("html", "xml")),
         )
+        show_submit_link = config["site"].get("show_submit_link", False)
+        if not isinstance(show_submit_link, bool):
+            raise SourceError("config.toml: site.show_submit_link must be a boolean")
         has_logo = render_logo_assets(project_root, temporary_dir)
         template = environment.get_template("index.html.jinja")
         initial_posts = enriched_posts[:INITIAL_POST_COUNT]
@@ -241,6 +244,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
         rendered = template.render(
             site=config["site"],
             has_logo=has_logo,
+            show_submit_link=show_submit_link,
             posts=initial_posts,
             archive_mode=False,
             next_page=archive_names[0] if archive_names else None,
@@ -255,6 +259,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
             archive = template.render(
                 site=config["site"],
                 has_logo=has_logo,
+                show_submit_link=show_submit_link,
                 posts=chunk,
                 archive_mode=True,
                 next_page=(

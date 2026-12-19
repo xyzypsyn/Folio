@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Submissions — Folio</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <h1>Submissions</h1>
+          <p class="header-subtitle">Private submissions from the site.</p>
+        </div>
+        <div class="workspace-meta" aria-label="Workspace status">
+          <span class="meta-chip">Project: <code>{{ project_root }}</code></span>
+        </div>
+      </div>
+      <nav class="app-nav" aria-label="Folio pages">
+        <a href="/">New post</a>
+        <a href="/posts">Browse existing posts</a>
+        <a href="/submissions" aria-current="page">Submissions</a>
+        <a href="/media">Media audit</a>
+        <a href="/settings">Settings</a>
+      </nav>
+    </header>
+    <main id="main-content" class="narrow-main">
+      {% if error %}
+      <p class="status-banner" data-state="error" role="alert">{{ error }}</p>
+      {% else %}
+      <p>Database <code>{{ database_name }}</code></p>
+      {% if records %}
+      {% for record in records %}
+      <article class="panel-card submission-record">
+        <h2>{{ record.fields.name or "Anonymous" }}</h2>
+        <p><time datetime="{{ record.created_at }}">{{ record.created_at }}</time></p>
+        <dl>
+          {% for label, key in [
+            ("Message", "message"), ("Email", "email"), ("Phone", "phone"),
+            ("Website", "website"), ("Instagram", "instagram"), ("TikTok", "tiktok"),
+            ("YouTube", "youtube"), ("Facebook", "facebook"), ("X", "x"),
+            ("Bluesky", "bluesky"), ("Substack", "substack"), ("Discord", "discord"),
+            ("Discord invite code", "discord_invite"), ("Telegram", "telegram"),
+            ("WhatsApp", "whatsapp"), ("Reddit", "reddit"), ("Signal", "signal"),
+            ("Spotify", "spotify"), ("Other links", "other_links")
+          ] %}
+          {% if record.fields.get(key) %}
+          <div><dt>{{ label }}</dt><dd>{{ record.fields[key] }}</dd></div>
+          {% endif %}
+          {% endfor %}
+        </dl>
+      </article>
+      {% endfor %}
+      {% else %}
+      <p>No submissions on this page.</p>
+      {% endif %}
+      <nav class="submission-pagination" aria-label="Submission pages">
+        {% if page > 1 %}<a href="/submissions?page={{ page - 1 }}">Newer</a>{% endif %}
+        {% if has_next %}<a href="/submissions?page={{ page + 1 }}">Older</a>{% endif %}
+      </nav>
+      {% endif %}
+    </main>
+  </body>
+</html>
