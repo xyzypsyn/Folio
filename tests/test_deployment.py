@@ -112,7 +112,11 @@ branch = "main"
                 returncode=0,
                 stdout=json.dumps(
                     [
-                        {"Project Name": "zeta", "Git Provider": "github"},
+                        {
+                            "Project Name": "zeta",
+                            "Git Provider": "github",
+                            "Production Branch": "main",
+                        },
                         {"Project Name": "alpha", "Git Provider": "github"},
                         {"name": "legacy", "production_branch": "production"},
                     ]

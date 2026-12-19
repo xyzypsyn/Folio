@@ -56,6 +56,7 @@ items:
     file: 00002.mp3
   - type: document
     title: Long form
+    description: Read the full article.
     file: 00003.html
   - type: document
     title: Plain text form
@@ -172,11 +173,19 @@ Draft details.
             self.assertNotIn("<figcaption>", output)
             self.assertIn('<dialog class="lightbox" id="lightbox"', output)
             self.assertNotIn('href="./vv/00003.html" download', output)
-            self.assertIn("<h3>Embedded document</h3>", output)
-            self.assertIn("Rendered content.", output)
+            self.assertIn(
+                'href="./vv/00003.html" target="_blank" rel="noopener noreferrer">'
+                'Long form</a>',
+                output,
+            )
+            self.assertIn("Read the full article.", output)
+            self.assertNotIn("Rendered content.", output)
             self.assertNotIn("bad()", output)
             self.assertIn("<strong>Plain text body</strong>", output)
-            self.assertFalse((root / "build/vv/00003.html").exists())
+            self.assertEqual(
+                (root / "build/vv/00003.html").read_bytes(),
+                (root / "content/media/vv/00003.html").read_bytes(),
+            )
             self.assertFalse((root / "build/vv/00004.txt").exists())
             self.assertTrue((root / "build/vv/00001.png").is_file())
             self.assertTrue((root / "build/vv/00002.mp3").is_file())
