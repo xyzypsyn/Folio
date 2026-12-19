@@ -14,7 +14,6 @@ from .media import load_manifest
 from .parser import (
     MEDIA_FILENAME_PATTERN,
     parse_post,
-    render_document_html,
     render_markdown,
 )
 
@@ -196,7 +195,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
                     subitem.kind == "audio"
                     or (
                         subitem.kind == "document"
-                        and subitem.filename.lower().endswith(".pdf")
+                        and subitem.filename.lower().endswith((".pdf", ".html"))
                     )
                 )
                 else []
@@ -212,10 +211,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
         for post in posts_to_render:
             enriched_subitems = []
             for subitem in post.subitems:
-                if subitem.kind == "document" and subitem.filename.lower().endswith(".html"):
-                    document_html = render_document_html(references[subitem.filename])
-                    enriched_subitems.append(replace(subitem, text_html=document_html))
-                elif subitem.kind == "document" and subitem.filename.lower().endswith(".txt"):
+                if subitem.kind == "document" and subitem.filename.lower().endswith(".txt"):
                     text = references[subitem.filename].read_text(encoding="utf-8")
                     enriched_subitems.append(replace(subitem, text_html=render_markdown(text)))
                 else:

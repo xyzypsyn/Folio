@@ -10,9 +10,11 @@ while remaining a normal page link when JavaScript is unavailable. Posts
 contain ordered subitems rendered through shared templates and a stylesheet.
 A local `z.js` script also adds the image lightbox.
 
-Implemented subitems are text, image gallery, MP3 audio, document content, and
-YouTube video embeds. HTML and TXT documents are rendered inside their post
-subitem; PDF documents remain document links. YouTube embeds use the
+Implemented subitems are text, image gallery, MP3 audio, documents, and
+YouTube video embeds. HTML documents are copied as numbered media files and
+linked from the post to open in a new tab; each may have an optional link title
+and description. TXT documents are rendered inside their post subitem, while
+PDF documents remain document links. YouTube embeds use the
 `youtube-nocookie.com` privacy-enhanced domain; users manage upload and
 visibility in YouTube separately. Public local serving is out of scope. The
 local browser-based Author app creates source records and previews the build.
@@ -81,8 +83,8 @@ Supported item types:
 - `gallery`: ordered list of images with per-image alt text.
 - `audio`: one `.mp3` rendered using native browser controls.
 - `document`: a `.txt`, `.pdf`, or `.html` file. TXT is Markdown-rendered as
-  subitem content, HTML is rendered as sanitized subitem content, and PDF is
-  linked from the post.
+  subitem content. PDF is linked from the post. HTML is linked to open in a
+  new tab and supports optional `title` and `description` fields.
 - `youtube`: a YouTube video ID. The builder emits a responsive iframe using
   `https://www.youtube-nocookie.com/embed/<id>`; unlisted visibility is
   configured in YouTube, not by the site.

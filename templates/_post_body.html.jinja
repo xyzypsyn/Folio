@@ -4,7 +4,7 @@
   {% endif %}
   {% for item in post.subitems %}
   <section class="subitem subitem--{{ item.kind }}">
-    {% if item.title %}
+    {% if item.title and not (item.kind == "document" and item.filename.endswith(".html")) %}
     <h2 class="subitem-title">{{ item.title }}</h2>
     {% endif %}
     {% if item.kind == "text" %}
@@ -40,10 +40,14 @@
         allowfullscreen></iframe>
     </div>
     {% elif item.kind == "document" %}
-      {% if item.filename.endswith(".html") or item.filename.endswith(".txt") %}
+      {% if item.filename.endswith(".html") %}
+    <a class="download-link" href="{{ media_prefix }}{{ item.filename }}" target="_blank" rel="noopener noreferrer">{{ item.title or "Open HTML document" }}</a>
+        {% if item.description %}<p class="document-description">{{ item.description }}</p>{% endif %}
+      {% elif item.filename.endswith(".txt") %}
     <div class="document-content">{{ item.text_html | safe }}</div>
       {% else %}
     <a class="download-link" href="{{ media_prefix }}{{ item.filename }}" target="_blank" rel="noopener">Open document</a>
+        {% if item.description %}<p class="document-description">{{ item.description }}</p>{% endif %}
       {% endif %}
     {% endif %}
   </section>

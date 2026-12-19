@@ -4,7 +4,7 @@
   line-height: 1.5;
   background: Canvas;
   color: CanvasText;
-  --page-width: 50rem;
+  --page-width: 70rem;
   --muted: color-mix(in srgb, CanvasText 68%, Canvas);
   --rule: color-mix(in srgb, CanvasText 18%, transparent);
   --rule-strong: color-mix(in srgb, CanvasText 34%, transparent);
@@ -29,7 +29,7 @@
 }
 
 body {
-  width: min(92%, var(--page-width));
+  width: min(94%, var(--page-width));
   margin: 0 auto;
   padding: 1rem 0 2rem;
 }

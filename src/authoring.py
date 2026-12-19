@@ -167,6 +167,14 @@ def _allocate_media(
     else:
         expected_kind = "audio" if kind == "audio" else "document"
         item_copy["file"] = assign(item.get("path"), expected_kind)
+        if kind == "document":
+            description = item.get("description", "")
+            if description is None:
+                description = ""
+            if not isinstance(description, str):
+                raise SourceError("document 'description' must be a string")
+            if description.strip():
+                item_copy["description"] = description.strip()
 
     return item_copy, staged_assets, last_id
 
@@ -614,6 +622,14 @@ def update_post(
                 filename = imported["file"]
                 staged_assets.extend(staged)
             normalized = {"type": kind, "file": filename}
+            if kind == "document":
+                description = item.get("description", "")
+                if description is None:
+                    description = ""
+                if not isinstance(description, str):
+                    raise SourceError("document 'description' must be a string")
+                if description.strip():
+                    normalized["description"] = description.strip()
         else:
             raise SourceError(f"unsupported post item type: {kind}")
 

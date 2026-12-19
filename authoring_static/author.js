@@ -624,11 +624,23 @@
 
     const title = makeTextControl(block, "Item title (optional)", `item-title-${id}`);
     title.dataset.role = "item-title";
-    title.placeholder = "Optional heading for this block";
+    title.placeholder = kind === "document" ? "Optional link title" : "Optional heading for this block";
     title.addEventListener("input", markDirty);
     if (initialItem) title.value = initialItem.title || "";
 
     let primaryFocusTarget = title;
+
+    if (kind === "document") {
+      const description = makeTextControl(
+        block,
+        "Description (optional)",
+        `item-description-${id}`,
+      );
+      description.dataset.role = "item-description";
+      description.placeholder = "A short explanation shown under the link";
+      description.addEventListener("input", markDirty);
+      if (initialItem) description.value = initialItem.description || "";
+    }
 
     if (kind === "text") {
       const editor = addTextEditor(block, id);
@@ -1168,9 +1180,19 @@
       if (files.length) {
         const key = `asset-${fileIndex++}`;
         formData.append(key, files[0], files[0].name);
-        items.push({ type: kind, title, file_key: key });
+        items.push({
+          type: kind,
+          title,
+          description: block.querySelector('[data-role="item-description"]')?.value || "",
+          file_key: key,
+        });
       } else {
-        items.push({ type: kind, title, file: existing.dataset.file });
+        items.push({
+          type: kind,
+          title,
+          description: block.querySelector('[data-role="item-description"]')?.value || "",
+          file: existing.dataset.file,
+        });
       }
     }
 

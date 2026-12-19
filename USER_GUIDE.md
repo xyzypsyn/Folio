@@ -143,8 +143,9 @@ site is rebuilt after deletion. The CLI equivalent is
 Deleted media IDs remain reserved and are not reused.
 
 Text supports Markdown and sanitized formatted clipboard content. For galleries,
-add descriptive alt text for accessibility. Audio must be MP3. TXT and HTML
-documents are rendered as post content; PDFs are linked. YouTube items use the
+add descriptive alt text for accessibility. Audio must be MP3. TXT documents
+are rendered as post content; PDFs are linked. HTML documents open from a link
+in a new tab and can have an optional title and description. YouTube items use the
 privacy-enhanced `youtube-nocookie.com` embed, but still contact YouTube during
 playback. Unlisted videos can be watched by anyone with the link.
 

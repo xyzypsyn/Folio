@@ -288,7 +288,19 @@ def parse_items(value: object, source: Path) -> tuple[Subitem, ...]:
             )
         else:
             filename = _validate_media_filename(item.get("file"), source, "document")
-            subitems.append(Subitem(kind="document", title=title, filename=filename))
+            description = item.get("description", "")
+            if description is None:
+                description = ""
+            if not isinstance(description, str):
+                raise SourceError(f"{source}: document 'description' must be a string")
+            subitems.append(
+                Subitem(
+                    kind="document",
+                    title=title,
+                    description=description.strip(),
+                    filename=filename,
+                )
+            )
 
     return tuple(subitems)
 

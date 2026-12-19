@@ -18,6 +18,7 @@ class MediaReference:
 class Subitem:
     kind: str
     title: str
+    description: str = ""
     text_html: str = ""
     media: tuple[MediaReference, ...] = ()
     filename: str = ""

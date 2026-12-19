@@ -40,7 +40,7 @@ from .deployment import deploy_pages, list_pages_projects
 from .frontmatter import SourceError
 from .image_import import normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
-from .parser import parse_post, render_document_html, render_markdown
+from .parser import parse_post, render_markdown
 from .site_settings import project_settings, save_project_settings, save_site_dark_mode
 from .workspaces import APPLICATION_ROOT
 from .youtube import extract_youtube_video_id
@@ -432,12 +432,7 @@ def create_app(project_root: Path) -> Flask:
                 post = parse_post(source)
                 subitems = []
                 for item in post.subitems:
-                    if item.kind == "document" and item.filename.lower().endswith(".html"):
-                        item = replace(
-                            item,
-                            text_html=render_document_html(media_dir / item.filename),
-                        )
-                    elif item.kind == "document" and item.filename.lower().endswith(".txt"):
+                    if item.kind == "document" and item.filename.lower().endswith(".txt"):
                         item = replace(
                             item,
                             text_html=render_markdown(
@@ -707,13 +702,19 @@ def create_app(project_root: Path) -> Flask:
                                 {
                                     "type": item_type,
                                     "title": title,
+                                    "description": item.get("description", ""),
                                     "file": item["file"],
                                 }
                             )
                         else:
                             path = get_upload(item.get("file_key"), item_type)
                             normalized_items.append(
-                                {"type": item_type, "title": title, "path": path}
+                                {
+                                    "type": item_type,
+                                    "title": title,
+                                    "description": item.get("description", ""),
+                                    "path": path,
+                                }
                             )
                     elif item_type == "youtube":
                         video_id = extract_youtube_video_id(
