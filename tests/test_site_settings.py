@@ -1,13 +1,36 @@
 import tempfile
 import tomllib
 import unittest
+import io
 from pathlib import Path
 
+from PIL import Image
+
 from src.frontmatter import SourceError
+from src.site_branding import render_logo_assets, save_logo
 from src.site_settings import project_settings, save_project_settings, save_site_dark_mode
 
 
 class SiteSettingsTests(unittest.TestCase):
+    def test_logo_generates_header_image_and_icons(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            original = Image.new("RGB", (1800, 900), "red")
+            upload = io.BytesIO()
+            original.save(upload, format="JPEG")
+            upload.seek(0)
+            save_logo(root, upload)
+            output = root / "build"
+            output.mkdir()
+            self.assertTrue(render_logo_assets(root, output))
+            with Image.open(output / "logo.webp") as logo:
+                self.assertEqual(logo.size, (512, 256))
+            with Image.open(output / "favicon.ico") as icon:
+                self.assertIn(icon.size, {(16, 16), (32, 32), (48, 48)})
+            self.assertTrue((output / "favicon.png").is_file())
+            self.assertTrue((output / "apple-touch-icon.png").is_file())
+            self.assertTrue(project_settings(root)["has_logo"])
+
     def make_project(self, root: Path) -> Path:
         (root / "config.toml").write_text(
             """[site]

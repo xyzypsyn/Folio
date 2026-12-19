@@ -95,7 +95,7 @@
       }
       setMessage(
         "success",
-        "Settings saved to this site's config.toml. The site title and contact links appear after the next build or deployment.",
+        "Settings saved. Site identity changes appear after the next build or deployment.",
       );
     } catch (error) {
       setMessage("error", error.message || "Unable to save settings.");

@@ -60,6 +60,77 @@ button:focus-visible,
   text-decoration: none;
 }
 
+.site-submit-link {
+  font-weight: 600;
+}
+
+.site-logo {
+  width: auto;
+  height: 2.5rem;
+  max-width: min(35vw, 10rem);
+  object-fit: contain;
+  margin-left: auto;
+  align-self: center;
+}
+
+.submit-page {
+  width: min(100%, 42rem);
+}
+
+.submit-page h1 {
+  font-size: 1.5rem;
+}
+
+#submit-form,
+.submit-field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+#submit-form {
+  gap: 1rem;
+}
+
+.submit-field label {
+  font-weight: 600;
+}
+
+.submit-field input:not([type="checkbox"]),
+.submit-field textarea {
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+}
+
+.submit-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+}
+
+.submit-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.9rem;
+}
+
+.submit-button {
+  width: fit-content;
+  padding: 0.6rem 1.2rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: LinkText;
+  color: Canvas;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .site-contact {
   display: flex;
   align-items: baseline;
@@ -309,6 +380,15 @@ button:focus-visible,
   place-items: center;
 }
 
+.lightbox-viewport {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  place-items: center;
+}
+
 .lightbox-image {
   display: block;
   width: auto;
@@ -320,6 +400,26 @@ button:focus-visible,
   object-fit: contain;
 }
 
+.lightbox.is-zoomed .lightbox-stage {
+  padding: 0;
+}
+
+.lightbox.is-zoomed .lightbox-viewport {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.lightbox.is-zoomed .lightbox-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.lightbox.is-zoomed .lightbox-image {
+  max-width: none;
+  max-height: none;
+  user-select: none;
+}
+
 .lightbox-toolbar {
   position: absolute;
   inset: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) auto max(0.75rem, env(safe-area-inset-left));
@@ -327,6 +427,7 @@ button:focus-visible,
   align-items: center;
   justify-content: space-between;
   pointer-events: none;
+  z-index: 1;
 }
 
 .lightbox-toolbar-actions {
@@ -338,6 +439,7 @@ button:focus-visible,
 
 .lightbox-counter,
 .lightbox-close,
+.lightbox-zoom,
 .lightbox-nav {
   border: 0;
   border-radius: 999px;
@@ -351,6 +453,7 @@ button:focus-visible,
 }
 
 .lightbox-close,
+.lightbox-zoom,
 .lightbox-nav {
   display: grid;
   width: 2.6rem;
@@ -361,32 +464,17 @@ button:focus-visible,
 }
 
 .lightbox-close:hover,
+.lightbox-zoom:hover,
 .lightbox-nav:hover {
   background: rgb(0 0 0 / 78%);
 }
 
-.lightbox-open-original {
-  display: grid;
-  width: 2.6rem;
-  height: 2.6rem;
-  place-items: center;
-  border: 2px solid rgb(255 255 255 / 92%);
-  border-radius: 50%;
-  background: #c62828;
-  box-shadow: 0 1px 6px rgb(0 0 0 / 50%);
-  color: white;
-  font-size: 1.45rem;
-  font-weight: 700;
-  line-height: 1;
-  text-decoration: none;
+.lightbox-zoom {
+  font-size: 1.5rem;
   pointer-events: auto;
 }
 
-.lightbox-open-original:hover {
-  background: #e53935;
-}
-
-.lightbox-open-original:focus-visible {
+.lightbox-zoom:focus-visible {
   outline: 3px solid white;
   outline-offset: 3px;
 }
@@ -398,6 +486,7 @@ button:focus-visible,
 
 .lightbox-nav {
   position: absolute;
+  z-index: 1;
   top: 50%;
   transform: translateY(-50%);
   font-size: 1.8rem;

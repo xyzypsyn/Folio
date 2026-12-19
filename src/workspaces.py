@@ -29,14 +29,14 @@ def load_workspace_state(path: Path | None = None) -> dict[str, object]:
     try:
         value = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise SourceError(f"{state_path}: unable to read Author settings: {exc}") from exc
+        raise SourceError(f"{state_path}: unable to read Folio settings: {exc}") from exc
 
     if (
         not isinstance(value, dict)
         or type(value.get("version")) is not int
         or value.get("version") != WORKSPACE_STATE_VERSION
     ):
-        raise SourceError(f"{state_path}: unsupported or invalid Author settings format")
+        raise SourceError(f"{state_path}: unsupported or invalid Folio settings format")
 
     last_project = value.get("last_project")
     recent_projects = value.get("recent_projects")
@@ -123,7 +123,7 @@ def validate_author_project(project_root: Path) -> Path:
     missing = [*missing_directories, *missing_files]
     if missing:
         relatives = ", ".join(_relative_or_absolute(path, root) for path in missing)
-        raise SourceError(f"{root}: not an Author project; missing {relatives}")
+        raise SourceError(f"{root}: not a Folio project; missing {relatives}")
     return root
 
 
@@ -139,14 +139,14 @@ def initialize_author_project(
     source = application_root.resolve()
     if target == source or target in source.parents or source in target.parents:
         raise SourceError(
-            f"{target}: choose a site directory separate from the Author program directory"
+            f"{target}: choose a site directory separate from the Folio program directory"
         )
     if target.exists() and not target.is_dir():
         raise SourceError(f"{target}: site project path is not a directory")
     if target.is_dir() and any(target.iterdir()):
         raise SourceError(
             f"{target}: refusing to initialize a non-empty directory; "
-            "choose an empty directory or an existing Author project"
+            "choose an empty directory or an existing Folio project"
         )
 
     required_assets = ("templates", "static", "authoring_static")
@@ -157,7 +157,7 @@ def initialize_author_project(
         raise SourceError(
             f"{source}: cannot initialize a site; missing "
             + ", ".join(missing_assets)
-            + " from the Author program"
+            + " from the Folio program"
         )
 
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -238,7 +238,7 @@ def select_author_project(
     if setup and project_dir is not None:
         raise SourceError("--setup and --project-dir cannot be used together")
     if setup and not interactive:
-        raise SourceError("`author --setup` requires an interactive terminal")
+        raise SourceError("`folio --setup` requires an interactive terminal")
 
     state = load_workspace_state(state_file)
     if project_dir is not None:
@@ -273,7 +273,7 @@ def select_author_project(
             if not interactive:
                 raise SourceError(
                     "No current or remembered site project is available. "
-                    "Run `author --setup` or pass `--project-dir`."
+                    "Run `folio --setup` or pass `--project-dir`."
                 )
             selected = _validate_or_initialize(
                 _prompt_for_project(state, input_fn=input_fn, cwd=current),
@@ -306,7 +306,7 @@ def _prompt_for_project(
     recent_projects = state["recent_projects"]
     assert isinstance(recent_projects, list)
     if recent_projects:
-        print("Recent Author projects:")
+        print("Recent Folio projects:")
         for index, project in enumerate(recent_projects, start=1):
             print(f"  {index}. {project}")
         print("Enter a number to reopen one, or type another project path.")

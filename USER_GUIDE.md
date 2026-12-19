@@ -1,19 +1,19 @@
-# Author User Guide
+# Folio User Guide
 
-This guide explains how to install Author, keep a personal site outside the
+This guide explains how to install Folio, keep a personal site outside the
 program's GitHub repository, write and edit posts, build the site, and update
 the program. For the shortest setup, see [QUICKSTART.md](QUICKSTART.md).
 
 ## What runs where
 
-Author is a Python command-line program with a browser interface served only
+Folio is a Python command-line program with a browser interface served only
 on your own computer. It does not need a GitHub login or commit/push your
 source. It writes posts, media, revision snapshots, and build output only in
-the selected site project. If configured, Author can call Wrangler to deploy
+the selected site project. If configured, Folio can call Wrangler to deploy
 the built output to Cloudflare Pages after an explicit confirmation.
 
 The browser authoring interface loads its templates and scripts from the
-program checkout, so updating and restarting Author updates its controls.
+program checkout, so updating and restarting Folio updates its controls.
 Each site build refreshes the generated site's managed index template and
 `z.css`/`z.js` from the program checkout. Other project assets remain in the
 site project, and site-specific CSS belongs in `static/site-overrides.css`.
@@ -28,7 +28,7 @@ directories:
 
 Because the blog project has no `.git`, Git commands in the program directory
 cannot include its files in a push. A GitHub login on the computer does not
-cause Author to use that login.
+cause Folio to use that login.
 
 ## Install the program
 
@@ -46,12 +46,12 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -e .
 ```
 
-The editable install makes the `author` command use the code in this checkout.
+The editable install makes the `folio` command use the code in this checkout.
 If you already cloned the repository, use its existing directory instead of
 cloning again. If Python 3.12 is not installed but `python3 --version` reports
 3.12 or newer, use `python3` in the virtual-environment command.
 
-To make `author` available from any terminal directory without activating that
+To make `folio` available from any terminal directory without activating that
 virtual environment, install the checkout with pipx:
 
 ```bash
@@ -65,44 +65,44 @@ uses the source checkout, so program updates arrive through `git pull`.
 
 ## Create the separate blog project
 
-Give Author a new or empty directory and it creates the site structure there.
+Give Folio a new or empty directory and it creates the site structure there.
 It copies the templates and static assets, creates an empty posts/media area,
 and does not copy the program's `.git` directory or posts:
 
 ```bash
 mkdir -p "$HOME/blogs/f21p"
-"$HOME/apps/f21-author/.venv/bin/author" --project-dir "$HOME/blogs/f21p"
+"$HOME/apps/f21-author/.venv/bin/folio" --project-dir "$HOME/blogs/f21p"
 ```
 
-Author refuses to initialize a non-empty incompatible directory. Existing
-Author projects can be opened by passing their path with `--project-dir`.
+Folio refuses to initialize a non-empty incompatible directory. Existing
+Folio projects can be opened by passing their path with `--project-dir`.
 Selected projects are remembered in the user's XDG configuration directory;
-only project paths are stored there. On every build, Author updates the
+only project paths are stored there. On every build, Folio updates the
 program-managed `templates/index.html.jinja`, `static/z.css`, and `static/z.js`
-from the current checkout. If an old copy differs, Author saves it under
+from the current checkout. If an old copy differs, Folio saves it under
 `.author-managed-backups/` before replacing it. Put site-specific CSS in
 `static/site-overrides.css`; that file is preserved. To keep a fully custom
 index template and scripts, set `sync_program_assets = false` in the site's
 `[build]` table.
 
-Typing `author` opens a terminal menu by default. Choose **Open browser
-editor**, or start the GUI directly with `author --gui` / `author -g`:
+Typing `folio` opens a terminal menu by default. Choose **Open browser
+editor**, or start the GUI directly with `folio --gui` / `folio -g`:
 
 ```bash
-"$HOME/apps/f21-author/.venv/bin/author" --project-dir "$HOME/blogs/f21p" --gui
+"$HOME/apps/f21-author/.venv/bin/folio" --project-dir "$HOME/blogs/f21p" --gui
 ```
 
 It opens <http://127.0.0.1:8765/> and listens only on the local computer. Keep
 the terminal running while you use the app; press **Ctrl+C** in that terminal
 to stop it. To use another port, add `--port 8766`.
 
-If you launch `author` while your current directory is the program checkout, it
+If you launch `folio` while your current directory is the program checkout, it
 prefers the last remembered site rather than treating the source checkout as
-your blog. Use `author --setup` to choose or initialize another site.
+your blog. Use `folio --setup` to choose or initialize another site.
 
 ## Persistent browser settings
 
-Open **Settings** from the Author navigation. The page shows the current site
+Open **Settings** from the Folio navigation. The page shows the current site
 directory, lets you choose the generated output directory, and can enable
 Cloudflare Pages deployment. Choose **Load Pages projects from Wrangler** to
 populate the project selector and production branch from your Wrangler
@@ -113,9 +113,9 @@ Wrangler must be installed and logged in for project listing and deployment.
 The settings page only lists project names and branches. The separate Deploy
 button remains explicit and confirms before uploading. If the list is empty or
 fails, run `wrangler whoami` and `wrangler pages project list --json` in the
-terminal used to launch Author. Run `wrangler login` if `whoami` reports that
+terminal used to launch Folio. Run `wrangler login` if `whoami` reports that
 Wrangler is not authenticated. If Wrangler works in your terminal but not in
-Author, launch Author from that terminal so it inherits the same `PATH`.
+Folio, launch Folio from that terminal so it inherits the same `PATH`.
 Production branch means the branch selected for production in the Pages
 project settings (commonly `main`). Wrangler may only return project names; if
 the branch field is blank, enter the exact production branch from those
@@ -123,23 +123,23 @@ settings.
 
 ## Create and edit posts
 
-1. Add an optional title. Author suggests a slug from the title, or a
+1. Add an optional title. Folio suggests a slug from the title, or a
    date-and-time slug when the title is blank. Slugs must be unique and use
    lowercase letters, digits, and hyphens.
-2. Set the date and time. Author stores it in UTC.
+2. Set the date and time. Folio stores it in UTC.
 3. Keep the status as **Draft** while composing.
 4. Add and order text, image gallery, audio, document, or YouTube items.
 5. Save the post and use the local preview to review it.
 
 Use **Browse existing posts** to search, preview, or edit saved posts. Editing
-preserves the slug and existing media IDs. Author keeps recoverable post and
+preserves the slug and existing media IDs. Folio keeps recoverable post and
 manifest snapshots in `.author-history/`; the Revision history page can restore
 a saved version. Restoring a revision does not restore deleted media files.
 
 The **Delete post** button on the Browse page permanently removes that post,
 its media assets, and its saved revisions after confirmation. The published
 site is rebuilt after deletion. The CLI equivalent is
-`.venv/bin/author --project-dir "$HOME/blogs/f21p" delete my-post --yes`.
+`.venv/bin/folio --project-dir "$HOME/blogs/f21p" delete my-post --yes`.
 Deleted media IDs remain reserved and are not reused.
 
 Text supports Markdown and sanitized formatted clipboard content. For galleries,
@@ -154,43 +154,87 @@ MPO, and DNG (including iPhone ProRAW). BMP, TIFF, HEIC/HEIF, AVIF, MPO, and
 DNG are converted to WebP. For MPO and multi-image HEIF/HEIC files, the primary
 picture is used; animated or other multi-frame images are rejected. Image
 imports may be up to 150 MiB so large camera originals can be converted, while
-each published file must still fit the 25 MiB deployment limit. Author assigns
+each published file must still fit the 25 MiB deployment limit. Folio assigns
 media filenames and IDs.
 
-The Media audit page and `author media-audit` report missing, unregistered,
+The Media audit page and `folio media-audit` report missing, unregistered,
 unreferenced, or misowned media. The audit is non-destructive; it does not
 delete local media.
 
-## Use Author from the terminal
+## Use Folio from the terminal
 
 Run commands from the program checkout. Pass the blog path explicitly:
 
 ```bash
 cd "$HOME/apps/f21-author"
-.venv/bin/author --project-dir "$HOME/blogs/f21p" list
-.venv/bin/author --project-dir "$HOME/blogs/f21p" build
-.venv/bin/author --project-dir "$HOME/blogs/f21p" media-audit
+.venv/bin/folio --project-dir "$HOME/blogs/f21p" list
+.venv/bin/folio --project-dir "$HOME/blogs/f21p" build
+.venv/bin/folio --project-dir "$HOME/blogs/f21p" media-audit
 ```
 
 For structured editing, export a post to YAML, edit it, then import the
 changes:
 
 ```bash
-.venv/bin/author --project-dir "$HOME/blogs/f21p" export my-post --output my-post.yaml
-.venv/bin/author --project-dir "$HOME/blogs/f21p" edit my-post --file my-post.yaml
+.venv/bin/folio --project-dir "$HOME/blogs/f21p" export my-post --output my-post.yaml
+.venv/bin/folio --project-dir "$HOME/blogs/f21p" edit my-post --file my-post.yaml
 ```
 
-Keep the exported `_revision` field in the YAML. Author uses it to reject
+Keep the exported `_revision` field in the YAML. Folio uses it to reject
 stale edits. Existing media should remain `file` references; use `path` for
-new files to import. See `.venv/bin/author --help` and
-`.venv/bin/author edit --help` for command options.
+new files to import. See `.venv/bin/folio --help` and
+`.venv/bin/folio edit --help` for command options.
 
 ## Build and deploy
+
+### Site logo and icon
+
+In **Settings**, upload a logo image under Site identity. Folio stores a
+resized source in `site-assets/logo.png`. Each build creates a header image
+(`logo.webp`) and browser and touch icons from that image. The icon is
+centered on a transparent square. The uploaded file may be up to 20 MiB.
+The header image appears on the far right of the generated site's header.
+To replace or remove it from the terminal, use:
+
+```bash
+folio --project-dir /path/to/site logo --file /path/to/image.jpg
+folio --project-dir /path/to/site logo --remove
+```
+
+Build or deploy afterward to update the published files.
+
+### Receive visitor submissions
+
+The generated site includes `submit.html` and a **Submit** link in the header.
+The form collects a name or an Anonymous selection, plus optional contact details,
+social links, other links, and a message. The message limit is 4,000 characters, and the
+endpoint accepts at most 16 KiB per submission. It accepts one submission per
+10-minute time window from an IP address. Submissions remain private in D1.
+
+Before deploying the form, create a D1 database with Wrangler, then run the
+schema against it:
+
+```bash
+wrangler d1 create author-submissions
+wrangler d1 execute author-submissions --remote --file=migrations/0001_submissions.sql
+```
+
+Bind the database to
+the Pages project as `SUBMISSIONS_DB` in **Settings → Bindings** and add a
+strong random `RATE_LIMIT_SECRET` under **Settings → Variables and Secrets**.
+Redeploy after adding the binding and secret. The existing Wrangler deployment
+will include the project-root `functions/api/submit.js` Pages Function.
+Without both settings, the endpoint returns a configuration error.
+
+Responses can be read in the Cloudflare D1 dashboard or with Wrangler. The
+database stores names, contact details, links, messages, and submission times.
+Review and delete records there as needed. This first version does not accept
+file uploads.
 
 Build the site with:
 
 ```bash
-"$HOME/apps/f21-author/.venv/bin/author" --project-dir "$HOME/blogs/f21p" build
+"$HOME/apps/f21-author/.venv/bin/folio" --project-dir "$HOME/blogs/f21p" build
 ```
 
 The output directory is configured by `[paths].output` in the blog's
@@ -206,16 +250,16 @@ rebuilds the whole static output on save; this project renders all entries into
 one `index.html`, so a full rebuild keeps ordering and media references
 consistent.
 
-On the Author page, **Build and open published site** rebuilds the configured
+On the Folio page, **Build and open published site** rebuilds the configured
 output directory and opens `index.html` in a new browser window. It uses a
 Python HTTP server bound to `127.0.0.1`; drafts are excluded.
 **Build and open draft preview** instead includes drafts in `.author-preview`.
 That preview is also served only on `127.0.0.1` and is never deployed.
 Use **Build published site** when you want to rebuild without opening a
-browser. It is available on both the Author and Browse existing posts pages;
+browser. It is available on both the Folio and Browse existing posts pages;
 building never deploys automatically.
 
-### Enable Wrangler deployment from Author
+### Enable Wrangler deployment from Folio
 
 Install Wrangler once and authenticate with your Cloudflare account:
 
@@ -242,13 +286,13 @@ stores no Cloudflare credentials; Wrangler uses the local account session
 created by `wrangler login`, separate from GitHub (`gh`) authentication.
 
 After saving a post, review the preview and click **Deploy to Cloudflare
-Pages**. Author asks for confirmation, rebuilds and validates the published
+Pages**. Folio asks for confirmation, rebuilds and validates the published
 output, then runs Wrangler to upload only the configured output directory.
 Drafts are excluded. Deployment never happens automatically on save. You can
 also run the explicit CLI command:
 
 ```bash
-"$HOME/apps/f21-author/.venv/bin/author" --project-dir "$HOME/blogs/f21p" deploy
+"$HOME/apps/f21-author/.venv/bin/folio" --project-dir "$HOME/blogs/f21p" deploy
 ```
 
 Deployment errors from Wrangler are shown in the browser or terminal. The
@@ -256,7 +300,7 @@ button requires Wrangler to be installed in `PATH` and already authenticated.
 See Cloudflare's [Direct Upload guide](https://developers.cloudflare.com/pages/get-started/direct-upload/)
 and [Pages limits](https://developers.cloudflare.com/pages/platform/limits/).
 The Free plan permits 20,000 deployed files per site and each file is limited
-to 25 MiB; Author enforces those same limits by default. Media IDs are separate
+to 25 MiB; Folio enforces those same limits by default. Media IDs are separate
 from that count: they can range from `00001` to `99999`, and remain unreused
 after deletion. A high ID does not add files to the deployment.
 
@@ -297,7 +341,7 @@ cd "$HOME/apps/f21-author"
 For a pipx installation, refresh dependencies after a release changes them with
 `pipx reinstall local-static-site-generator`.
 
-After pulling program changes, run the next build with the updated Author
+After pulling program changes, run the next build with the updated Folio
 checkout. It refreshes the managed index and scripts in the selected site and
 uses them to generate `build/`. Other files in `templates/` and `static/` stay
 site-owned. Back up the entire blog directory, especially `content/`,
@@ -308,12 +352,12 @@ later blog edits.
 
 - **`python3.12: command not found`:** use `python3` if `python3 --version`
   reports 3.12 or newer.
-- **`author: command not found`:** run the installed command by its full path,
-  such as `.venv/bin/author`, from the program checkout.
+- **`folio: command not found`:** run the installed command by its full path,
+  such as `.venv/bin/folio`, from the program checkout.
 - **Project is not compatible:** make sure the selected folder has
   `config.toml`, `content/posts/`, the media manifest and directory,
   `templates/`, `static/`, and `authoring_static/`.
 - **Browser does not open:** enter `http://127.0.0.1:8765/` manually while the
-  Author process is running.
-- **Port is in use:** start Author with another port, for example
-  `.venv/bin/author --port 8766`.
+  Folio process is running.
+- **Port is in use:** start Folio with another port, for example
+  `.venv/bin/folio --port 8766`.

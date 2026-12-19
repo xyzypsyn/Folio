@@ -20,6 +20,7 @@ from .config import load_config, output_directory
 from .deployment import deploy_pages
 from .frontmatter import SourceError
 from .parser import parse_post
+from .site_branding import LOGO_SOURCE, save_logo
 from .workspaces import select_author_project, workspace_state_path
 
 
@@ -39,7 +40,7 @@ def clean_generated_outputs(project_root: Path) -> None:
 
 def run_cli_menu(project_root: Path, input_fn=input) -> int:
     while True:
-        print(f"\nAuthor — {project_root}")
+        print(f"\nFolio — {project_root}")
         print("  1. Open browser editor")
         print("  2. Build published site")
         print("  3. List posts")
@@ -59,7 +60,7 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
             try:
                 run_authoring_app(project_root)
             except (OSError, SourceError, ValueError) as exc:
-                print(f"Author GUI failed: {exc}", file=sys.stderr)
+                print(f"Folio GUI failed: {exc}", file=sys.stderr)
                 return 1
             return 0
         if choice in {"2", "3"}:
@@ -108,17 +109,17 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
 
 def author_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="author",
-        description="Author and publish a local static site.",
+        prog="folio",
+        description="Write and publish a local static site with Folio.",
         epilog=(
-            "Most common author commands:\n"
+            "Most common folio commands:\n"
             "  serve      Open the browser-based authoring app\n"
             "  build      Build the static site\n"
             "  deploy     Deploy to Cloudflare Pages with Wrangler\n"
             "  list       List posts\n"
             "  add-post   Create a post from structured YAML or text\n\n"
-            "Run `author` in a terminal for the interactive command menu; "
-            "use `author --gui` to open the browser editor.\n"
+            "Run `folio` in a terminal for the interactive command menu; "
+            "use `folio --gui` to open the browser editor.\n"
             "Run with --help or -h for further options. See USER_GUIDE.md for details."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -126,7 +127,7 @@ def author_main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--project-dir",
         type=Path,
-        help="use this Author project",
+        help="use this Folio project",
     )
     parser.add_argument(
         "--setup",
@@ -147,7 +148,7 @@ def author_main(argv: list[str] | None = None) -> int:
             "--project-dir",
             type=Path,
             default=argparse.SUPPRESS,
-            help="use this Author project",
+            help="use this Folio project",
         )
 
     serve_parser = subparsers.add_parser(
@@ -172,6 +173,11 @@ def author_main(argv: list[str] | None = None) -> int:
 
     build_parser = subparsers.add_parser("build", help="build the static site")
     add_project_dir_option(build_parser)
+    logo_parser = subparsers.add_parser("logo", help="set or remove the site logo and icon")
+    add_project_dir_option(logo_parser)
+    logo_action = logo_parser.add_mutually_exclusive_group(required=True)
+    logo_action.add_argument("--file", type=Path, help="image to use as the site logo")
+    logo_action.add_argument("--remove", action="store_true", help="remove the site logo")
 
     clean_parser = subparsers.add_parser(
         "clean",
@@ -296,21 +302,34 @@ def author_main(argv: list[str] | None = None) -> int:
             initialize_if_empty=command in {"menu", "serve", "setup"},
         )
     except (OSError, SourceError, ValueError) as exc:
-        print(f"Author failed: {exc}", file=sys.stderr)
+        print(f"Folio failed: {exc}", file=sys.stderr)
         return 1
 
     if command == "setup":
-        print(f"Using Author project: {project_root}")
+        print(f"Using Folio project: {project_root}")
         return 0
     if command == "menu":
         return run_cli_menu(project_root)
+    if command == "logo":
+        try:
+            if args.remove:
+                (project_root / LOGO_SOURCE).unlink(missing_ok=True)
+                print("Removed the site logo and icon.")
+            else:
+                with args.file.open("rb") as source:
+                    save_logo(project_root, source)
+                print("Saved the site logo. Build or deploy to update the site and icon.")
+        except (OSError, SourceError, ValueError) as exc:
+            print(f"Folio logo failed: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if command == "clean":
         try:
             clean_generated_outputs(project_root)
         except (OSError, SourceError, ValueError) as exc:
-            print(f"Author clean failed: {exc}", file=sys.stderr)
+            print(f"Folio clean failed: {exc}", file=sys.stderr)
             return 1
-        print("Removed the configured build output and local Author preview.")
+        print("Removed the configured build output and local Folio preview.")
         return 0
     if command == "add-post":
         try:
@@ -530,7 +549,7 @@ def author_main(argv: list[str] | None = None) -> int:
 
         run_authoring_app(project_root, port=args.port)
     except (OSError, SourceError, ValueError) as exc:
-        print(f"Author failed: {exc}", file=sys.stderr)
+        print(f"Folio failed: {exc}", file=sys.stderr)
         return 1
     return 0
 
@@ -612,7 +631,7 @@ def main(argv: list[str] | None = None) -> int:
         print()
         print("Most common commands:")
         print("  build      Build the local static site")
-        print("  author     Open the local browser-based authoring tool")
+        print("  author     Open the local browser editor (legacy generator command)")
         print("  clean      Remove generated output")
         print("  add-post   Create a structured text post")
         print()
@@ -659,7 +678,7 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, SourceError, ValueError) as exc:
             print(f"Clean failed: {exc}", file=sys.stderr)
             return 1
-        print("Removed the configured build output and local Author preview.")
+        print("Removed the configured build output and local Folio preview.")
         return 0
     if args.command == "author":
         from .webapp import run_authoring_app
@@ -667,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             run_authoring_app(PROJECT_ROOT, port=args.port)
         except (OSError, ValueError) as exc:
-            print(f"Authoring tool failed: {exc}", file=sys.stderr)
+            print(f"Folio editor failed: {exc}", file=sys.stderr)
             return 1
         return 0
     if args.command == "add-post":

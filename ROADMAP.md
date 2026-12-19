@@ -1,8 +1,8 @@
-# Author Roadmap
+# Folio Roadmap
 
 ## Product direction
 
-Author is a local-first tool for authoring a static site: writing and arranging
+Folio is a local-first tool for authoring a static site: writing and arranging
 posts, importing media, previewing the result, and eventually publishing it.
 The browser app is an interface to a site project, not the place where the
 project's only copy of its content lives.
@@ -18,11 +18,11 @@ The deployment boundary stays explicit:
 
 ## Current working model
 
-Author can create posts with optional titles, UTC timestamps, ordered text,
+Folio can create posts with optional titles, UTC timestamps, ordered text,
 gallery, MP3, document, and YouTube items. It imports supported images,
 preserves media IDs through the manifest, sanitizes pasted HTML, builds the
-published site, and provides a separate draft-inclusive preview. The `author`
-command launches it from an Author-compatible checkout.
+published site, and provides a separate draft-inclusive preview. The `folio`
+command launches it from a Folio-compatible checkout.
 
 The current working tree provides persistent recent-project selection through
 the CLI, a searchable browser post library with editing and revision restore,
@@ -30,8 +30,8 @@ stale-edit detection, structured CLI export/edit/create workflows, and a
 non-destructive media audit. Saving in the browser builds the published site
 and refreshes the local preview. The explicit Wrangler deployment flow is
 available through the browser and CLI when `[deploy]` is configured and
-Wrangler is authenticated. The terminal menu is the default when `author`
-runs without a command; `author --gui` opens the browser. New, empty site
+Wrangler is authenticated. The terminal menu is the default when `folio`
+runs without a command; `folio --gui` opens the browser. New, empty site
 folders can be initialized from the program checkout, and the browser Settings
 page saves the output path and Wrangler Pages target into the project's
 `config.toml`. The app does not include a desktop launcher.
@@ -42,7 +42,7 @@ The terminal can initialize a new empty site folder, select an existing one,
 and remember recent paths. Remaining work:
 
 1. Make the recent-project selector re-accessible from the browser app, not
-   only the terminal menu and `author --setup`.
+   only the terminal menu and `folio --setup`.
 2. Keep site configuration in the project's `config.toml`; keep app-level
    preferences separately under the user's XDG configuration directory.
    The current working tree uses a versioned `state.json` for recent paths.
@@ -107,9 +107,11 @@ depends on Priority 1: it must open a writable project folder rather than
 trying to write into system-installed application files. Test installation,
 upgrade, removal, and a clean first launch on the target Ubuntu release.
 
-The public app name and menu label are **Author**; the CLI command is `author`.
-`generator.py` may remain an internal module. Renaming the GitHub repository
-and package metadata is a separate naming/release decision.
+The public app name and future desktop launcher label are **Folio**; the CLI command is `folio`.
+The current editor runs in a browser. A native desktop GUI and its launcher
+belong to the later Ubuntu package work.
+`generator.py` remains a compatibility entry point. The Python distribution
+uses the name `folio-flat-file`. The GitHub repository name remains unchanged.
 
 ## Priority 5: Verify optional Pages deployment
 

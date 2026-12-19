@@ -1,11 +1,13 @@
-# Author
+# FOLIO
 
-Author is a local-first tool for writing posts and building a static website.
+Folio stands for Flat-file Object Log & Index Output.
+
+Folio is a local-first tool for writing posts and building a static website.
 It provides a command-line interface and a browser editor that runs on your
 computer. Your site project stores its settings, posts, media, and generated
 site separately from the program checkout.
 
-Author builds a static `index.html` and the assets it needs. Drafts stay out of
+Folio builds a static `index.html` and the assets it needs. Drafts stay out of
 the published build; a separate local preview can include them. Builds do not
 deploy or upload anything. Optional Cloudflare Pages deployment uses Wrangler
 and requires an explicit action.
@@ -18,17 +20,17 @@ Python 3.12 or newer is required. From a checkout of this repository:
 python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -e .
-.venv/bin/author setup
-.venv/bin/author
+.venv/bin/folio setup
+.venv/bin/folio
 ```
 
-Setup lets you choose or create a site project. The `author` command opens a
+Setup lets you choose or create a site project. The `folio` command opens a
 terminal menu; choose **Open browser editor** to start the local editor at
 <http://127.0.0.1:8765/>. Keep the terminal running while editing. You can
 start the editor directly with:
 
 ```bash
-.venv/bin/author --gui
+.venv/bin/folio --gui
 ```
 
 In the editor, create posts, add text or media, and save. Keep posts as drafts
@@ -48,12 +50,12 @@ Pass a project directory explicitly when running commands outside its
 directory:
 
 ```bash
-.venv/bin/author --project-dir /path/to/site build
-.venv/bin/author --project-dir /path/to/site list
-.venv/bin/author --project-dir /path/to/site media-audit
+.venv/bin/folio --project-dir /path/to/site build
+.venv/bin/folio --project-dir /path/to/site list
+.venv/bin/folio --project-dir /path/to/site media-audit
 ```
 
-The project directory can also be selected through `author setup`. Author
+The project directory can also be selected through `folio setup`. Folio
 remembers the selected project for later use.
 
 ## Posts and media
@@ -63,7 +65,7 @@ The editor supports text, image galleries, audio, documents, and YouTube
 embeds. Text supports Markdown. Draft posts are available in the local editor
 preview and are excluded from the published build.
 
-Author assigns media filenames and IDs, tracks assets in
+Folio assigns media filenames and IDs, tracks assets in
 `content/media/manifest.json`, and checks media references during builds. The
 `media-audit` command reports missing, unregistered, unreferenced, or
 misassigned assets. Post revisions are saved in `.author-history/` and can be
@@ -72,11 +74,11 @@ reviewed or restored through the editor or CLI.
 ## CLI commands
 
 ```bash
-.venv/bin/author --help
-.venv/bin/author --project-dir /path/to/site build
-.venv/bin/author --project-dir /path/to/site preview
-.venv/bin/author --project-dir /path/to/site list
-.venv/bin/author --project-dir /path/to/site media-audit
+.venv/bin/folio --help
+.venv/bin/folio --project-dir /path/to/site build
+.venv/bin/folio --project-dir /path/to/site preview
+.venv/bin/folio --project-dir /path/to/site list
+.venv/bin/folio --project-dir /path/to/site media-audit
 ```
 
 Other commands include `add-post`, `export`, `edit`, `history`, `restore`,
@@ -86,7 +88,7 @@ the project settings are configured.
 
 ## Guides
 
-- [Quickstart](QUICKSTART.md): install Author and make your first site.
+- [Quickstart](QUICKSTART.md): install Folio and make your first site.
 - [User Guide](USER_GUIDE.md): project setup, editing, media, CLI, builds,
   deployment, updates, and backups.
 - [Specification](SPECIFICATION.md): supported content and behavior details.

@@ -177,7 +177,7 @@ branch = "main"
             )
             with self.assertRaisesRegex(
                 SourceError,
-                "must not overlap the local Author preview",
+                "must not overlap the local Folio preview",
             ):
                 build(root)
 

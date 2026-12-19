@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Settings — Author</title>
+    <title>Settings — Folio</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
     <script src="{{ url_for('static', filename='settings.js') }}" defer></script>
   </head>
@@ -21,7 +21,7 @@
           <span class="meta-chip">Project: <code>{{ project_root }}</code></span>
         </div>
       </div>
-      <nav class="app-nav" aria-label="Author pages">
+      <nav class="app-nav" aria-label="Folio pages">
         <a href="/">New post</a>
         <a href="/posts">Browse existing posts</a>
         <a href="/media">Media audit</a>
@@ -43,6 +43,13 @@
             autocomplete="off"
           >
           <p>Shown in the generated site's browser title and page header.</p>
+          <label for="site-logo">Logo image</label>
+          <input id="site-logo" name="logo" type="file" accept="image/*">
+          {% if settings.has_logo %}
+          <p>A logo is set. Upload another image to replace it.</p>
+          <label for="remove-site-logo"><input id="remove-site-logo" name="remove_logo" type="checkbox"> Remove logo</label>
+          {% endif %}
+          <p>The logo appears at the right of the site header. Folio generates the website icon from the same image.</p>
           <label for="site-email">Email address</label>
           <input
             id="site-email"
@@ -97,7 +104,7 @@
             </span>
             <span class="toggle-switch-label">Dark mode for the blog</span>
           </label>
-          <p>Applies dark mode to the generated blog (<code>index.html</code>) and Author preview.</p>
+          <p>Applies dark mode to the generated blog (<code>index.html</code>) and Folio preview.</p>
         </fieldset>
 
         <fieldset>
@@ -109,14 +116,14 @@
               type="checkbox"
               {% if settings.pages_enabled %}checked{% endif %}
             >
-            Enable the explicit Deploy button in Author
+            Enable the explicit Deploy button in Folio
           </label>
           <p>Wrangler must be installed and logged in on this computer.</p>
           <button id="refresh-pages-projects" type="button">Load Pages projects from Wrangler</button>
           <p class="hint">
             If loading fails, run <code>wrangler whoami</code> and
             <code>wrangler pages project list --json</code> in the terminal
-            used to launch Author. Run <code>wrangler login</code> if needed.
+            used to launch Folio. Run <code>wrangler login</code> if needed.
           </p>
           <label for="pages-project">Pages project</label>
           <select

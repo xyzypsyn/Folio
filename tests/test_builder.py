@@ -172,6 +172,17 @@ Draft details.
             self.assertIn('aria-haspopup="dialog"', output)
             self.assertNotIn("<figcaption>", output)
             self.assertIn('<dialog class="lightbox" id="lightbox"', output)
+            self.assertIn('href="./submit.html">Submit</a>', output)
+            submit_page = (root / "build/submit.html").read_text(encoding="utf-8")
+            self.assertIn('id="submit-name"', submit_page)
+            self.assertIn('id="submit-anonymous"', submit_page)
+            self.assertIn('id="submit-discord-invite"', submit_page)
+            self.assertIn('id="submit-other-links"', submit_page)
+            self.assertIn('id="submit-spotify"', submit_page)
+            self.assertIn('name="name" autocomplete="name" maxlength="100" required', submit_page)
+            self.assertTrue((root / "functions/api/submit.js").is_file())
+            self.assertIn('class="lightbox-zoom"', output)
+            self.assertNotIn('class="lightbox-open-original"', output)
             self.assertNotIn('href="./vv/00003.html" download', output)
             self.assertIn(
                 'href="./vv/00003.html" target="_blank" rel="noopener noreferrer">'

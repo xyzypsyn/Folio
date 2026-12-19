@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "local-static-site-generator"
+name = "folio-flat-file"
 version = "0.1.0"
-description = "A local-first authoring tool for static sites"
+description = "FOLIO (Flat-file Object Log & Index Output), a local-first static site tool"
 requires-python = ">=3.12"
 dependencies = [
     "Flask>=3.1,<4",
@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
+folio = "src.cli:author_main"
 author = "src.cli:author_main"
 static-site-generator = "generator:main"
 

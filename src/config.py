@@ -33,7 +33,7 @@ def output_directory(project_root: Path, config: dict[str, Any]) -> Path:
         or preview in destination.parents
     ):
         raise SourceError(
-            "config.toml: paths.output must not overlap the local Author preview"
+            "config.toml: paths.output must not overlap the local Folio preview"
         )
 
     source_keys = (

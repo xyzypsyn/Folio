@@ -144,7 +144,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_missing_current_and_recent_projects_give_recovery_command(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            with self.assertRaisesRegex(SourceError, "author --setup"):
+            with self.assertRaisesRegex(SourceError, "folio --setup"):
                 select_author_project(
                     state_file=root / "state.json",
                     cwd=root,

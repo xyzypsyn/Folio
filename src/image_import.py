@@ -56,7 +56,7 @@ def normalize_image(source: Path, destination_dir: Path) -> Path:
         if extension == ".dng":
             if rawpy is None:
                 raise SourceError(
-                    f"{source}: DNG conversion is unavailable; reinstall Author dependencies"
+                    f"{source}: DNG conversion is unavailable; reinstall Folio dependencies"
                 )
             with rawpy.imread(str(source)) as raw_image:
                 rgb = raw_image.postprocess(

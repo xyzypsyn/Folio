@@ -63,7 +63,7 @@ branch = "main"
             client = app.test_client()
             page = client.get("/")
             self.assertEqual(page.status_code, 200)
-            self.assertIn(b"<h1>Author</h1>", page.data)
+            self.assertIn(b"<h1>Folio</h1>", page.data)
             self.assertIn(b"Date and time", page.data)
             self.assertIn(b"Add image gallery", page.data)
             self.assertIn(b"Add YouTube video", page.data)

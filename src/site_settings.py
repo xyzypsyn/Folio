@@ -12,6 +12,7 @@ from tomlkit.items import Table
 from .config import load_config, output_directory
 from .deployment import validate_pages_target
 from .frontmatter import SourceError
+from .site_branding import LOGO_SOURCE
 
 
 def _read_config_document(config_path: Path):
@@ -93,6 +94,7 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "project_name": deploy.get("project_name", ""),
         "branch": deploy.get("branch", ""),
         "dark_mode": dark_mode,
+        "has_logo": (project_root / LOGO_SOURCE).is_file(),
     }
 
 

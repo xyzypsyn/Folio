@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% if editing %}Edit post — {{ site_title }}{% else %}Author — {{ site_title }}{% endif %}</title>
+    <title>{% if editing %}Edit post — {{ site_title }}{% else %}Folio — {{ site_title }}{% endif %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
     <script src="{{ url_for('static', filename='author.js') }}" defer></script>
   </head>
@@ -12,9 +12,9 @@
     <header class="app-header">
       <div class="header-top">
         <div>
-          <h1>{% if editing %}Edit post{% else %}Author{% endif %}</h1>
+          <h1>{% if editing %}Edit post{% else %}Folio{% endif %}</h1>
           <p class="header-subtitle">
-            Authoring <strong>{{ site_title }}</strong> locally. Posts build to
+            Editing <strong>{{ site_title }}</strong> locally. Posts build to
             <code>{{ output_dir_display }}/index.html</code> for deployment.
           </p>
         </div>
@@ -34,7 +34,7 @@
           </span>
         </div>
       </div>
-      <nav class="app-nav" aria-label="Author pages">
+      <nav class="app-nav" aria-label="Folio pages">
         <a href="/"{% if not editing %} aria-current="page"{% endif %}>New post</a>
         <a href="/posts">Browse existing posts</a>
         <a href="/media">Media audit</a>
@@ -206,7 +206,7 @@
               {% else %}
               <p class="hint">
                 Connect your Wrangler Pages project and production branch in
-                <a href="/settings">Settings</a> to deploy <code>{{ output_dir_display }}/</code> directly from Author.
+                <a href="/settings">Settings</a> to deploy <code>{{ output_dir_display }}/</code> directly from Folio.
               </p>
               {% endif %}
               <p id="deploy-message" class="status-banner" role="status" aria-live="polite"></p>
@@ -264,7 +264,7 @@
       <div class="dialog-body">
         <h2 id="deploy-dialog-title">Deploy to Cloudflare Pages?</h2>
         <p id="deploy-dialog-summary">
-          Author will rebuild and validate <code>{{ output_dir_display }}/index.html</code> and upload only the published output directory via Wrangler. Drafts are excluded.
+          Folio will rebuild and validate <code>{{ output_dir_display }}/index.html</code> and upload only the published output directory via Wrangler. Drafts are excluded.
         </p>
         <dl class="dialog-details">
           <div>

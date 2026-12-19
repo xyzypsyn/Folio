@@ -42,6 +42,7 @@ from .image_import import normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import parse_post, render_markdown
 from .site_settings import project_settings, save_project_settings, save_site_dark_mode
+from .site_branding import LOGO_SOURCE, save_logo
 from .workspaces import APPLICATION_ROOT
 from .youtube import extract_youtube_video_id
 
@@ -328,6 +329,12 @@ def create_app(project_root: Path) -> Flask:
                 phone=request.form.get("phone"),
                 dark_mode=dark_mode,
             )
+            logo_upload = request.files.get("logo")
+            if logo_upload and logo_upload.filename:
+                save_logo(project_root, logo_upload.stream)
+            elif request.form.get("remove_logo") == "on":
+                (project_root / LOGO_SOURCE).unlink(missing_ok=True)
+            settings = project_settings(project_root)
         except (SourceError, OSError, ValueError) as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(saved=True, settings=settings)

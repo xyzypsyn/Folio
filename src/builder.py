@@ -16,13 +16,17 @@ from .parser import (
     parse_post,
     render_markdown,
 )
+from .site_branding import render_logo_assets
 
 
 MANAGED_SITE_ASSETS = (
     (Path("templates/index.html.jinja"), "template"),
+    (Path("templates/submit.html.jinja"), "template"),
     (Path("templates/_post.html.jinja"), "template"),
     (Path("static/z.css"), "static"),
     (Path("static/z.js"), "static"),
+    (Path("static/submit.js"), "static"),
+    (Path("functions/api/submit.js"), "function"),
 )
 
 INITIAL_POST_COUNT = 5
@@ -39,8 +43,11 @@ def _sync_program_site_assets(
 
     for source_relative, target_kind in MANAGED_SITE_ASSETS:
         source = program_root / source_relative
-        target_base = templates_dir if target_kind == "template" else static_dir
-        target = target_base / source_relative.name
+        if target_kind == "function":
+            target = project_root / source_relative
+        else:
+            target_base = templates_dir if target_kind == "template" else static_dir
+            target = target_base / source_relative.name
         if source.resolve() == target.resolve():
             continue
         if not source.is_file():
@@ -222,6 +229,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
             loader=FileSystemLoader(templates_dir),
             autoescape=select_autoescape(("html", "xml")),
         )
+        has_logo = render_logo_assets(project_root, temporary_dir)
         template = environment.get_template("index.html.jinja")
         initial_posts = enriched_posts[:INITIAL_POST_COUNT]
         older_posts = enriched_posts[INITIAL_POST_COUNT:]
@@ -232,15 +240,21 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
         archive_names = [f"older-{index + 1:03d}.html" for index in range(len(archive_chunks))]
         rendered = template.render(
             site=config["site"],
+            has_logo=has_logo,
             posts=initial_posts,
             archive_mode=False,
             next_page=archive_names[0] if archive_names else None,
         )
         (temporary_dir / "index.html").write_text(rendered, encoding="utf-8")
+        submit_page = environment.get_template("submit.html.jinja").render(
+            site=config["site"], has_logo=has_logo
+        )
+        (temporary_dir / "submit.html").write_text(submit_page, encoding="utf-8")
 
         for index, chunk in enumerate(archive_chunks):
             archive = template.render(
                 site=config["site"],
+                has_logo=has_logo,
                 posts=chunk,
                 archive_mode=True,
                 next_page=(

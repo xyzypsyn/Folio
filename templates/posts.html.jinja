@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Posts — Author</title>
+    <title>Posts — Folio</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
     <script src="{{ url_for('static', filename='posts.js') }}" defer></script>
   </head>
@@ -19,7 +19,7 @@
           <span class="meta-chip">Project: <code>{{ project_root }}</code></span>
         </div>
       </div>
-      <nav class="app-nav" aria-label="Author pages">
+      <nav class="app-nav" aria-label="Folio pages">
         <a href="/">New post</a>
         <a href="/posts" aria-current="page">Browse existing posts</a>
         <a href="/media">Media audit</a>
@@ -69,7 +69,7 @@
         <a href="/posts">Clear filters</a>
       </form>
 
-      <p>{{ posts|length }} matching post(s). View an entry below its actions or edit it in Author.</p>
+      <p>{{ posts|length }} matching post(s). View an entry below its actions or edit it in Folio.</p>
       <ol class="post-library">
         {% for post in posts %}
         <li>

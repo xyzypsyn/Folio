@@ -1,4 +1,4 @@
-# Author — Static Site Generator Specification
+# Folio — Static Site Generator Specification
 
 ## Purpose and current scope
 
@@ -17,7 +17,7 @@ and description. TXT documents are rendered inside their post subitem, while
 PDF documents remain document links. YouTube embeds use the
 `youtube-nocookie.com` privacy-enhanced domain; users manage upload and
 visibility in YouTube separately. Public local serving is out of scope. The
-local browser-based Author app creates source records and previews the build.
+local browser-based Folio app creates source records and previews the build.
 
 ## Repository layout
 
@@ -183,7 +183,7 @@ remains native. Optional `site.email` and
 `site.phone` configuration values add contact links to the header; omit them
 to keep contact details private.
 
-## Authoring app
+## Folio editor
 
 The local browser app is an authoring layer over the post records and media
 registry, not a second HTML generator. It:
@@ -196,7 +196,7 @@ registry, not a second HTML generator. It:
   separate `.author-preview/` directory; deployable output in `build/` remains
   published-only.
 
-Run it with `.venv/bin/author`; it binds to loopback only.
+Run it with `.venv/bin/folio`; it binds to loopback only.
 
 Posts remain grouped by date in the index. Separate generated long-form pages
 can be considered later if actual content volume requires them; use stable

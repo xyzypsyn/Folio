@@ -43,14 +43,56 @@
   if (!dialog || typeof dialog.showModal !== "function") return;
 
   const image = dialog.querySelector(".lightbox-image");
+  const viewport = dialog.querySelector(".lightbox-viewport");
   const counter = dialog.querySelector(".lightbox-counter");
   const closeButton = dialog.querySelector(".lightbox-close");
-  const originalLink = dialog.querySelector(".lightbox-open-original");
+  const zoomButton = dialog.querySelector(".lightbox-zoom");
   const previousButton = dialog.querySelector(".lightbox-prev");
   const nextButton = dialog.querySelector(".lightbox-next");
   let gallery = [];
   let currentIndex = 0;
   let activatedImage = null;
+  let zoomed = false;
+  let offsetX = 0;
+  let offsetY = 0;
+  let activePointer = null;
+  let positioned = false;
+
+  function positionImage() {
+    if (!zoomed || !image.naturalWidth) return;
+    const width = Math.max(image.naturalWidth, viewport.clientWidth);
+    const height = Math.max(image.naturalHeight, viewport.clientHeight);
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    const renderedWidth = image.naturalWidth * scale;
+    const renderedHeight = image.naturalHeight * scale;
+    if (!positioned) {
+      offsetX = (viewport.clientWidth - renderedWidth) / 2;
+      offsetY = (viewport.clientHeight - renderedHeight) / 2;
+      positioned = true;
+    }
+    offsetX = Math.max((viewport.clientWidth - renderedWidth) / 2, Math.min(0, offsetX));
+    offsetY = Math.max((viewport.clientHeight - renderedHeight) / 2, Math.min(0, offsetY));
+    image.style.width = `${renderedWidth}px`;
+    image.style.height = `${renderedHeight}px`;
+    image.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+  }
+
+  function setZoom(enabled) {
+    zoomed = enabled;
+    activePointer = null;
+    viewport.classList.remove("is-dragging");
+    dialog.classList.toggle("is-zoomed", enabled);
+    zoomButton.setAttribute("aria-pressed", String(enabled));
+    zoomButton.setAttribute("aria-label", enabled ? "Fit image to window" : "View full-resolution image");
+    zoomButton.title = enabled ? "Fit image to window" : "View full-resolution image";
+    image.style.width = "";
+    image.style.height = "";
+    image.style.transform = "";
+    offsetX = 0;
+    offsetY = 0;
+    positioned = false;
+    if (enabled) positionImage();
+  }
 
   function showImage(index) {
     if (!gallery.length) return;
@@ -59,7 +101,7 @@
     const originalSource = selected.currentSrc || selected.src;
     image.src = originalSource;
     image.alt = selected.alt;
-    originalLink.href = originalSource;
+    setZoom(false);
     counter.textContent = `${currentIndex + 1} / ${gallery.length}`;
     const multiple = gallery.length > 1;
     counter.hidden = !multiple;
@@ -85,6 +127,32 @@
   previousButton.addEventListener("click", () => showImage(currentIndex - 1));
   nextButton.addEventListener("click", () => showImage(currentIndex + 1));
   closeButton.addEventListener("click", () => dialog.close());
+  zoomButton.addEventListener("click", () => setZoom(!zoomed));
+  image.addEventListener("load", positionImage);
+  window.addEventListener("resize", positionImage);
+
+  viewport.addEventListener("pointerdown", (event) => {
+    if (!zoomed || activePointer !== null || event.button !== 0) return;
+    activePointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    viewport.setPointerCapture(event.pointerId);
+    viewport.classList.add("is-dragging");
+    event.preventDefault();
+  });
+  viewport.addEventListener("pointermove", (event) => {
+    if (!activePointer || activePointer.id !== event.pointerId) return;
+    offsetX += event.clientX - activePointer.x;
+    offsetY += event.clientY - activePointer.y;
+    activePointer.x = event.clientX;
+    activePointer.y = event.clientY;
+    positionImage();
+  });
+  function stopDragging(event) {
+    if (activePointer?.id !== event.pointerId) return;
+    activePointer = null;
+    viewport.classList.remove("is-dragging");
+  }
+  viewport.addEventListener("pointerup", stopDragging);
+  viewport.addEventListener("pointercancel", stopDragging);
 
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
@@ -112,6 +180,7 @@
   });
 
   dialog.addEventListener("close", () => {
+    setZoom(false);
     image.removeAttribute("src");
     if (activatedImage?.isConnected) activatedImage.focus();
     activatedImage = null;
