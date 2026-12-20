@@ -1197,22 +1197,40 @@ def run_desktop(project: Path | None = None) -> int:
                         scroller.set_child(source)
                         content.append(scroller)
                 if kind == "gallery":
+                    gallery = Gtk.FlowBox()
+                    gallery.set_selection_mode(Gtk.SelectionMode.NONE)
+                    gallery.set_min_children_per_line(2)
+                    gallery.set_max_children_per_line(8)
+                    gallery.set_column_spacing(8)
+                    gallery.set_row_spacing(8)
+                    gallery.set_homogeneous(False)
                     for image in item.get("media", []):
                         image_path = image.get("path")
                         if not image_path and image.get("file") and self.project:
                             image_path = str(project_media_path(self.project, image["file"]))
-                        row = Gtk.Box(spacing=8)
+                        tile = Gtk.Box(
+                            orientation=Gtk.Orientation.VERTICAL,
+                            spacing=4, width_request=132,
+                        )
                         if image_path and Path(image_path).is_file():
                             picture = Gtk.Picture()
                             picture.set_file(Gio.File.new_for_path(image_path))
                             picture.set_size_request(120, 90)
                             picture.set_can_shrink(True)
-                            row.append(picture)
-                        row.append(Gtk.Label(
-                            label=Path(image_path or "image").name,
+                            picture.set_content_fit(Gtk.ContentFit.CONTAIN)
+                            tile.append(picture)
+                        else:
+                            tile.append(Gtk.Label(
+                                label="Preview unavailable",
+                                width_request=120, height_request=90,
+                                wrap=True, xalign=0.5, yalign=0.5,
+                            ))
+                        tile.append(Gtk.Label(
+                            label=Path(image_path or image.get("file") or "image").name,
                             xalign=0, wrap=True,
                         ))
-                        content.append(row)
+                        gallery.insert(tile, -1)
+                    content.append(gallery)
                 elif kind in {"audio", "document"}:
                     path = self.item_local_path(item)
                     content.append(Gtk.Label(
