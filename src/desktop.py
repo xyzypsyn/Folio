@@ -25,18 +25,20 @@ from .youtube import extract_youtube_video_id
 class _BufferHTMLParser(HTMLParser):
     """Render safe HTML tags into GTK TextBuffer formatting tags."""
 
-    def __init__(self, buffer):
+    def __init__(self, buffer, offset=None):
         super().__init__(convert_charrefs=True)
         self.buffer = buffer
+        self.insert_offset = buffer.get_char_count() if offset is None else offset
         self.active = []
         self.starts = []
 
     def _insert(self, text):
         if not text:
             return
-        start = self.buffer.get_char_count()
-        self.buffer.insert(self.buffer.get_end_iter(), text)
-        end = self.buffer.get_end_iter()
+        start = self.insert_offset
+        self.buffer.insert(self.buffer.get_iter_at_offset(start), text)
+        self.insert_offset += len(text)
+        end = self.buffer.get_iter_at_offset(self.insert_offset)
         for tag_name in self.active:
             tag = self.buffer.get_tag_table().lookup(tag_name)
             if tag:
@@ -48,7 +50,7 @@ class _BufferHTMLParser(HTMLParser):
         if tag == "br":
             self._insert("\n")
             return
-        if tag in {"p", "div", "h1", "h2", "h3", "blockquote", "li"} and self.buffer.get_char_count():
+        if tag in {"p", "div", "h1", "h2", "h3", "blockquote", "li"} and self.insert_offset:
             self._insert("\n")
         if tag == "li":
             self._insert("• ")
@@ -56,7 +58,7 @@ class _BufferHTMLParser(HTMLParser):
         if tag in {"h1", "h2", "h3"}:
             style = "heading"
         if style:
-            self.starts.append((tag, style, self.buffer.get_char_count()))
+            self.starts.append((tag, style, self.insert_offset))
             self.active.append(style)
 
     def handle_endtag(self, tag):
@@ -66,7 +68,7 @@ class _BufferHTMLParser(HTMLParser):
                 _, style, start = self.starts.pop(index)
                 if style in self.active:
                     self.active.remove(style)
-                end = self.buffer.get_char_count()
+                end = self.insert_offset
                 first = self.buffer.get_iter_at_offset(start)
                 last = self.buffer.get_iter_at_offset(end)
                 gtk_tag = self.buffer.get_tag_table().lookup(style)
@@ -349,21 +351,32 @@ def run_desktop(project: Path | None = None) -> int:
                 data = stream.read_bytes_finish(result).get_data().decode("utf-8")
                 if mime_type == "text/html":
                     safe_html = sanitize_document_html(data)
-                    from .desktop_model import html_to_plain_text
-                    plain = html_to_plain_text(safe_html)
+                    if not html_to_plain_text(safe_html).strip():
+                        raise SourceError("Clipboard HTML has no readable text")
                 else:
-                    safe_html, plain = None, data
+                    safe_html = None
+                    if not data:
+                        return
                 buffer = self.body.get_buffer()
                 bounds = buffer.get_selection_bounds()
+                selected_all = False
                 if len(bounds) == 3 and bounds[0]:
                     start, end = bounds[1], bounds[2]
+                    selected_all = start.get_offset() == 0 and end.get_offset() == buffer.get_char_count()
                     buffer.delete(start, end)
                 elif len(bounds) == 2:
+                    selected_all = bounds[0].get_offset() == 0 and bounds[1].get_offset() == buffer.get_char_count()
                     buffer.delete(bounds[0], bounds[1])
-                buffer.insert_at_cursor(plain)
+                replacing_all = selected_all or buffer.get_char_count() == 0
                 if safe_html:
-                    self.populate_buffer_from_html(safe_html)
-                self.pasted_html = safe_html
+                    cursor = buffer.get_iter_at_mark(buffer.get_insert())
+                    parser = _BufferHTMLParser(buffer, cursor.get_offset())
+                    parser.feed(safe_html)
+                    parser.close()
+                    buffer.place_cursor(buffer.get_iter_at_offset(parser.insert_offset))
+                else:
+                    buffer.insert_at_cursor(data if safe_html is None else "")
+                self.pasted_html = safe_html if replacing_all else None
                 self.report("Pasted sanitized rich text" if safe_html else "Pasted plain text")
             except (GLib.Error, UnicodeError, SourceError, ValueError) as exc:
                 self.report(f"Could not paste clipboard content: {exc}")

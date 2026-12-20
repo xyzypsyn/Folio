@@ -60,7 +60,9 @@ descriptions are edited on those cards; the separate **Manage items** dialog
 has been removed. Image alt-text editing is paused by request; existing saved
 alt values remain in post data and rendering.
 It has a site settings dialog and a read-only, paged D1
-submissions inbox. Rich HTML paste and saved HTML display have initial support.
+submissions inbox. Rich HTML paste now inserts at the cursor or replaces the
+selection without clearing surrounding text; basic styled text displays in
+GTK. Full link/list preservation after further edits still needs work.
 An inline audio player with a seek timeline is present.
 
 A prototype `.deb` builds and passes an extracted-package smoke check. An
@@ -93,7 +95,7 @@ submissions UI: it is the path the user needs to build a real site.
    rendered page. Preserve supported bold, italic, underline, headings,
    paragraphs, links, and lists where the sanitizer allows them. Keep source
    HTML available when the author deliberately chose an HTML item. Resolve
-   any cases where a paste replaces unrelated text or loses formatting.
+   remaining cases where editing after a paste loses links or list structure.
 3. Complete item feedback: image thumbnails, document identity and open
    action, YouTube title/link or thumbnail, and inline MP3 play/pause/seek.
    Show import progress and useful errors for unsupported, oversized, missing,
