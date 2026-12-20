@@ -195,13 +195,20 @@ def run_desktop(project: Path | None = None) -> int:
             self.post_search = Gtk.SearchEntry(placeholder_text="Search posts")
             self.post_search.connect("search-changed", self.filter_posts)
             sidebar_content.append(self.post_search)
+            self.post_page_size = 100
+            self.post_visible_count = self.post_page_size
+            self.all_posts = []
             self.post_list = Gtk.ListBox()
             self.post_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
             self.post_list.connect("row-selected", self.select_post)
-            self.post_list.set_filter_func(self.post_matches)
             post_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
             post_scroll.set_child(self.post_list)
             sidebar_content.append(post_scroll)
+            self.post_count_label = Gtk.Label(xalign=0, wrap=True)
+            sidebar_content.append(self.post_count_label)
+            self.load_more_posts_button = Gtk.Button(label="Show more posts")
+            self.load_more_posts_button.connect("clicked", self.load_more_posts)
+            sidebar_content.append(self.load_more_posts_button)
             sidebar.set_child(sidebar_content)
 
             editor_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
@@ -353,11 +360,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.open_project()
 
         def filter_posts(self, _entry):
-            self.post_list.invalidate_filter()
-
-        def post_matches(self, row):
-            query = self.post_search.get_text().strip().casefold()
-            return not query or query in row.search_text
+            self.post_visible_count = self.post_page_size
+            self.render_posts()
 
         def title_changed(self, _entry):
             if self.slug_auto:
@@ -676,10 +680,24 @@ def run_desktop(project: Path | None = None) -> int:
             )
 
         def refresh_posts(self):
+            self.all_posts = list_posts(self.project)
+            self.post_visible_count = self.post_page_size
+            self.render_posts()
+
+        def render_posts(self):
+            selected_slug = self.selected_slug
             self.post_list.unselect_all()
             while row := self.post_list.get_row_at_index(0):
                 self.post_list.remove(row)
-            for post in list_posts(self.project):
+            query = self.post_search.get_text().strip().casefold()
+            matches = [
+                post for post in self.all_posts
+                if not query or query in (
+                    f"{post['title']} {post['slug']} {post['status']}"
+                ).casefold()
+            ]
+            visible = matches[:self.post_visible_count]
+            for post in visible:
                 label = Gtk.Label(
                     label=f"{post['title']}  ·  {post['status']}",
                     xalign=0, margin_top=8, margin_bottom=8,
@@ -687,9 +705,31 @@ def run_desktop(project: Path | None = None) -> int:
                 )
                 row = Gtk.ListBoxRow()
                 row.post_slug = post["slug"]
-                row.search_text = f"{post['title']} {post['slug']} {post['status']}".casefold()
                 row.set_child(label)
                 self.post_list.append(row)
+            showing = len(visible)
+            self.post_count_label.set_text(
+                f"Showing {showing} of {len(matches)} posts"
+                if query else f"Showing {showing} of {len(self.all_posts)} posts"
+            )
+            more = showing < len(matches)
+            self.load_more_posts_button.set_visible(more)
+            self.load_more_posts_button.set_label(
+                f"Show next {min(self.post_page_size, len(matches) - showing)} posts"
+            )
+            if selected_slug:
+                index = 0
+                while row := self.post_list.get_row_at_index(index):
+                    if row.post_slug == selected_slug:
+                        self.restoring_selection = True
+                        self.post_list.select_row(row)
+                        self.restoring_selection = False
+                        break
+                    index += 1
+
+        def load_more_posts(self, _button):
+            self.post_visible_count += self.post_page_size
+            self.render_posts()
 
         def open_site_settings(self, _button=None):
             if not self.project:

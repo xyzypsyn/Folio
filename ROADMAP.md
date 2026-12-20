@@ -73,7 +73,8 @@ An inline audio player with a seek timeline is present. GTK published builds
 and preview builds now run in a worker thread; saves, deployment, project
 switching, and close are held until the build completes. The GTK header now
 lists recent projects from the existing XDG state file and routes switches
-through the unsaved-change prompt.
+through the unsaved-change prompt. The post sidebar now displays 100 rows at
+a time, searches across all posts, and can reveal later matches on demand.
 
 A prototype `.deb` builds and passes an extracted-package smoke check. An
 Ubuntu 26.04.1 Server Multipass instance has passed apt installation, CLI
