@@ -6,9 +6,11 @@
     <title>{% if editing %}Edit post — {{ site_title }}{% else %}Folio — {{ site_title }}{% endif %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
     <script src="{{ url_for('static', filename='author.js') }}" defer></script>
+    {% if desktop_mode %}<script src="{{ url_for('static', filename='desktop.js') }}" defer></script>{% endif %}
   </head>
-  <body>
+  <body{% if desktop_mode %} class="desktop-workspace"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
         <div>
@@ -29,19 +31,19 @@
             {% if pages_deploy_configured %}
             Wrangler: <strong>{{ pages_project_name }}</strong> ({{ pages_branch }})
             {% else %}
-            Wrangler: <a href="/settings">Not configured</a>
+            Wrangler: <a href="/settings{% if desktop_mode %}?desktop=1{% endif %}">Not configured</a>
             {% endif %}
           </span>
         </div>
       </div>
       <nav class="app-nav" aria-label="Folio pages">
-        <a href="/"{% if not editing %} aria-current="page"{% endif %}>New post</a>
-        <a href="/posts">Browse existing posts</a>
-        <a href="/submissions">Submissions</a>
-        <a href="/media">Media audit</a>
-        <a href="/settings">Settings</a>
+        <a href="/{% if desktop_mode %}?desktop=1{% endif %}"{% if not editing %} aria-current="page"{% endif %}>New post</a>
+        <a href="/posts{% if desktop_mode %}?desktop=1{% endif %}">Browse existing posts</a>
+        <a href="/submissions{% if desktop_mode %}?desktop=1{% endif %}">Submissions</a>
+        <a href="/media{% if desktop_mode %}?desktop=1{% endif %}">Media audit</a>
+        <a href="/settings{% if desktop_mode %}?desktop=1{% endif %}">Settings</a>
         {% if editing %}
-        <a href="{{ url_for('post_history_page', slug=edit_slug) }}">Revision history</a>
+        <a href="{{ url_for('post_history_page', slug=edit_slug) }}{% if desktop_mode %}?desktop=1{% endif %}">Revision history</a>
         {% endif %}
       </nav>
     </header>

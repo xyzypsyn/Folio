@@ -6,9 +6,11 @@
     <title>Settings — Folio</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
     <script src="{{ url_for('static', filename='settings.js') }}" defer></script>
+    {% if desktop_mode %}<script src="{{ url_for('static', filename='desktop.js') }}" defer></script>{% endif %}
   </head>
-  <body>
+  <body{% if desktop_mode %} class="desktop-workspace"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
         <div>
@@ -173,7 +175,7 @@
         <button class="primary" type="submit">Save settings</button>
         <p id="settings-message" class="status-banner" role="status" aria-live="polite"></p>
       </form>
-      <p class="hint"><a href="/">Return to New post</a> to build <code>index.html</code> or deploy via Wrangler.</p>
+      <p class="hint"><a href="/{% if desktop_mode %}?desktop=1{% endif %}">Return to Posts</a> to build <code>index.html</code> or deploy via Wrangler.</p>
     </main>
   </body>
 </html>

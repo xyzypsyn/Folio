@@ -1,0 +1,48 @@
+<aside class="desktop-sidebar" aria-label="Project workspace">
+  <div class="desktop-project">
+    <span class="desktop-eyebrow">Project</span>
+    <strong title="{{ project_root }}">{{ desktop_project_name }}</strong>
+    <span class="desktop-project-path" title="{{ project_root }}">{{ project_root }}</span>
+    <p>To switch projects, use <strong>Open project…</strong> in the Folio window header.</p>
+  </div>
+  <nav class="desktop-nav" aria-label="Workspace destinations">
+    <a href="/?desktop=1"{% if request.path in ['/', '/posts'] or request.path.startswith('/edit/') %} aria-current="page"{% endif %}>Posts</a>
+    <a href="/media?desktop=1"{% if request.path == '/media' %} aria-current="page"{% endif %}>Media</a>
+    <a href="/?desktop=1#preview-section">Preview &amp; Build</a>
+    <a href="/settings?desktop=1"{% if request.path == '/settings' %} aria-current="page"{% endif %}>Settings</a>
+    <a href="/submissions?desktop=1"{% if request.path == '/submissions' %} aria-current="page"{% endif %}>Submissions</a>
+  </nav>
+  <div class="desktop-sidebar-context">
+    {% if request.path in ['/', '/posts'] or request.path.startswith('/edit/') %}
+    <div class="desktop-context-heading">
+      <h2>Posts</h2>
+      <a class="desktop-new-post" href="/?desktop=1">New post</a>
+    </div>
+    <label class="sr-only" for="desktop-post-filter">Find a post</label>
+    <input id="desktop-post-filter" class="desktop-post-filter" type="search" placeholder="Find a post" autocomplete="off">
+    <ul class="desktop-post-list" aria-label="Project posts">
+      {% for post in desktop_posts %}
+      <li data-post-search="{{ (post.title ~ ' ' ~ post.slug)|lower }}">
+      <a href="/edit/{{ post.slug }}?desktop=1"{% if (request.view_args or {}).get('slug') == post.slug %} aria-current="page"{% endif %}>
+          <span class="desktop-post-title">{{ post.title }}</span>
+          <span class="post-status post-status--{{ post.status }}">{{ post.status }}</span>
+        </a>
+      </li>
+      {% else %}
+      <li class="desktop-empty-posts">No posts yet. Start with a new post.</li>
+      {% endfor %}
+    </ul>
+    {% if request.path.startswith('/edit/') %}
+    <a class="desktop-context-link" href="/history/{{ (request.view_args or {}).get('slug', '') }}?desktop=1">Revision history</a>
+    {% endif %}
+    {% elif request.path == '/media' %}
+    <h2>Media audit</h2><p>Review references and manifest ownership. Findings here are read only.</p>
+    {% elif request.path == '/settings' %}
+    <h2>Site settings</h2><p>Identity, build output, appearance, and optional Pages configuration.</p>
+    {% elif request.path == '/submissions' %}
+    <h2>Submissions</h2><p>Visitor submissions stored by the configured service.</p>
+    {% elif request.path.startswith('/history/') %}
+    <h2>Revision history</h2><p>Saved versions for this post.</p>
+    {% endif %}
+  </div>
+</aside>

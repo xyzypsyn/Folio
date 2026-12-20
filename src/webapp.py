@@ -160,6 +160,30 @@ def create_app(project_root: Path) -> Flask:
         "media", "content/media/vv"
     )
 
+    @app.context_processor
+    def desktop_workspace_context():
+        """Expose the same project index to desktop navigation on each route."""
+        desktop_mode = request.args.get("desktop") == "1"
+        desktop_posts = []
+        if desktop_mode:
+            for source in sorted(posts_dir.glob("*.txt")):
+                try:
+                    post = parse_post(source)
+                except (SourceError, OSError, UnicodeError):
+                    continue
+                desktop_posts.append({
+                    "slug": post.slug,
+                    "title": post.title or f"Untitled — {post.slug}",
+                    "status": post.status,
+                    "timestamp": post.timestamp.isoformat(),
+                })
+            desktop_posts.sort(key=lambda post: post["timestamp"], reverse=True)
+        return {
+            "desktop_mode": desktop_mode,
+            "desktop_posts": desktop_posts,
+            "desktop_project_name": project_root.name or str(project_root),
+        }
+
     def author_deployment_context() -> dict[str, object]:
         settings = project_settings(project_root)
         configured = (
@@ -487,7 +511,10 @@ def create_app(project_root: Path) -> Flask:
                 ),
                 422,
             )
-        return redirect(f"/edit/{slug}")
+        return redirect(
+            f"/edit/{slug}?desktop=1" if request.args.get("desktop") == "1"
+            else f"/edit/{slug}"
+        )
 
     @app.get("/posts")
     def posts_page():

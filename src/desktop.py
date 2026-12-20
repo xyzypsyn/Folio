@@ -396,7 +396,9 @@ def run_desktop(project: Path | None = None) -> int:
             page.append(self.webview)
             page_name = f"editor-{id(self.webview)}"
             self.content.add_named(page, page_name)
-            self.webview.load_uri(self.server.url)
+            # This query flag is the editor's explicit GTK/WebKit presentation
+            # context. Browser users continue to get the normal web layout.
+            self.webview.load_uri(f"{self.server.url}?desktop=1")
 
         def editor_load_changed(self, _webview, load_event):
             if load_event == WebKit.LoadEvent.FINISHED:

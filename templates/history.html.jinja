@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Revision history — Folio</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
+    {% if desktop_mode %}<script src="{{ url_for('static', filename='desktop.js') }}" defer></script>{% endif %}
   </head>
-  <body>
+  <body{% if desktop_mode %} class="desktop-workspace"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
         <div>
@@ -38,7 +40,7 @@
               <time datetime="{{ revision.created_at }}">{{ revision.created_at }}</time>
               <code>{{ revision.revision }}</code>
             </p>
-            <form method="post" action="{{ url_for('restore_history_page', slug=slug, revision=revision.revision) }}">
+            <form method="post" action="{{ url_for('restore_history_page', slug=slug, revision=revision.revision) }}{% if desktop_mode %}?desktop=1{% endif %}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <label>
                 <input type="checkbox" name="confirm" value="yes" required>

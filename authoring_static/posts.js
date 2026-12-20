@@ -148,7 +148,11 @@
         if (!response.ok) {
           throw new Error(result.error || "Unable to delete the post.");
         }
-        window.location.assign("/posts");
+        window.location.assign(
+          document.body.classList.contains("desktop-workspace")
+            ? "/posts?desktop=1"
+            : "/posts",
+        );
       } catch (error) {
         form.dataset.confirmed = "false";
         form.elements.confirm.value = "";

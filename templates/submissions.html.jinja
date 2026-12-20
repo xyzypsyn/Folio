@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Submissions — Folio</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
+    {% if desktop_mode %}<script src="{{ url_for('static', filename='desktop.js') }}" defer></script>{% endif %}
   </head>
-  <body>
+  <body{% if desktop_mode %} class="desktop-workspace"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
         <div>
@@ -57,8 +59,8 @@
       <p>No submissions on this page.</p>
       {% endif %}
       <nav class="submission-pagination" aria-label="Submission pages">
-        {% if page > 1 %}<a href="/submissions?page={{ page - 1 }}">Newer</a>{% endif %}
-        {% if has_next %}<a href="/submissions?page={{ page + 1 }}">Older</a>{% endif %}
+        {% if page > 1 %}<a href="/submissions?page={{ page - 1 }}{% if desktop_mode %}&amp;desktop=1{% endif %}">Newer</a>{% endif %}
+        {% if has_next %}<a href="/submissions?page={{ page + 1 }}{% if desktop_mode %}&amp;desktop=1{% endif %}">Older</a>{% endif %}
       </nav>
       {% endif %}
     </main>

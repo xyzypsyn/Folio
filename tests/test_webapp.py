@@ -80,6 +80,7 @@ branch = "main"
             self.assertIn(b'<option value="published" selected>', page.data)
             self.assertIn(b'id="deploy-dialog"', page.data)
             self.assertIn(b"Deploy to Cloudflare Pages", page.data)
+            self.assertNotIn(b"Project workspace", page.data)
             self.assertIn(b'aria-live="polite"', page.data)
             self.assertIn(
                 "frame-src 'self' https://www.youtube-nocookie.com",
@@ -90,6 +91,14 @@ branch = "main"
             empty_posts_page = client.get("/posts")
             self.assertEqual(empty_posts_page.status_code, 200)
             self.assertIn(b"No posts match these filters.", empty_posts_page.data)
+            desktop_page = client.get("/?desktop=1")
+            self.assertEqual(desktop_page.status_code, 200)
+            self.assertIn(b'class="desktop-workspace"', desktop_page.data)
+            self.assertIn(b"Project workspace", desktop_page.data)
+            self.assertIn(b"Preview &amp; Build", desktop_page.data)
+            self.assertIn(b"No posts yet. Start with a new post.", desktop_page.data)
+            desktop_posts = client.get("/posts?desktop=1")
+            self.assertIn(b"desktop-post-list", desktop_posts.data)
             media_page = client.get("/media")
             self.assertEqual(media_page.status_code, 200)
             self.assertIn(b"Media files, manifest ownership", media_page.data)

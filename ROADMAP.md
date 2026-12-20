@@ -40,10 +40,14 @@ and building must work without a Cloudflare account or Wrangler installation.
 The shared core and browser editor support text, gallery, audio, document, and
 YouTube items; media IDs and manifests; post revisions; sanitized HTML;
 published builds; draft-inclusive preview; site settings; submissions; and
-explicit Pages deployment. The GTK launcher is being reduced to project
-selection plus a WebKitGTK view of that editor. A loopback server API has been
-added for the shell to start and stop with its window. The shell and its Ubuntu
-WebKitGTK dependency still need graphical verification.
+explicit Pages deployment. The GTK launcher owns project selection and the
+local server lifecycle, then opens the shared editor with an explicit desktop
+presentation flag. That context provides a project sidebar, searchable post
+list, destination navigation, and a wider work area while ordinary browser
+visits retain the existing page layout. Revisions remain attached to post
+editing; submissions stay a destination because the existing workflow supports
+reading them. The desktop shell and its Ubuntu WebKitGTK dependency still need
+graphical verification.
 
 The previous native GTK post editor is preserved in
 `src/desktop_gtk_experimental.py` and is available with
