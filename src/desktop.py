@@ -15,6 +15,7 @@ from .desktop_model import (
 )
 from .frontmatter import SourceError
 from .parser import sanitize_document_html
+from .preview_server import LocalPreviewServer
 from .youtube import extract_youtube_video_id
 
 
@@ -41,6 +42,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.restoring_selection = False
             self.allow_close = False
             self.deployment_in_progress = False
+            self.preview_server = None
+            self.preview_directory = None
             self.slug_auto = False
             self.slug_time = None
             self.updating_slug = False
@@ -355,6 +358,7 @@ def run_desktop(project: Path | None = None) -> int:
 
         def close_requested(self, _window):
             if self.allow_close or not self.is_dirty():
+                self.stop_preview_server()
                 return False
             self.ask_to_leave(self.finish_close)
             return True
@@ -1060,10 +1064,22 @@ def run_desktop(project: Path | None = None) -> int:
         def open_preview(self, _button):
             try:
                 destination = build_published(self.project)
-                Gio.AppInfo.launch_default_for_uri(destination.as_uri(), None)
-                self.report(f"Opened {destination}")
+                directory = destination.parent.resolve()
+                if self.preview_server is None or self.preview_directory != directory:
+                    self.stop_preview_server()
+                    self.preview_server = LocalPreviewServer(directory)
+                    self.preview_directory = directory
+                url = self.preview_server.base_url + destination.name
+                Gio.AppInfo.launch_default_for_uri(url, None)
+                self.report(f"Opened local preview at {url}")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
+
+        def stop_preview_server(self):
+            if self.preview_server is not None:
+                self.preview_server.close()
+                self.preview_server = None
+                self.preview_directory = None
 
         def confirm_deploy(self, _button):
             if self.project is None or self.deployment_in_progress:
