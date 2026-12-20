@@ -129,6 +129,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.restoring_selection = False
             self.allow_close = False
             self.deployment_in_progress = False
+            self.build_in_progress = False
+            self.build_request = 0
             self.preview_server = None
             self.preview_directory = None
             self.slug_auto = False
@@ -546,6 +548,9 @@ def run_desktop(project: Path | None = None) -> int:
                     continuation("saved")
 
         def close_requested(self, _window):
+            if self.build_in_progress:
+                self.report("Wait for the site build to finish before closing Folio")
+                return True
             if self.allow_close or not self.is_dirty():
                 self.stop_preview_server()
                 self.stop_overview_audio()
@@ -558,6 +563,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.close()
 
         def request_project(self, action):
+            if self.build_in_progress:
+                self.report("Wait for the site build to finish before changing projects")
+                return
             self.ask_to_leave(lambda _choice: action())
 
         def choose_folder(self, _button):
@@ -1422,6 +1430,9 @@ def run_desktop(project: Path | None = None) -> int:
                 self.report(str(exc))
 
         def save_current_post(self):
+            if self.build_in_progress:
+                self.report("Wait for the site build to finish before saving")
+                return False
             if self.project is None:
                 self.report("Open a site project before saving")
                 return False
@@ -1500,15 +1511,67 @@ def run_desktop(project: Path | None = None) -> int:
                 return False
 
         def build_site(self, _button):
-            try:
-                destination = build_published(self.project)
-                self.report(f"Built {destination}")
-            except (OSError, SourceError, ValueError) as exc:
-                self.report(str(exc))
+            self.start_site_build(open_preview=False)
 
         def open_preview(self, _button):
+            self.start_site_build(open_preview=True)
+
+        def start_site_build(self, open_preview):
+            if self.project is None or self.build_in_progress or self.deployment_in_progress:
+                return
+            project_path = self.project
+            self.build_in_progress = True
+            self.build_save_was_sensitive = self.save_button.get_sensitive()
+            self.build_request += 1
+            request_id = self.build_request
+            for button in (self.build_button, self.preview_button, self.deploy_button, self.save_button):
+                button.set_sensitive(False)
+            self.history_button.set_sensitive(False)
+            self.settings_button.set_sensitive(False)
+            self.report(
+                "Building the last saved site; save current edits after this build"
+                if self.is_dirty() else "Building published site…"
+            )
+            threading.Thread(
+                target=self.build_worker,
+                args=(project_path, request_id, open_preview),
+                daemon=True,
+            ).start()
+
+        def build_worker(self, project_path, request_id, open_preview):
             try:
-                destination = build_published(self.project)
+                destination = build_published(project_path)
+                error = None
+            except (OSError, SourceError, ValueError) as exc:
+                destination, error = None, str(exc)
+            GLib.idle_add(
+                self.build_finished, project_path, request_id, open_preview,
+                destination, error,
+            )
+
+        def build_finished(self, project_path, request_id, open_preview, destination, error):
+            if request_id != self.build_request:
+                return GLib.SOURCE_REMOVE
+            self.build_in_progress = False
+            self.build_button.set_sensitive(self.project is not None)
+            self.preview_button.set_sensitive(self.project is not None)
+            self.settings_button.set_sensitive(self.project is not None)
+            self.history_button.set_sensitive(self.record is not None)
+            try:
+                target = deployment_target(self.project) if self.project else None
+            except SourceError:
+                target = None
+            self.deploy_button.set_sensitive(target is not None and not self.deployment_in_progress)
+            self.save_button.set_sensitive(self.build_save_was_sensitive)
+            if self.project != project_path:
+                return GLib.SOURCE_REMOVE
+            if error:
+                self.report(f"Build failed: {error}")
+                return GLib.SOURCE_REMOVE
+            if not open_preview:
+                self.report(f"Built {destination}")
+                return GLib.SOURCE_REMOVE
+            try:
                 directory = destination.parent.resolve()
                 if self.preview_server is None or self.preview_directory != directory:
                     self.stop_preview_server()
@@ -1518,7 +1581,8 @@ def run_desktop(project: Path | None = None) -> int:
                 Gio.AppInfo.launch_default_for_uri(url, None)
                 self.report(f"Opened local preview at {url}")
             except (OSError, SourceError, ValueError) as exc:
-                self.report(str(exc))
+                self.report(f"Site built, but preview could not open: {exc}")
+            return GLib.SOURCE_REMOVE
 
         def stop_preview_server(self):
             if self.preview_server is not None:
@@ -1527,7 +1591,7 @@ def run_desktop(project: Path | None = None) -> int:
                 self.preview_directory = None
 
         def confirm_deploy(self, _button):
-            if self.project is None or self.deployment_in_progress:
+            if self.project is None or self.deployment_in_progress or self.build_in_progress:
                 return
             try:
                 target = deployment_target(self.project)

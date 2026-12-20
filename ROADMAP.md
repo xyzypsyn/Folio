@@ -1,6 +1,6 @@
 # Folio master roadmap
 
-Updated 2026-12-19 for `dev/ubuntu-deb`. This is the working plan for the
+Updated 2026-12-20 for `dev/ubuntu-deb`. This is the working plan for the
 native Ubuntu release. [The package notes](packaging/ubuntu/README.md) record
 build commands and environment checks; this file sets product priorities and
 release gates.
@@ -69,7 +69,9 @@ surrounding text; emphasis and safe link destinations survive editing. List
 structure now has an editable marker representation and serializes back to
 ordered or unordered HTML lists; confirm the complete GTK save/reopen/build
 round trip during the desktop walkthrough.
-An inline audio player with a seek timeline is present.
+An inline audio player with a seek timeline is present. GTK published builds
+and preview builds now run in a worker thread; saves, deployment, project
+switching, and close are held until the build completes.
 
 A prototype `.deb` builds and passes an extracted-package smoke check. An
 Ubuntu 26.04.1 Server Multipass instance has passed apt installation, CLI
@@ -146,9 +148,9 @@ database for test submissions rather than production site data.
    moved, or read-only site folders. Keep site configuration in `config.toml`
    and application preferences in XDG state. Ensure paths with spaces and
    non-ASCII names work.
-2. Make build and preview status clear and keep slow work off the GTK event
-   loop. Show which output is public and which includes drafts. Keep the
-   preview server bound to loopback and stop it on exit.
+2. Build and preview work no longer blocks the GTK event loop. Improve status
+   presentation and show clearly which output is public and which includes
+   drafts. Keep the preview server bound to loopback and stop it on exit.
 3. Finish the revision experience with a readable before/after diff or
    preview, restore confirmation, and a documented history policy. Offer a
    recovery path before permanent deletion or media manifest repair.
