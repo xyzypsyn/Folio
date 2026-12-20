@@ -139,6 +139,20 @@ def save_post_metadata(
     )
 
 
+def create_post_items(
+    project: Path, *, slug: str, title: str, summary: str,
+    published: bool, items: list[dict],
+) -> Path:
+    return create_post(
+        project,
+        slug=slug,
+        title=title,
+        summary=summary,
+        status="published" if published else "draft",
+        items=items,
+    )
+
+
 def post_history(project: Path, slug: str) -> list[dict[str, str]]:
     return get_post_history(project, slug)
 

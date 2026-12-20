@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
-    default_post_slug, list_posts, load_text_post, open_project,
+    create_post_items, default_post_slug, list_posts, load_text_post, open_project,
     post_history, restore_post, save_post_metadata, save_text_post,
 )
 from .frontmatter import SourceError
@@ -360,7 +360,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(editable)
             self.save_button.set_sensitive(editable)
             self.history_button.set_sensitive(self.record is not None)
-            self.add_video_button.set_sensitive(self.record is not None)
+            self.add_video_button.set_sensitive(self.project is not None)
 
         def set_post_editable(self, text_editable):
             self.title_entry.set_editable(True)
@@ -370,7 +370,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(True)
             self.save_button.set_sensitive(True)
             self.history_button.set_sensitive(True)
-            self.add_video_button.set_sensitive(self.record is not None)
+            self.add_video_button.set_sensitive(self.project is not None)
 
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
@@ -428,8 +428,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_current_post()
 
         def add_youtube_dialog(self, _button):
-            if self.record is None:
-                self.report("Save the new post before adding a video")
+            if self.project is None:
+                self.report("Open a project before adding a video")
                 return
             window = Gtk.Window(
                 title="Add YouTube video", transient_for=self,
@@ -552,10 +552,29 @@ def run_desktop(project: Path | None = None) -> int:
                     not self.record["desktop_editable"]
                     or self.pending_items != self.record["items"]
                 ):
+                    items = deepcopy(self.pending_items)
+                    if self.record["desktop_editable"]:
+                        text_items = [item for item in items if item.get("type") == "text"]
+                        if text_items:
+                            text_items[0]["text"] = text
+                        elif text.strip():
+                            items.insert(0, {"type": "text", "text": text})
                     save_post_metadata(
                         self.project, title=title, summary=summary,
                         published=self.published.get_active(), existing=self.record,
-                        items=self.pending_items,
+                        items=items,
+                    )
+                elif self.record is None and self.pending_items:
+                    items = deepcopy(self.pending_items)
+                    if text.strip():
+                        items.insert(0, {"type": "text", "text": text})
+                    create_post_items(
+                        self.project,
+                        slug=self.slug_entry.get_text().strip(),
+                        title=title,
+                        summary=summary,
+                        published=self.published.get_active(),
+                        items=items,
                     )
                 else:
                     save_text_post(

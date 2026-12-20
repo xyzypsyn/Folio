@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.desktop_model import (
-    build_published, create_project, default_post_slug, deploy_published, deployment_target,
+    build_published, create_post_items, create_project, default_post_slug,
+    deploy_published, deployment_target,
     list_posts, load_text_post, open_project, save_post_metadata, save_text_post,
 )
 from src.frontmatter import SourceError
@@ -13,6 +14,22 @@ from src.workspaces import initialize_author_project
 
 
 class DesktopModelTests(unittest.TestCase):
+    def test_new_post_can_start_with_text_and_youtube_items(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = initialize_author_project(Path(temporary) / "site")
+            create_post_items(
+                project, slug="new-video-post", title="Video post", summary="",
+                published=False,
+                items=[
+                    {"type": "text", "text": "Intro"},
+                    {"type": "youtube", "video_id": "abcdefghijk"},
+                ],
+            )
+            post = load_text_post(project, "new-video-post")
+            self.assertEqual([item["type"] for item in post["items"]], ["text", "youtube"])
+            self.assertIn("Intro", post["desktop_text"])
+            self.assertIn("abcdefghijk", post["desktop_text"])
+
     def test_default_slug_ends_with_utc_date_and_time(self) -> None:
         from datetime import datetime, timezone, timedelta
 

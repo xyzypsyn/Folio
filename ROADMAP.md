@@ -124,6 +124,25 @@ Track these as release work, not as evidence that the current prototype has
 already completed them. The target is Ubuntu 26.04 LTS amd64. Keep the browser
 editor and CLI available during the native transition.
 
+### Branch progress (2026-12-19)
+
+Completed on `dev/ubuntu-deb`: package build and archive checks; Ubuntu Server
+26.04 install, CLI/site build, synthetic upgrade, and project-preserving remove
+and purge checks; GTK project selection, text-post create/edit, build/preview,
+unsaved-change prompts, readable mixed-post display, metadata editing, YouTube
+append, revision list/restore, and searchable post list. These checks do not
+include a graphical-session install test or upgrade from an actually released
+older package.
+
+Current implementation slice: make new-post composition support YouTube items
+before the initial save. Next: add media import and gallery/audio/document
+authoring; then support editing/reordering all item types. After each slice,
+rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
+installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
+the laptop as changes land. Estimated release readiness is roughly 45–50%:
+package/lifecycle checks are substantially further along than native feature
+coverage. Reassess this estimate as release gates pass.
+
 ### Development work blocks
 
 Use these as the implementation sequence on `dev/ubuntu-deb`. Each block
