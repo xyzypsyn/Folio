@@ -270,12 +270,25 @@ Install Wrangler once and authenticate with your Cloudflare account:
 ```bash
 npm install --global wrangler
 wrangler login
-wrangler pages project create f21p
 ```
 
-If the Pages project already exists, skip the create command. It asks for the
-production branch; note that branch name. In the blog's `config.toml`, keep or
-set the desired output directory and add:
+In Folio **Settings → Cloudflare Pages**, enter a **New Pages project name**
+and click **Create Pages project**. Folio creates a Cloudflare Direct Upload
+project with Wrangler, saves it as this site's deployment target, and shows
+the assigned `pages.dev` address when Wrangler returns it. The address may
+include extra characters if the requested subdomain is already in use. This
+does not deploy the site. To use an existing Pages project, click **Load Pages
+projects from Wrangler**, select one, and save settings.
+
+You can also create and configure a new project from the terminal:
+
+```bash
+folio --project-dir "$HOME/blogs/f21p" pages-create my-site --branch main
+```
+
+The production branch defaults to `main`. Creation is optional; you can
+configure an existing project instead. In the blog's `config.toml`, Folio
+keeps or sets the desired output directory and adds:
 
 ```toml
 [deploy]
@@ -288,6 +301,9 @@ Replace `main` with the production branch configured for your Pages project.
 The same project and branch are used by both the GUI and CLI. This config
 stores no Cloudflare credentials; Wrangler uses the local account session
 created by `wrangler login`, separate from GitHub (`gh`) authentication.
+The Pages project is a Direct Upload project; Cloudflare does not permit
+switching it to Git integration later. Submissions via D1 require separate
+database and binding setup.
 
 After saving a post, review the preview and click **Deploy to Cloudflare
 Pages**. Folio asks for confirmation, rebuilds and validates the published

@@ -21,6 +21,7 @@ from .deployment import deploy_pages
 from .frontmatter import SourceError
 from .parser import parse_post
 from .site_branding import LOGO_SOURCE, save_logo
+from .site_settings import create_and_configure_pages_project
 from .workspaces import select_author_project, workspace_state_path
 
 
@@ -116,6 +117,7 @@ def author_main(argv: list[str] | None = None) -> int:
             "  serve      Open the browser-based authoring app\n"
             "  build      Build the static site\n"
             "  deploy     Deploy to Cloudflare Pages with Wrangler\n"
+            "  pages-create  Create a Cloudflare Pages project\n"
             "  list       List posts\n"
             "  add-post   Create a post from structured YAML or text\n\n"
             "Run `folio` in a terminal for the interactive command menu; "
@@ -190,6 +192,14 @@ def author_main(argv: list[str] | None = None) -> int:
         help="build and deploy the site to Cloudflare Pages with Wrangler",
     )
     add_project_dir_option(deploy_parser)
+
+    pages_create_parser = subparsers.add_parser(
+        "pages-create",
+        help="create and configure a Cloudflare Pages Direct Upload project",
+    )
+    add_project_dir_option(pages_create_parser)
+    pages_create_parser.add_argument("name", help="new Cloudflare Pages project name")
+    pages_create_parser.add_argument("--branch", default="main", help="production branch (default: main)")
 
     list_parser = subparsers.add_parser("list", help="list posts")
     add_project_dir_option(list_parser)
@@ -307,6 +317,16 @@ def author_main(argv: list[str] | None = None) -> int:
 
     if command == "setup":
         print(f"Using Folio project: {project_root}")
+        return 0
+    if command == "pages-create":
+        try:
+            created = create_and_configure_pages_project(project_root, args.name, args.branch)
+        except (OSError, SourceError, ValueError) as exc:
+            print(f"Pages project creation failed: {exc}", file=sys.stderr)
+            return 1
+        address = f"https://{created['domain']}" if created["domain"] else "See Cloudflare Pages for the assigned address."
+        print(f"Created Pages project '{created['name']}' and configured Folio. {address}")
+        print("Run `folio deploy` when you are ready to publish the site.")
         return 0
     if command == "menu":
         return run_cli_menu(project_root)

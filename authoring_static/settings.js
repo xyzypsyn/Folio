@@ -5,6 +5,8 @@
   const pagesBranch = document.querySelector("#pages-branch");
   const message = document.querySelector("#settings-message");
   const refreshButton = document.querySelector("#refresh-pages-projects");
+  const createButton = document.querySelector("#create-pages-project");
+  const newProject = document.querySelector("#new-pages-project");
 
   function setMessage(state, text) {
     message.textContent = text;
@@ -73,6 +75,47 @@
       );
     } finally {
       refreshButton.disabled = false;
+    }
+  });
+
+  createButton.addEventListener("click", async () => {
+    const name = newProject.value.trim();
+    if (!name || !newProject.checkValidity()) {
+      newProject.reportValidity();
+      return;
+    }
+    const branch = pagesBranch.value.trim() || "main";
+    if (!window.confirm(`Create Cloudflare Pages project “${name}” with production branch “${branch}”?`)) return;
+    const data = new FormData();
+    data.append("csrf_token", form.elements.csrf_token.value);
+    data.append("confirm", "yes");
+    data.append("project_name", name);
+    data.append("branch", branch);
+    createButton.disabled = true;
+    setMessage("busy", "Creating Pages project with Wrangler…");
+    try {
+      const response = await fetch("/api/settings/pages-projects/create", {
+        method: "POST",
+        body: data,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to create Pages project.");
+      const project = result.project;
+      const option = new Option(project.name, project.name);
+      option.dataset.productionBranch = project.production_branch;
+      pagesProject.add(option);
+      pagesProject.value = project.name;
+      pagesProject.dataset.currentProject = project.name;
+      pagesBranch.value = project.production_branch;
+      pagesEnabled.checked = true;
+      updateDeploymentFields();
+      newProject.value = "";
+      const address = project.domain ? ` https://${project.domain}` : " Check Cloudflare Pages for its address.";
+      setMessage("success", `Pages project created and saved in Folio.${address} Deploy separately to publish.`);
+    } catch (error) {
+      setMessage("error", error.message || "Unable to create Pages project.");
+    } finally {
+      createButton.disabled = false;
     }
   });
 

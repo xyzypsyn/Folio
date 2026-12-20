@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.builder import build
-from src.deployment import deploy_pages, list_pages_projects
+from src.deployment import create_pages_project, deploy_pages, list_pages_projects
 from src.frontmatter import SourceError
 
 
@@ -159,6 +159,39 @@ branch = "main"
                 run.call_args.args[0],
                 ["/usr/bin/wrangler", "pages", "project", "list", "--json"],
             )
+
+    def test_creates_pages_project_and_reads_assigned_domain(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            initial = subprocess.CompletedProcess([], 0, "[]", "")
+            created = subprocess.CompletedProcess([], 0, "Created", "")
+            listed = subprocess.CompletedProcess(
+                [], 0,
+                json.dumps([{"Project Name": "new-site", "Project Domains": "new-site.pages.dev"}]),
+                "",
+            )
+            with (
+                patch("src.deployment.shutil.which", return_value="/usr/bin/wrangler"),
+                patch("src.deployment.subprocess.run", side_effect=[initial, created, listed]) as run,
+            ):
+                result = create_pages_project(root, "new-site", "main")
+            self.assertEqual(result["domain"], "new-site.pages.dev")
+            self.assertEqual(
+                run.call_args_list[1].args[0],
+                ["/usr/bin/wrangler", "pages", "project", "create", "new-site", "--production-branch", "main"],
+            )
+
+    def test_does_not_create_duplicate_pages_project(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            listed = subprocess.CompletedProcess([], 0, '[{"name":"new-site"}]', "")
+            with (
+                patch("src.deployment.shutil.which", return_value="/usr/bin/wrangler"),
+                patch("src.deployment.subprocess.run", return_value=listed) as run,
+            ):
+                with self.assertRaisesRegex(SourceError, "already exists"):
+                    create_pages_project(root, "new-site", "main")
+            self.assertEqual(run.call_count, 1)
 
     def test_requires_cloudflare_pages_configuration(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

@@ -85,6 +85,22 @@ class AddPostTests(unittest.TestCase):
             deploy.assert_called_once_with(root)
             self.assertIn("Deployment complete", output.getvalue())
 
+    def test_cli_creates_pages_project_for_selected_site(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output = StringIO()
+            project = {"name": "new-site", "production_branch": "main", "domain": "new-site.pages.dev"}
+            with (
+                patch("src.cli.select_author_project", return_value=root),
+                patch("src.cli.workspace_state_path"),
+                patch("src.cli.create_and_configure_pages_project", return_value=project) as create,
+                redirect_stdout(output),
+            ):
+                result = author_main(["pages-create", "new-site", "--project-dir", str(root)])
+            self.assertEqual(result, 0)
+            create.assert_called_once_with(root, "new-site", "main")
+            self.assertIn("https://new-site.pages.dev", output.getvalue())
+
     def test_cli_creates_full_post_from_yaml_with_relative_media(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

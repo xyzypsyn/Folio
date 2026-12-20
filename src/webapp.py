@@ -42,7 +42,7 @@ from .frontmatter import SourceError
 from .image_import import normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import parse_post, render_markdown
-from .site_settings import project_settings, save_project_settings, save_site_dark_mode
+from .site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
 from .site_branding import LOGO_SOURCE, save_logo
 from .submissions import list_submissions, submission_database
 from .workspaces import APPLICATION_ROOT
@@ -331,6 +331,27 @@ def create_app(project_root: Path) -> Flask:
         except SourceError as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(projects=projects)
+
+    @app.post("/api/settings/pages-projects/create")
+    def create_cloudflare_pages_project():
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            abort(403)
+        expected_token = session.get("csrf_token", "")
+        supplied_token = request.form.get("csrf_token", "")
+        if not expected_token or not hmac.compare_digest(expected_token, supplied_token):
+            abort(403)
+        if request.form.get("confirm") != "yes":
+            return jsonify(error="Confirm project creation before continuing"), 400
+        try:
+            created = create_and_configure_pages_project(
+                project_root,
+                request.form.get("project_name", ""),
+                request.form.get("branch", "main"),
+            )
+        except (SourceError, OSError, ValueError) as exc:
+            return jsonify(error=str(exc)), 400
+        return jsonify(project=created, settings=project_settings(project_root))
 
     @app.put("/api/settings")
     def save_settings():
