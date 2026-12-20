@@ -105,6 +105,9 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
     dark_mode = site_config.get("dark_mode", False)
     if not isinstance(dark_mode, bool):
         raise SourceError("config.toml: site.dark_mode must be a boolean")
+    monospace_font = site_config.get("monospace_font", False)
+    if not isinstance(monospace_font, bool):
+        raise SourceError("config.toml: site.monospace_font must be a boolean")
     social_links = site_social_links(site_config)
     posts_dir = project_root / config["paths"]["posts"]
     templates_dir = project_root / config["paths"]["templates"]

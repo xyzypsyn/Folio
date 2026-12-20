@@ -104,10 +104,11 @@ your blog. Use `folio --setup` to choose or initialize another site.
 
 Open **Settings** from the Folio navigation. The page shows the current site
 directory, lets you choose the generated output directory, and can enable
-Cloudflare Pages deployment. Choose **Load Pages projects from Wrangler** to
-populate the project selector and production branch from your Wrangler
-account. Saving writes these site-specific settings to the site's
-`config.toml`; Cloudflare credentials are not stored there.
+Cloudflare Pages deployment. Under **Blog appearance**, choose dark mode and a
+system monospace font for generated pages and previews. Choose **Load Pages
+projects from Wrangler** to populate the project selector and production
+branch from your Wrangler account. Saving writes these site-specific settings
+to the site's `config.toml`; Cloudflare credentials are not stored there.
 
 Wrangler must be installed and logged in for project listing and deployment.
 The settings page only lists project names and branches. The separate Deploy
@@ -135,6 +136,14 @@ Use **Browse existing posts** to search, preview, or edit saved posts. Editing
 preserves the slug and existing media IDs. Folio keeps recoverable post and
 manifest snapshots in `.author-history/`; the Revision history page can restore
 a saved version. Restoring a revision does not restore deleted media files.
+
+The Ubuntu desktop opens the Posts workspace. Choose **New post** to start an
+entry; it begins with no content blocks, so add Text or media as needed. While
+editing an existing post, **Close post** returns to Posts and protects unsaved
+changes with the editor's leave-page prompt. Audio labels are optional.
+Folio does not automatically prune revision history. Revisions remain in the
+project's `.author-history/` directory until the post is deleted or you remove
+that history yourself; include this directory in project backups.
 
 The **Delete post** button on the Browse page permanently removes that post,
 its media assets, and its saved revisions after confirmation. The published

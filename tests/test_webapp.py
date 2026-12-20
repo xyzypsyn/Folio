@@ -105,6 +105,10 @@ branch = "main"
             self.assertIn(b'aria-controls="desktop-sidebar"', desktop_page.data)
             self.assertIn(b'id="open-preview" class="secondary"', desktop_page.data)
             self.assertNotIn(b'target="_blank"', desktop_page.data)
+            desktop_post_api = client.get("/api/desktop/posts?offset=0")
+            self.assertEqual(desktop_post_api.status_code, 200)
+            self.assertEqual(desktop_post_api.json["posts"], [])
+            self.assertEqual(client.get("/api/desktop/posts?offset=-1").status_code, 400)
             desktop_posts = client.get("/posts?desktop=1")
             self.assertIn(b"desktop-post-list", desktop_posts.data)
             media_page = client.get("/media")
@@ -116,12 +120,15 @@ branch = "main"
             self.assertIn(b"Dark mode for the blog", settings_page.data)
             self.assertIn(b"Load Pages projects from Wrangler", settings_page.data)
             self.assertIn(b"Create Pages project", settings_page.data)
+            self.assertIn(b"Use a monospace font for the blog", settings_page.data)
             css_response = client.get("/authoring-static/author.css")
             self.assertEqual(css_response.status_code, 200)
             css_response.close()
             js_response = client.get("/authoring-static/author.js")
             self.assertEqual(js_response.status_code, 200)
             self.assertIn(b"from this upload", js_response.data)
+            self.assertIn(b"one or more MP3 audio files", js_response.data)
+            self.assertIn(b"audio-file-label", js_response.data)
             self.assertIn(b"/api/build", js_response.data)
             js_response.close()
             settings_script = client.get("/authoring-static/settings.js")
@@ -320,6 +327,13 @@ branch = "main"
             self.assertEqual(history_page.status_code, 200)
             self.assertIn(b"Restore this revision", history_page.data)
             original_revision = get_post_history(root, "web-entry")[0]["revision"]
+            comparison_page = client.get(
+                f"/history/web-entry?compare={original_revision}"
+            )
+            self.assertEqual(comparison_page.status_code, 200)
+            self.assertIn(b"Changes from this revision to the current post", comparison_page.data)
+            self.assertIn(b"Edited browser entry", comparison_page.data)
+            self.assertIn(b"does not automatically prune old revisions", comparison_page.data)
             stale_payload = {**edited_payload, "title": "Stale edit"}
             stale_response = client.put(
                 "/api/posts/web-entry",
@@ -393,6 +407,8 @@ branch = "main"
                     "phone": "+1 555 010 9876",
                     "social_links_submitted": "1",
                     "social_instagram": "https://instagram.com/test-journal",
+                    "monospace_font_submitted": "1",
+                    "monospace_font": "on",
                     "pages_enabled": "on",
                     "project_name": "test-journal",
                     "branch": "main",
@@ -400,6 +416,7 @@ branch = "main"
             )
             self.assertEqual(settings_response.status_code, 200)
             self.assertEqual(settings_response.json["settings"]["output"], "release")
+            self.assertTrue(settings_response.json["settings"]["monospace_font"])
             self.assertEqual(settings_response.json["settings"]["social_links"]["instagram"], "https://instagram.com/test-journal")
             self.assertEqual(
                 settings_response.json["settings"]["site_title"],
@@ -631,6 +648,31 @@ branch = "main"
             self.assertFalse(light_theme_response.json["dark_mode"])
             release_light = (root / "release/index.html").read_text(encoding="utf-8")
             self.assertIn('data-theme="light"', release_light)
+
+            for index in range(35):
+                slug = f"archive-entry-{index:02d}"
+                (root / "content/posts" / f"2026-01-01-{slug}.txt").write_text(
+                    "---\n"
+                    "date: 2026-01-01\n"
+                    "timestamp: '2026-01-01T00:00:00Z'\n"
+                    f"slug: {slug}\n"
+                    "status: draft\n"
+                    f"title: Archive entry {index:02d}\n"
+                    "items:\n"
+                    "- type: text\n"
+                    f"  text: Archive item {index:02d}\n"
+                    "---\n",
+                    encoding="utf-8",
+                )
+            first_post_page = client.get("/api/desktop/posts?offset=0")
+            self.assertEqual(len(first_post_page.json["posts"]), 30)
+            self.assertEqual(first_post_page.json["next_offset"], 30)
+            second_post_page = client.get("/api/desktop/posts?offset=30")
+            self.assertEqual(len(second_post_page.json["posts"]), 6)
+            self.assertIsNone(second_post_page.json["next_offset"])
+            searched_post_page = client.get("/api/desktop/posts?q=archive-entry-03")
+            self.assertEqual(searched_post_page.json["total"], 1)
+            self.assertEqual(searched_post_page.json["posts"][0]["slug"], "archive-entry-03")
 
 if __name__ == "__main__":
     unittest.main()

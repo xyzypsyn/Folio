@@ -510,6 +510,30 @@
             markDirty();
           }),
         );
+      } else if (block.dataset.kind === "audio") {
+        const label = document.createElement("input");
+        label.type = "text";
+        label.className = "audio-file-label";
+        label.value = block._audioLabels?.get(`${file.name}:${file.size}:${file.lastModified}`) || "";
+        label.placeholder = "Optional audio label";
+        label.setAttribute("aria-label", `Optional label for ${file.name}`);
+        label.addEventListener("input", () => {
+          block._audioLabels?.set(`${file.name}:${file.size}:${file.lastModified}`, label.value);
+          markDirty();
+        });
+        row.append(meta, label);
+        row.append(
+          makeButton("Remove audio", `Remove ${file.name} from this post`, () => {
+            const files = Array.from(fileInput.files || []);
+            files.splice(index, 1);
+            const transfer = new DataTransfer();
+            files.forEach((selectedFile) => transfer.items.add(selectedFile));
+            fileInput.files = transfer.files;
+            onRemove?.(files);
+            refreshSelectedFiles(block, fileInput, selectedList, onRemove);
+            markDirty();
+          }),
+        );
       } else {
         row.append(meta);
       }
@@ -690,7 +714,7 @@
       fileInput.id = `item-file-${id}`;
       fileInput.type = "file";
       fileInput.accept = accepts[kind];
-      fileInput.multiple = kind === "gallery";
+      fileInput.multiple = kind === "gallery" || kind === "audio";
       fileInput.setAttribute("aria-label", `${itemLabels[kind]} files`);
 
       const dropHint = document.createElement("p");
@@ -699,7 +723,7 @@
         kind === "gallery"
           ? "Choose or drop images (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF, MPO, DNG). Image imports up to 150 MiB; published output files must be 25 MiB or less."
           : kind === "audio"
-            ? "Choose or drop an MP3 audio file (max 25 MiB)."
+            ? "Choose or drop one or more MP3 audio files (max 25 MiB each). Add an optional label to each file."
             : "Choose or drop a TXT, PDF, or HTML document (max 25 MiB).";
       dropzone.append(fileInput, dropHint);
       block.append(dropzone);
@@ -709,11 +733,12 @@
       selected.setAttribute("aria-label", "Selected files");
 
       let stagedFiles = [];
+      block._audioLabels = new Map();
       const rememberRemainingFiles = (files) => { stagedFiles = files; };
       const mergeFiles = (incomingList) => {
         const incoming = Array.from(incomingList || []);
         if (!incoming.length) return;
-        if (kind === "gallery") {
+        if (kind === "gallery" || kind === "audio") {
           const transfer = new DataTransfer();
           const combined = [...stagedFiles, ...incoming];
           combined.forEach((f) => transfer.items.add(f));
@@ -731,7 +756,7 @@
       };
 
       fileInput.addEventListener("change", () => {
-        if (kind === "gallery" && stagedFiles.length) {
+        if ((kind === "gallery" || kind === "audio") && stagedFiles.length) {
           const newlyPicked = Array.from(fileInput.files || []);
           mergeFiles(newlyPicked);
         } else {
@@ -1103,7 +1128,6 @@
   } else {
     postTime.value = localDateTimeValue();
   }
-  if (!itemList.children.length) addItem("text", null, false);
   updateUtcDisplay();
   updateGeneratedSlug();
   updateStatusControls();
@@ -1202,6 +1226,19 @@
         return;
       }
       if (files.length) {
+        if (kind === "audio") {
+          const labels = Array.from(block.querySelectorAll(".audio-file-label"));
+          files.forEach((file, index) => {
+            const key = `asset-${fileIndex++}`;
+            formData.append(key, file, file.name);
+            items.push({
+              type: "audio",
+              title: labels[index]?.value.trim() || "",
+              file_key: key,
+            });
+          });
+          continue;
+        }
         const key = `asset-${fileIndex++}`;
         formData.append(key, files[0], files[0].name);
         items.push({

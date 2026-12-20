@@ -3,8 +3,8 @@
   <p class="draft-preview-notice">Draft preview only — not included in build/.</p>
   {% endif %}
   <header class="post-header">
-    <time datetime="{{ post.timestamp.isoformat() }}">{{ post.date.strftime("%m-%d-%y") }} {{ post.timestamp.strftime("%H:%M:%S") }} UTC</time>
     {% if post.title %}<h2 class="post-title">{{ post.title }}</h2>{% endif %}
+    <time datetime="{{ post.timestamp.isoformat() }}">{{ post.date.strftime("%m-%d-%y") }} {{ post.timestamp.strftime("%H:%M:%S") }} UTC</time>
   </header>
   <div class="post-body">
     {% if post.summary %}

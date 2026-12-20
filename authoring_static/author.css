@@ -119,6 +119,7 @@ h3 {
 .meta-chip code {
   color: CanvasText;
 }
+.meta-chip-label { flex: 0 0 auto; white-space: nowrap; }
 
 .app-nav {
   display: flex;
@@ -1133,6 +1134,10 @@ kbd {
 .desktop-post-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
 .desktop-post-list .post-status { flex: 0 0 auto; margin: 0; font-size: 0.65rem; }
 .desktop-empty-posts { padding: 0.55rem 0.4rem; color: var(--muted); font-size: 0.8rem; }
+.desktop-load-posts { width: 100%; margin-top: 0.5rem; font-size: 0.78rem; }
+.desktop-post-load-status { min-height: 1.2em; margin: 0.25rem 0; font-size: 0.75rem; }
+.selected-file-row .audio-file-label { min-width: 9rem; }
+.revision-comparison pre { max-height: 32rem; overflow: auto; padding: 0.8rem; border: 1px solid var(--rule); border-radius: 0.4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .desktop-workspace .app-header {
   grid-area: header;
@@ -1144,6 +1149,7 @@ kbd {
 }
 .desktop-workspace .header-top h1 { font-size: 1.2rem; }
 .desktop-workspace .header-subtitle { font-size: 0.82rem; }
+.close-post-link { display: inline-block; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 650; }
 .desktop-workspace .workspace-meta { justify-content: flex-end; }
 .desktop-workspace .meta-chip { max-width: 21rem; }
 .desktop-workspace .app-nav { display: none; }

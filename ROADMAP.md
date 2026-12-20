@@ -53,8 +53,8 @@ presentation flag. That context provides a project sidebar, searchable post
 list, destination navigation, and a wider work area while ordinary browser
 visits retain the existing page layout. Revisions remain attached to post
 editing; submissions stay a destination because the existing workflow supports
-reading them. The desktop shell and its Ubuntu WebKitGTK dependency still need
-graphical verification.
+reading them. The installed Ubuntu package and full shell workflow still need
+release verification.
 
 The previous native GTK post editor is preserved in
 `src/desktop_gtk_experimental.py` and is available with
@@ -68,6 +68,54 @@ cover a clean graphical Ubuntu install, a real older-package upgrade, or
 end-to-end Cloudflare service use.
 
 ## Execution order
+
+### Next tasks
+
+The desktop post list, revision comparison, and multi-file audio workflow are
+implemented in the current worktree. The remaining next steps are:
+
+1. Finish visual verification in the updated checkout or a rebuilt package.
+   A disposable GTK/WebKit window was exercised at desktop and narrower sizes:
+   sidebar collapse, paging and search, create/save, published build and inline
+   preview, and reopen all worked. The review also removed an unnecessary
+   initial Text block from new posts and fixed a wrapped Project label. Check
+   preview links, keyboard and focus behavior, and shutdown in the full GTK
+   shell. The installed `0.1.0` package does not contain these latest fixes.
+2. Verify rich paste with representative office and note-taking content in the
+   browser editor and WebKitGTK. Sanitized HTML paste and plain-text fallback
+   are implemented. A live WebKitGTK clipboard check preserved bold text and a
+   table while removing script and image tags; office and note-taking app
+   clipboard compatibility remains to be checked.
+
+**Workspace updates:** the desktop now opens the Posts workspace instead of
+starting a blank post. The sidebar has **New post**, and an edited post has a
+**Close post** link back to Posts. New posts start without a content item.
+Published post headers put the date and UTC time to the right of the title.
+Settings now has a monospace font option for the generated blog and previews.
+Audio titles are optional, and an image gallery can accumulate files from
+successive picker selections. The GTK shell already persists maximized state
+and window dimensions; restoring a window position is not portable across
+Wayland compositors.
+
+Add an open-ended keyboard-first menu task: evaluate a GTK menubar or command
+menu for project open/switch, New and Close post, navigation, preview, and
+build, plus search, media, history, submissions, and settings. Every command
+and destination should work from the keyboard, with visible shortcut hints and
+standard Ubuntu access keys and accelerators (Alt for menu access and Ctrl
+shortcuts where appropriate). Keep post editing in the shared browser editor;
+the menu should invoke or navigate to those shared actions rather than add a
+second editor UI.
+
+**Completed in current worktree:** the desktop sidebar loads 30 post headers at
+a time and fetches older pages as the sidebar scrolls or when its accessible
+button is activated; search queries the paginated endpoint. Revision history
+can show a unified comparison against the current post, and the user guide now
+states that history is retained until post deletion or manual removal. Audio
+blocks accept multiple MP3s and save one optional-label item per file.
+
+Continue with real Pages and D1 verification and the clean graphical Ubuntu
+package checks below. Those external and release checks remain separate from
+local authoring work.
 
 ### 1. Make the desktop shell reliable
 
@@ -125,7 +173,9 @@ close the app without leaving its local server running.
 2. Clearly show build status and whether a preview includes drafts. Keep the
    authoring server bound to loopback and stop it on exit.
 3. Finish revision recovery with a readable before/after view, restore
-   confirmation, and a documented history policy.
+   confirmation, and a documented history policy. **Implemented:** history
+   entries can be compared with the current post; the guide documents that
+   revisions remain until post deletion or manual removal.
 4. Check project settings and help around output folder, site identity, theme,
    Pages target, submission link, and D1 database in the browser editor.
    **Site identity update (2026-12-20):** Settings now accepts optional HTTPS
@@ -133,18 +183,24 @@ close the app without leaving its local server running.
    The editor also reloads the site title after a settings save. The D1 name
    now has its own Settings section, separate from Pages deployment. The new
    layout still needs visual review in the installed desktop application.
-5. Extend media audit with ownership, missing files, and unreferenced files;
-   require confirmation and recovery for destructive repairs.
+5. Media audit already reports manifest ownership mismatches, missing files,
+   unreferenced files, and unregistered references. Keep these diagnostics
+   read-only unless a repair workflow is designed with confirmation and
+   recovery.
 6. Keep post browsing integrated with the composer using incremental loading
-   for large projects. Show the active/new post first and fetch older headers
-   on scroll rather than rendering the entire post archive.
-7. Apply the same incremental list behavior to submissions, with clear loading,
-   empty, unavailable, and error states.
+   in the desktop sidebar for large projects. Show the active/new post first
+   and fetch older headers as the user scrolls rather than rendering the full
+   project index on every route. **Implemented:** 30-item pages, scroll-triggered
+   and button loading, and paginated search are in place.
+7. Apply incremental loading to submissions across result pages, with clear
+   loading, empty, unavailable, and error states. The desktop currently streams
+   the active D1 page; loading older pages remains open.
 8. Accept multiple MP3 files in one selection and create one audio player item
-   per file, each with an optional label.
-9. Improve rich text paste as a current authoring goal: preserve useful
-   formatting and structure from office and note-taking apps, sanitize pasted
-   markup, and retain a reliable plain-text fallback.
+   per file, each with an optional label. **Implemented** in the browser editor.
+9. Verify sanitized rich text paste with office and note-taking apps. The
+   editor currently accepts HTML paste and falls back to plain text; retain
+   supported structure and formatting and fix gaps found in compatibility
+   checks.
 10. Explore a linear post workflow where selecting a sidebar entry opens its
     editor with a nearby post preview. Show draft status in both the list and
     preview, and make publishing available from that same workflow. Drafts
@@ -213,7 +269,10 @@ checkout or virtual environment and preserves user data across removal.
 
 Use real author feedback to prioritize improvements: templates and site
 appearance, media inspection, project portability and backups, and submissions
-management. Explore a conventional document toolbar and selection-aware
+management. Keep an open-ended theme and visual customization goal for the
+generated blog, including exploring how user-editable templates and styles can
+change the index appearance without making upgrades overwrite user work.
+Explore a conventional document toolbar and selection-aware
 right-click menu after paste handling is reliable. Remove or replace the
 current formatting strip and cursor link control as part of that editor work;
 their selection state and insertion behavior need to be dependable before

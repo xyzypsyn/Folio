@@ -136,6 +136,22 @@
             <span class="toggle-switch-label">Dark mode for the blog</span>
           </label>
           <p>Applies dark mode to the generated blog (<code>index.html</code>) and Folio preview.</p>
+          <input type="hidden" name="monospace_font_submitted" value="1">
+          <label class="toggle-switch" for="settings-monospace-font">
+            <input
+              id="settings-monospace-font"
+              class="toggle-switch-input"
+              name="monospace_font"
+              type="checkbox"
+              role="switch"
+              {% if settings.monospace_font %}checked{% endif %}
+            >
+            <span class="toggle-switch-track" aria-hidden="true">
+              <span class="toggle-switch-thumb"></span>
+            </span>
+            <span class="toggle-switch-label">Use a monospace font for the blog</span>
+          </label>
+          <p>Applies a system monospace font to the generated blog and local previews.</p>
         </fieldset>
 
         <fieldset>

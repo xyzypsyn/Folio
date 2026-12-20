@@ -20,19 +20,20 @@
             Editing <strong>{{ site_title }}</strong> locally. Posts build to
             <code>{{ output_dir_display }}/index.html</code> for deployment.
           </p>
+          {% if editing %}<a class="close-post-link" href="/posts{% if desktop_mode %}?desktop=1{% endif %}">Close post</a>{% endif %}
         </div>
         <div class="workspace-meta" aria-label="Workspace status">
           <span class="meta-chip" title="Project directory">
-            Project: <code>{{ project_root }}</code>
+            <span class="meta-chip-label">Project:</span> <code>{{ project_root }}</code>
           </span>
           <span class="meta-chip" title="Output directory for Cloudflare Pages">
-            Output: <code id="header-output-dir">{{ output_dir_display }}/</code>
+            <span class="meta-chip-label">Output:</span> <code id="header-output-dir">{{ output_dir_display }}/</code>
           </span>
           <span class="meta-chip">
             {% if pages_deploy_configured %}
-            Wrangler: <strong>{{ pages_project_name }}</strong> ({{ pages_branch }})
+            <span class="meta-chip-label">Wrangler:</span> <strong>{{ pages_project_name }}</strong> ({{ pages_branch }})
             {% else %}
-            Wrangler: <a href="/settings{% if desktop_mode %}?desktop=1{% endif %}">Not configured</a>
+            <span class="meta-chip-label">Wrangler:</span> <a href="/settings{% if desktop_mode %}?desktop=1{% endif %}">Not configured</a>
             {% endif %}
           </span>
         </div>

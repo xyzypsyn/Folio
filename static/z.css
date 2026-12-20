@@ -14,6 +14,10 @@
   --radius: 0.5rem;
 }
 
+:root[data-font="monospace"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --rule: color-mix(in srgb, CanvasText 22%, transparent);
@@ -225,6 +229,7 @@ button:focus-visible,
 }
 
 .post-header time {
+  margin-left: auto;
   padding: 0.18rem 0.45rem;
   border-radius: 0.3rem;
   background: color-mix(in srgb, CanvasText 6%, Canvas);

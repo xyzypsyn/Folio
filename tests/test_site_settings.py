@@ -43,6 +43,29 @@ class SiteSettingsTests(unittest.TestCase):
             config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
             self.assertTrue(config["site"]["show_submit_link"])
 
+    def test_monospace_font_setting_is_saved_and_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            self.assertFalse(project_settings(root)["monospace_font"])
+            saved = save_project_settings(
+                root,
+                output="build",
+                pages_enabled=False,
+                project_name="",
+                branch="",
+                monospace_font=True,
+            )
+            self.assertTrue(saved["monospace_font"])
+            self.assertTrue(tomllib.loads((root / "config.toml").read_text())["site"]["monospace_font"])
+            preserved = save_project_settings(
+                root,
+                output="build",
+                pages_enabled=False,
+                project_name="",
+                branch="",
+            )
+            self.assertTrue(preserved["monospace_font"])
+
     def test_logo_generates_header_image_and_icons(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))

@@ -150,6 +150,10 @@ Draft details.
             self.assertLess(newest_position, earlier_position)
             self.assertIn('class="post-header"', output)
             self.assertIn('class="post-header"', output[earlier_position:])
+            titled_entry_start = output.index('id="2026-12-15-earlier-entry"')
+            post_header_start = output.index('<header class="post-header">', titled_entry_start)
+            post_header = output[post_header_start:].split("</header>", 1)[0]
+            self.assertLess(post_header.index('class="post-title"'), post_header.index("<time"))
             self.assertNotIn("<details", output)
             self.assertIn('data-theme="light"', output)
             self.assertIn('aria-label="Social links"', output)
@@ -296,6 +300,7 @@ Draft details.
 title = "Test journal"
 language = "en"
 dark_mode = true
+monospace_font = true
 
 [paths]
 posts = "content/posts"
@@ -329,6 +334,7 @@ items:
             self.assertEqual(build(root), (5, 0))
             output = (root / "build/index.html").read_text(encoding="utf-8")
             self.assertIn('data-theme="dark"', output)
+            self.assertIn('data-font="monospace"', output)
             self.assertIn('id="2026-12-16-post-16"', output)
             pos_16 = output.index('id="2026-12-16-post-16"')
             pos_15 = output.index('id="2026-12-15-post-15"')

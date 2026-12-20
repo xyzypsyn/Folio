@@ -82,6 +82,9 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     dark_mode = site.get("dark_mode", False)
     if not isinstance(dark_mode, bool):
         raise SourceError("config.toml: site.dark_mode must be a boolean")
+    monospace_font = site.get("monospace_font", False)
+    if not isinstance(monospace_font, bool):
+        raise SourceError("config.toml: site.monospace_font must be a boolean")
     show_submit_link = site.get("show_submit_link", False)
     if not isinstance(show_submit_link, bool):
         raise SourceError("config.toml: site.show_submit_link must be a boolean")
@@ -101,6 +104,7 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "project_name": deploy.get("project_name", ""),
         "branch": deploy.get("branch", ""),
         "dark_mode": dark_mode,
+        "monospace_font": monospace_font,
         "show_submit_link": show_submit_link,
         "has_logo": (project_root / LOGO_SOURCE).is_file(),
         "submissions_database": submission_database(project_root),
@@ -132,6 +136,7 @@ def save_project_settings(
     phone: str | None = None,
     social_links: dict[str, str] | None = None,
     dark_mode: bool | None = None,
+    monospace_font: bool | None = None,
     show_submit_link: bool | None = None,
     submissions_database: str | None = None,
 ) -> dict[str, Any]:
@@ -210,6 +215,12 @@ def save_project_settings(
         if not isinstance(site_table, Table):
             raise SourceError("config.toml: project requires a [site] table")
         site_table["dark_mode"] = bool(dark_mode)
+
+    if monospace_font is not None:
+        site_table = document.get("site")
+        if not isinstance(site_table, Table):
+            raise SourceError("config.toml: project requires a [site] table")
+        site_table["monospace_font"] = bool(monospace_font)
 
     if show_submit_link is not None:
         site_table = document.get("site")

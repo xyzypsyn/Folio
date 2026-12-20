@@ -1,3 +1,4 @@
+import difflib
 import hmac
 import json
 import secrets
@@ -55,6 +56,7 @@ from .youtube import extract_youtube_video_id
 
 
 DOCUMENT_EXTENSIONS = {".html", ".pdf", ".txt"}
+DESKTOP_POST_PAGE_SIZE = 30
 
 
 class BuiltSitePreviewServer:
@@ -162,29 +164,83 @@ def create_app(project_root: Path) -> Flask:
         "media", "content/media/vv"
     )
 
+    def desktop_post_page(offset: int = 0, query: str = "") -> tuple[list[dict[str, str]], int]:
+        sources = list(posts_dir.glob("*.txt"))
+        sources.sort(key=lambda source: (source.stat().st_mtime_ns, source.name), reverse=True)
+        matching: list[dict[str, str]] = []
+        needle = query.strip().casefold()
+        if not needle:
+            total = len(sources)
+            page_sources = sources[offset:offset + DESKTOP_POST_PAGE_SIZE]
+        else:
+            page_sources = sources
+            total = 0
+        for index, source in enumerate(page_sources):
+            try:
+                post = parse_post(source)
+            except (SourceError, OSError, UnicodeError):
+                continue
+            title = post.title or f"Untitled — {post.slug}"
+            if needle and needle not in f"{title} {post.slug}".casefold():
+                continue
+            if needle:
+                total += 1
+                if total <= offset:
+                    continue
+                if len(matching) >= DESKTOP_POST_PAGE_SIZE:
+                    continue
+            matching.append({
+                "slug": post.slug,
+                "title": title,
+                "status": post.status,
+                "timestamp": post.timestamp.isoformat(),
+            })
+        return matching, total
+
     @app.context_processor
     def desktop_workspace_context():
         """Expose the same project index to desktop navigation on each route."""
         desktop_mode = request.args.get("desktop") == "1"
         desktop_posts = []
+        desktop_posts_next = None
         if desktop_mode:
-            for source in sorted(posts_dir.glob("*.txt")):
+            desktop_posts, total = desktop_post_page()
+            selected_slug = (request.view_args or {}).get("slug")
+            if selected_slug:
                 try:
-                    post = parse_post(source)
+                    selected = get_post_record(project_root, selected_slug)
+                    selected_header = {
+                        "slug": selected_slug,
+                        "title": selected["title"] or f"Untitled — {selected_slug}",
+                        "status": selected["status"],
+                        "timestamp": selected["timestamp"],
+                    }
+                    desktop_posts = [
+                        post for post in desktop_posts if post["slug"] != selected_slug
+                    ]
+                    desktop_posts.insert(0, selected_header)
                 except (SourceError, OSError, UnicodeError):
-                    continue
-                desktop_posts.append({
-                    "slug": post.slug,
-                    "title": post.title or f"Untitled — {post.slug}",
-                    "status": post.status,
-                    "timestamp": post.timestamp.isoformat(),
-                })
-            desktop_posts.sort(key=lambda post: post["timestamp"], reverse=True)
+                    pass
+            if total > DESKTOP_POST_PAGE_SIZE:
+                desktop_posts_next = DESKTOP_POST_PAGE_SIZE
         return {
             "desktop_mode": desktop_mode,
             "desktop_posts": desktop_posts,
+            "desktop_posts_next": desktop_posts_next,
             "desktop_project_name": project_root.name or str(project_root),
         }
+
+    @app.get("/api/desktop/posts")
+    def desktop_posts_api():
+        try:
+            offset = int(request.args.get("offset", "0"))
+            if offset < 0 or offset > 1_000_000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        posts, total = desktop_post_page(offset, request.args.get("q", ""))
+        next_offset = offset + DESKTOP_POST_PAGE_SIZE if offset + len(posts) < total else None
+        return jsonify(posts=posts, total=total, next_offset=next_offset)
 
     def author_deployment_context() -> dict[str, object]:
         settings = project_settings(project_root)
@@ -431,6 +487,10 @@ def create_app(project_root: Path) -> Flask:
                 dark_mode: bool | None = request.form.get("dark_mode") in {"on", "true", "1"}
             else:
                 dark_mode = None
+            if "monospace_font_submitted" in request.form or "monospace_font" in request.form:
+                monospace_font: bool | None = request.form.get("monospace_font") in {"on", "true", "1"}
+            else:
+                monospace_font = None
             if "show_submit_link_submitted" in request.form or "show_submit_link" in request.form:
                 show_submit_link: bool | None = request.form.get("show_submit_link") in {"on", "true", "1"}
             else:
@@ -447,6 +507,7 @@ def create_app(project_root: Path) -> Flask:
                 social_links={key: request.form.get(f"social_{key}", "") for key, _label in SOCIAL_PLATFORMS}
                 if "social_links_submitted" in request.form else None,
                 dark_mode=dark_mode,
+                monospace_font=monospace_font,
                 show_submit_link=show_submit_link,
                 submissions_database=request.form.get("submissions_database"),
             )
@@ -493,6 +554,37 @@ def create_app(project_root: Path) -> Flask:
         token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
         try:
             revisions = get_post_history(project_root, slug)
+            compare_id = request.args.get("compare", "")
+            revision_diff = None
+            if compare_id:
+                selected_revision = next(
+                    (item for item in revisions if item["revision"] == compare_id),
+                    None,
+                )
+                if selected_revision is None:
+                    abort(404)
+                snapshot = (
+                    project_root / ".author-history" / compare_id
+                    / selected_revision["post_file"]
+                ).read_text(encoding="utf-8")
+                current_source = None
+                for source in posts_dir.glob("*.txt"):
+                    try:
+                        if parse_post(source).slug == slug:
+                            current_source = source
+                            break
+                    except (SourceError, OSError, UnicodeError):
+                        continue
+                if current_source is None:
+                    raise SourceError(f"Post '{slug}' no longer exists.")
+                current = current_source.read_text(encoding="utf-8")
+                revision_diff = "\n".join(difflib.unified_diff(
+                    snapshot.splitlines(),
+                    current.splitlines(),
+                    fromfile=f"{compare_id} (saved revision)",
+                    tofile="current post",
+                    lineterm="",
+                )) or "No changes from this revision."
         except SourceError as exc:
             return render_template("author_error.html.jinja", message=str(exc)), 422
         return render_template(
@@ -501,6 +593,8 @@ def create_app(project_root: Path) -> Flask:
             project_root=project_root,
             slug=slug,
             revisions=revisions,
+            revision_diff=revision_diff,
+            compared_revision=request.args.get("compare", ""),
         )
 
     @app.get("/media")

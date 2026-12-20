@@ -397,7 +397,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.content.add_named(page, page_name)
             # This query flag is the editor's explicit GTK/WebKit presentation
             # context. Browser users continue to get the normal web layout.
-            self.webview.load_uri(f"{self.server.url}?desktop=1")
+            self.webview.load_uri(f"{self.server.url.rstrip('/')}/posts?desktop=1")
 
         def editor_load_changed(self, _webview, load_event):
             if load_event == WebKit.LoadEvent.FINISHED:
