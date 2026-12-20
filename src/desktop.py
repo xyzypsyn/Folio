@@ -27,6 +27,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.set_default_size(1040, 720)
             self.project = None
             self.record = None
+            self.clean_values = None
+            self.pending_post_slug = None
+            self.allow_close = False
             self.deployment_in_progress = False
 
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -107,6 +110,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
             self.set_editable(False)
+            self.connect("close-request", self.close_requested)
 
             if project:
                 self.open_project()
@@ -121,6 +125,60 @@ def run_desktop(project: Path | None = None) -> int:
         def report(self, message):
             self.status.set_text(message)
 
+        def editor_values(self):
+            buffer = self.body.get_buffer()
+            return (
+                self.title_entry.get_text(), self.slug_entry.get_text(),
+                self.summary_entry.get_text(),
+                buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False),
+                self.published.get_active(),
+            )
+
+        def mark_clean(self):
+            self.clean_values = self.editor_values()
+
+        def is_dirty(self):
+            return self.clean_values is not None and self.editor_values() != self.clean_values
+
+        def ask_to_leave(self, continuation):
+            if not self.is_dirty():
+                continuation("discard")
+                return
+            dialog = Gtk.AlertDialog(
+                message="Save changes before continuing?",
+                detail="Your current post has unsaved changes.",
+            )
+            dialog.set_buttons(["Cancel", "Discard", "Save"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(2)
+            dialog.choose(self, None, lambda alert, result: self.leave_choice(alert, result, continuation))
+
+        def leave_choice(self, dialog, result, continuation):
+            try:
+                choice = dialog.choose_finish(result)
+            except GLib.Error:
+                return
+            if choice == 0:
+                continuation("cancel")
+            elif choice == 1:
+                continuation("discard")
+            elif choice == 2:
+                if self.save_current_post():
+                    continuation("saved")
+
+        def close_requested(self, _window):
+            if self.allow_close or not self.is_dirty():
+                return False
+            self.ask_to_leave(self.finish_close)
+            return True
+
+        def finish_close(self, _choice):
+            self.allow_close = True
+            self.close()
+
+        def request_project(self, action):
+            self.ask_to_leave(lambda _choice: action())
+
         def choose_folder(self, _button):
             dialog = Gtk.FileDialog(title="Choose a Folio site project")
             dialog.select_folder(self, None, self.folder_chosen)
@@ -134,6 +192,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.open_project()
 
         def open_project(self, _button=None):
+            self.request_project(self._open_project)
+
+        def _open_project(self):
             try:
                 if not self.path_entry.get_text().strip():
                     raise SourceError("Choose a site project folder")
@@ -144,6 +205,9 @@ def run_desktop(project: Path | None = None) -> int:
                 self.report(str(exc))
 
         def create_site(self, _button):
+            self.request_project(self._create_site)
+
+        def _create_site(self):
             try:
                 if not self.path_entry.get_text().strip():
                     raise SourceError("Enter a folder for the new site")
@@ -163,6 +227,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.body.get_buffer().set_text("")
             self.published.set_active(False)
             self.set_editable(False)
+            self.mark_clean()
             self.refresh_posts()
             self.new_button.set_sensitive(True)
             self.build_button.set_sensitive(True)
@@ -193,6 +258,9 @@ def run_desktop(project: Path | None = None) -> int:
                 self.post_list.append(row)
 
         def new_post(self, _button):
+            self.ask_to_leave(lambda _choice: self._new_post())
+
+        def _new_post(self):
             self.post_list.unselect_all()
             self.record = None
             self.title_entry.set_text("")
@@ -201,6 +269,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.body.get_buffer().set_text("")
             self.published.set_active(False)
             self.set_editable(True)
+            self.mark_clean()
             self.report("New text post")
 
         def set_editable(self, editable):
@@ -212,8 +281,22 @@ def run_desktop(project: Path | None = None) -> int:
         def select_post(self, _list, row):
             if row is None or self.project is None:
                 return
+            if self.is_dirty():
+                requested_slug = row.post_slug
+
+                def continue_selection(choice):
+                    if choice == "cancel":
+                        self.report("Kept unsaved changes")
+                        return
+                    self.load_selected_post(requested_slug)
+
+                self.ask_to_leave(continue_selection)
+                return
+            self.load_selected_post(row.post_slug)
+
+        def load_selected_post(self, slug):
             try:
-                self.record = load_text_post(self.project, row.post_slug)
+                self.record = load_text_post(self.project, slug)
                 self.title_entry.set_text(self.record["title"])
                 self.slug_entry.set_text(self.record["slug"])
                 self.summary_entry.set_text(self.record["summary"])
@@ -222,11 +305,18 @@ def run_desktop(project: Path | None = None) -> int:
                 editable = self.record["desktop_editable"]
                 self.set_editable(editable)
                 self.slug_entry.set_editable(False)
+                self.mark_clean()
                 self.report("" if editable else "This post contains multiple or media items. Open it in the browser editor.")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
 
         def save_post(self, _button):
+            self.save_current_post()
+
+        def save_current_post(self):
+            if self.project is None:
+                self.report("Open a site project before saving")
+                return False
             buffer = self.body.get_buffer()
             text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
             try:
@@ -243,9 +333,12 @@ def run_desktop(project: Path | None = None) -> int:
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)
                 self.slug_entry.set_editable(False)
+                self.mark_clean()
                 self.report("Saved")
+                return True
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
+                return False
 
         def build_site(self, _button):
             try:
