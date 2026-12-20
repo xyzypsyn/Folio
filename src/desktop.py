@@ -14,6 +14,7 @@ from .desktop_model import (
     save_rich_text_post,
 )
 from .frontmatter import SourceError
+from .parser import sanitize_document_html
 from .youtube import extract_youtube_video_id
 
 
@@ -22,7 +23,7 @@ def run_desktop(project: Path | None = None) -> int:
         import gi
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gio, GLib, Gtk, Pango
+        from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
     except (ImportError, ValueError) as exc:
         raise SourceError(
             "The native editor needs GTK 4, libadwaita, and python3-gi"
@@ -157,6 +158,11 @@ def run_desktop(project: Path | None = None) -> int:
             self.body_buffer.create_tag("italic", style=Pango.Style.ITALIC)
             self.body_buffer.create_tag("underline", underline=Pango.Underline.SINGLE)
             self.body_buffer.create_tag("heading", weight=Pango.Weight.BOLD, size_points=20)
+            self.pasted_html = None
+            self.body_buffer.connect("changed", self.body_changed)
+            paste_keys = Gtk.EventControllerKey()
+            paste_keys.connect("key-pressed", self.handle_editor_key)
+            self.body.add_controller(paste_keys)
             toolbar = Gtk.Box(spacing=6)
             editor.append(toolbar)
             for label, tag in (("Bold", "bold"), ("Italic", "italic"), ("Underline", "underline"), ("Heading", "heading")):
@@ -239,10 +245,54 @@ def run_desktop(project: Path | None = None) -> int:
             return (
                 self.title_entry.get_text(), self.slug_entry.get_text(),
                 self.summary_entry.get_text(),
-                self.buffer_html(),
+                self.pasted_html or self.buffer_html(),
                 self.published.get_active(),
                 json.dumps(self.pending_items, sort_keys=True, ensure_ascii=False),
             )
+
+        def body_changed(self, _buffer):
+            self.pasted_html = None
+
+        def handle_editor_key(self, _controller, keyval, _keycode, state):
+            if keyval == Gdk.KEY_v and state & Gdk.ModifierType.CONTROL_MASK:
+                clipboard = self.get_clipboard()
+                clipboard.read_async(
+                    ["text/html", "text/plain"], 0, None,
+                    self.clipboard_stream_ready,
+                )
+                return True
+            return False
+
+        def clipboard_stream_ready(self, clipboard, result):
+            try:
+                stream, mime_type = clipboard.read_finish(result)
+                stream.read_bytes_async(
+                    8 * 1024 * 1024, 0, None,
+                    lambda source, read_result: self.clipboard_bytes_ready(
+                        source, read_result, mime_type,
+                    ),
+                )
+            except GLib.Error as exc:
+                self.report(f"Could not read clipboard: {exc}")
+
+        def clipboard_bytes_ready(self, stream, result, mime_type):
+            try:
+                data = stream.read_bytes_finish(result).get_data().decode("utf-8")
+                if mime_type == "text/html":
+                    safe_html = sanitize_document_html(data)
+                    from .desktop_model import html_to_plain_text
+                    plain = html_to_plain_text(safe_html)
+                else:
+                    safe_html, plain = None, data
+                buffer = self.body.get_buffer()
+                start, end = buffer.get_selection_bounds()[1:]
+                if start is not None and end is not None:
+                    buffer.delete(start, end)
+                buffer.insert_at_cursor(plain)
+                self.pasted_html = safe_html
+                self.report("Pasted sanitized rich text" if safe_html else "Pasted plain text")
+            except (GLib.Error, UnicodeError, SourceError, ValueError) as exc:
+                self.report(f"Could not paste clipboard content: {exc}")
 
         def apply_text_style(self, _button, tag_name):
             buffer = self.body.get_buffer()
@@ -250,6 +300,7 @@ def run_desktop(project: Path | None = None) -> int:
             if not selected:
                 self.report("Select text before applying formatting")
                 return
+            self.pasted_html = None
             tag = buffer.get_tag_table().lookup(tag_name)
             if tag_name == "heading":
                 line_start = start.copy()
@@ -926,9 +977,9 @@ def run_desktop(project: Path | None = None) -> int:
                         text_items = [item for item in items if item.get("type") == "text"]
                         if text_items:
                             text_items[0].pop("text", None)
-                            text_items[0]["html"] = self.buffer_html()
+                            text_items[0]["html"] = self.pasted_html or self.buffer_html()
                         elif text.strip():
-                            items.insert(0, {"type": "text", "html": self.buffer_html()})
+                            items.insert(0, {"type": "text", "html": self.pasted_html or self.buffer_html()})
                     save_post_metadata(
                         self.project, title=title, summary=summary,
                         published=self.published.get_active(), existing=self.record,
@@ -937,7 +988,7 @@ def run_desktop(project: Path | None = None) -> int:
                 elif self.record is None and self.pending_items:
                     items = deepcopy(self.pending_items)
                     if text.strip():
-                        items.insert(0, {"type": "text", "html": self.buffer_html()})
+                        items.insert(0, {"type": "text", "html": self.pasted_html or self.buffer_html()})
                     create_post_items(
                         self.project,
                         slug=self.slug_entry.get_text().strip(),
@@ -952,7 +1003,7 @@ def run_desktop(project: Path | None = None) -> int:
                         slug=self.slug_entry.get_text().strip(),
                         title=title,
                         summary=summary,
-                        html=self.buffer_html(),
+                        html=self.pasted_html or self.buffer_html(),
                         published=self.published.get_active(),
                         existing=self.record,
                     )

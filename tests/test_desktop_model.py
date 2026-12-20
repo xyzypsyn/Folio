@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from src.desktop_model import (
     build_published, create_post_items, create_project, default_post_slug,
+    html_to_plain_text,
     deploy_published, deployment_target,
     list_posts, load_text_post, open_project, save_post_metadata,
     save_rich_text_post, save_text_post,
@@ -15,6 +16,12 @@ from src.workspaces import initialize_author_project
 
 
 class DesktopModelTests(unittest.TestCase):
+    def test_clipboard_html_plain_text_conversion_keeps_readable_structure(self) -> None:
+        self.assertEqual(
+            html_to_plain_text("<h2>Heading</h2><p>First<br>second</p><ul><li>Item</li></ul>"),
+            "Heading\n\nFirst\nsecond\n\nItem",
+        )
+
     def test_rich_text_html_is_sanitized_and_rendered(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = initialize_author_project(Path(temporary) / "site")

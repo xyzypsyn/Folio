@@ -91,6 +91,10 @@ def _plain_html(value: str) -> str:
     return "".join(parser.parts).strip()
 
 
+def html_to_plain_text(value: str) -> str:
+    return _plain_html(value)
+
+
 def _describe_item(item: dict, index: int) -> str:
     kind = item.get("type", "unknown")
     label = "YouTube" if kind == "youtube" else kind.title()
