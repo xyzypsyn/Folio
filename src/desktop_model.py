@@ -1,0 +1,73 @@
+from pathlib import Path
+
+from .authoring import create_post, get_post_record, update_post
+from .builder import build
+from .config import load_config, output_directory
+from .frontmatter import SourceError
+from .parser import parse_post
+from .workspaces import remember_workspace, validate_author_project
+
+
+def open_project(path: Path) -> Path:
+    project = validate_author_project(path.expanduser().resolve())
+    remember_workspace(project)
+    return project
+
+
+def list_posts(project: Path) -> list[dict[str, str]]:
+    config = load_config(project)
+    directory = project / config.get("paths", {}).get("posts", "content/posts")
+    rows = []
+    for source in sorted(directory.glob("*.txt"), reverse=True):
+        try:
+            post = parse_post(source)
+        except (OSError, UnicodeError, SourceError):
+            continue
+        rows.append({
+            "slug": post.slug,
+            "title": post.title or post.slug,
+            "status": post.status,
+            "timestamp": post.timestamp.isoformat(timespec="minutes"),
+        })
+    return rows
+
+
+def load_text_post(project: Path, slug: str) -> dict:
+    record = get_post_record(project, slug)
+    items = record["items"]
+    record["desktop_editable"] = len(items) == 1 and items[0].get("type") == "text"
+    record["desktop_text"] = items[0].get("text", "") if record["desktop_editable"] else ""
+    return record
+
+
+def save_text_post(
+    project: Path, *,
+    slug: str, title: str, summary: str, text: str,
+    published: bool, existing: dict | None = None,
+) -> Path:
+    if not text.strip():
+        raise SourceError("Post text cannot be empty")
+    item = {"type": "text", "text": text}
+    status = "published" if published else "draft"
+    if existing is None:
+        return create_post(
+            project, title=title, slug=slug, summary=summary,
+            status=status, items=[item],
+        )
+    if not existing.get("desktop_editable") or existing.get("slug") != slug:
+        raise SourceError("This post cannot be edited in the native text editor")
+    if existing["items"][0].get("title"):
+        item["title"] = existing["items"][0]["title"]
+    return update_post(
+        project, slug=slug, title=title, summary=summary, status=status,
+        timestamp=existing["timestamp"], items=[item],
+        expected_revision=existing["_revision"],
+    )
+
+
+def build_published(project: Path) -> Path:
+    build(project)
+    destination = output_directory(project, load_config(project)) / "index.html"
+    if not destination.is_file():
+        raise SourceError("Build did not create index.html")
+    return destination

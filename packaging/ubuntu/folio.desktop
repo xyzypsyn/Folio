@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Folio
+Comment=Write and publish a static site
+Exec=folio desktop
+Icon=accessories-text-editor
+Terminal=false
+Categories=Office;Publishing;

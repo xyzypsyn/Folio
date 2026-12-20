@@ -1,0 +1,234 @@
+"""Native GTK editor for Folio. GTK is imported only when this command runs."""
+
+from pathlib import Path
+
+from .desktop_model import (
+    build_published, list_posts, load_text_post, open_project, save_text_post,
+)
+from .frontmatter import SourceError
+
+
+def run_desktop(project: Path | None = None) -> int:
+    try:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, Gtk
+    except (ImportError, ValueError) as exc:
+        raise SourceError(
+            "The native editor needs GTK 4, libadwaita, and python3-gi"
+        ) from exc
+
+    class FolioWindow(Adw.ApplicationWindow):
+        def __init__(self, application):
+            super().__init__(application=application, title="Folio")
+            self.set_default_size(1040, 720)
+            self.project = None
+            self.record = None
+
+            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            self.set_content(root)
+            header = Gtk.HeaderBar()
+            root.append(header)
+            header.set_title_widget(Gtk.Label(label="Folio"))
+
+            self.path_entry = Gtk.Entry(hexpand=True)
+            self.path_entry.set_placeholder_text("Site project folder")
+            if project:
+                self.path_entry.set_text(str(project))
+            header.pack_start(self.path_entry)
+            choose_button = Gtk.Button(label="Choose folder")
+            choose_button.connect("clicked", self.choose_folder)
+            header.pack_start(choose_button)
+            open_button = Gtk.Button(label="Open")
+            open_button.connect("clicked", self.open_project)
+            header.pack_start(open_button)
+
+            self.new_button = Gtk.Button(label="New post", sensitive=False)
+            self.new_button.connect("clicked", self.new_post)
+            header.pack_end(self.new_button)
+
+            main = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True)
+            root.append(main)
+            main.set_vexpand(True)
+            sidebar = Gtk.ScrolledWindow(min_content_width=250)
+            main.set_start_child(sidebar)
+            self.post_list = Gtk.ListBox()
+            self.post_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+            self.post_list.connect("row-selected", self.select_post)
+            sidebar.set_child(self.post_list)
+
+            editor_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            main.set_end_child(editor_scroll)
+            editor = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=12,
+                margin_top=16, margin_bottom=16,
+                margin_start=20, margin_end=20,
+            )
+            editor_scroll.set_child(editor)
+
+            self.title_entry = self.field(editor, "Title")
+            self.slug_entry = self.field(editor, "Slug")
+            self.summary_entry = self.field(editor, "Summary")
+            editor.append(Gtk.Label(label="Text", xalign=0))
+            body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
+            self.body = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
+            self.body.set_top_margin(8)
+            self.body.set_bottom_margin(8)
+            self.body.set_left_margin(8)
+            self.body.set_right_margin(8)
+            body_scroll.set_child(self.body)
+            editor.append(body_scroll)
+
+            actions = Gtk.Box(spacing=10)
+            editor.append(actions)
+            self.published = Gtk.CheckButton(label="Published")
+            actions.append(self.published)
+            self.save_button = Gtk.Button(label="Save", sensitive=False)
+            self.save_button.add_css_class("suggested-action")
+            self.save_button.connect("clicked", self.save_post)
+            actions.append(self.save_button)
+            self.build_button = Gtk.Button(label="Build site", sensitive=False)
+            self.build_button.connect("clicked", self.build_site)
+            actions.append(self.build_button)
+            self.preview_button = Gtk.Button(label="Open preview", sensitive=False)
+            self.preview_button.connect("clicked", self.open_preview)
+            actions.append(self.preview_button)
+            self.status = Gtk.Label(xalign=0, wrap=True)
+            editor.append(self.status)
+
+            if project:
+                self.open_project()
+
+        @staticmethod
+        def field(container, label):
+            container.append(Gtk.Label(label=label, xalign=0))
+            entry = Gtk.Entry()
+            container.append(entry)
+            return entry
+
+        def report(self, message):
+            self.status.set_text(message)
+
+        def choose_folder(self, _button):
+            dialog = Gtk.FileDialog(title="Choose a Folio site project")
+            dialog.select_folder(self, None, self.folder_chosen)
+
+        def folder_chosen(self, dialog, result):
+            try:
+                folder = dialog.select_folder_finish(result)
+            except Exception:
+                return
+            self.path_entry.set_text(folder.get_path())
+            self.open_project()
+
+        def open_project(self, _button=None):
+            try:
+                if not self.path_entry.get_text().strip():
+                    raise SourceError("Choose a site project folder")
+                self.project = open_project(Path(self.path_entry.get_text()))
+                self.refresh_posts()
+                self.new_button.set_sensitive(True)
+                self.build_button.set_sensitive(True)
+                self.preview_button.set_sensitive(True)
+                self.report(f"Opened {self.project}")
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+
+        def refresh_posts(self):
+            self.post_list.unselect_all()
+            while row := self.post_list.get_row_at_index(0):
+                self.post_list.remove(row)
+            for post in list_posts(self.project):
+                label = Gtk.Label(
+                    label=f"{post['title']}  ·  {post['status']}",
+                    xalign=0, margin_top=8, margin_bottom=8,
+                    margin_start=10, margin_end=10,
+                )
+                row = Gtk.ListBoxRow()
+                row.post_slug = post["slug"]
+                row.set_child(label)
+                self.post_list.append(row)
+
+        def new_post(self, _button):
+            self.post_list.unselect_all()
+            self.record = None
+            self.title_entry.set_text("")
+            self.slug_entry.set_text("")
+            self.summary_entry.set_text("")
+            self.body.get_buffer().set_text("")
+            self.published.set_active(False)
+            self.set_editable(True)
+            self.report("New text post")
+
+        def set_editable(self, editable):
+            for widget in (self.title_entry, self.slug_entry, self.summary_entry, self.body):
+                widget.set_editable(editable)
+            self.published.set_sensitive(editable)
+            self.save_button.set_sensitive(editable)
+
+        def select_post(self, _list, row):
+            if row is None or self.project is None:
+                return
+            try:
+                self.record = load_text_post(self.project, row.post_slug)
+                self.title_entry.set_text(self.record["title"])
+                self.slug_entry.set_text(self.record["slug"])
+                self.summary_entry.set_text(self.record["summary"])
+                self.body.get_buffer().set_text(self.record["desktop_text"])
+                self.published.set_active(self.record["status"] == "published")
+                editable = self.record["desktop_editable"]
+                self.set_editable(editable)
+                self.slug_entry.set_editable(False)
+                self.report("" if editable else "This post contains multiple or media items. Open it in the browser editor.")
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+
+        def save_post(self, _button):
+            buffer = self.body.get_buffer()
+            text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+            try:
+                save_text_post(
+                    self.project,
+                    slug=self.slug_entry.get_text().strip(),
+                    title=self.title_entry.get_text().strip(),
+                    summary=self.summary_entry.get_text().strip(),
+                    text=text,
+                    published=self.published.get_active(),
+                    existing=self.record,
+                )
+                slug = self.slug_entry.get_text().strip()
+                self.refresh_posts()
+                self.record = load_text_post(self.project, slug)
+                self.slug_entry.set_editable(False)
+                self.report("Saved")
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+
+        def build_site(self, _button):
+            try:
+                destination = build_published(self.project)
+                self.report(f"Built {destination}")
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+
+        def open_preview(self, _button):
+            try:
+                destination = build_published(self.project)
+                Gio.AppInfo.launch_default_for_uri(destination.as_uri(), None)
+                self.report(f"Opened {destination}")
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+
+    class FolioApplication(Adw.Application):
+        def __init__(self):
+            super().__init__(application_id="io.github.xyzypsyn.Folio")
+
+        def do_activate(self):
+            window = self.props.active_window
+            if window is None:
+                window = FolioWindow(self)
+            window.present()
+
+    return FolioApplication().run([])

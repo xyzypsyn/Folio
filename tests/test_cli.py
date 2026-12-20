@@ -19,6 +19,17 @@ from src.parser import parse_post
 
 
 class AddPostTests(unittest.TestCase):
+    def test_desktop_command_opens_native_editor(self) -> None:
+        root = Path("/tmp/folio-desktop-test-site")
+        with (
+            patch("src.cli.select_author_project", return_value=root),
+            patch("src.desktop.run_desktop", return_value=0) as desktop,
+        ):
+            self.assertEqual(
+                author_main(["desktop", "--project-dir", str(root)]), 0
+            )
+        desktop.assert_called_once_with(root)
+
     def test_running_generator_without_arguments_prints_usage(self) -> None:
         output = StringIO()
         with (

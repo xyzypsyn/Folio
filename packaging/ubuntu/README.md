@@ -56,3 +56,13 @@ a user's site project.
 The native GTK editor and package layout will be developed together on this
 branch. The browser editor can remain available from the CLI during the
 transition.
+
+## First native editor slice
+
+Run `folio desktop` to open the GTK window. It currently opens existing site
+projects, lists posts, creates and edits single-text-item posts, and builds
+the published site. Posts with multiple or media items are visible but
+read-only in this first slice. The **Open preview** action opens the generated
+site in the system browser. This preview action does not make the editor a
+web view. The desktop file in this directory is a launcher draft for the
+future package and currently uses a standard text-editor icon.

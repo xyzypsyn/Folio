@@ -47,6 +47,7 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
         print("  4. Deploy with Wrangler")
         print("  5. Switch or create site project")
         print("  6. Delete a post")
+        print("  7. Open native GTK editor")
         print("  q. Quit")
         try:
             choice = input_fn("Select an action: ").strip().lower()
@@ -103,6 +104,14 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
                         "--yes",
                     ]
                 )
+        if choice == "7":
+            from .desktop import run_desktop
+            try:
+                run_desktop(project_root)
+            except (OSError, SourceError, ValueError) as exc:
+                print(f"Folio desktop failed: {exc}", file=sys.stderr)
+                return 1
+            return 0
             continue
         print("Choose 1, 2, 3, 4, 5, 6, or q.")
 
@@ -114,6 +123,7 @@ def author_main(argv: list[str] | None = None) -> int:
         epilog=(
             "Most common folio commands:\n"
             "  serve      Open the browser-based authoring app\n"
+            "  desktop    Open the native GTK editor\n"
             "  build      Build the static site\n"
             "  deploy     Deploy to Cloudflare Pages with Wrangler\n"
             "  list       List posts\n"
@@ -163,6 +173,13 @@ def author_main(argv: list[str] | None = None) -> int:
         default=argparse.SUPPRESS,
         help="port for the local web app (default: 8765)",
     )
+
+    desktop_parser = subparsers.add_parser(
+        "desktop",
+        help="open the native GTK editor",
+        description="Open Folio's native GTK editor.",
+    )
+    add_project_dir_option(desktop_parser)
 
     setup_parser = subparsers.add_parser(
         "setup",
@@ -293,6 +310,13 @@ def author_main(argv: list[str] | None = None) -> int:
     if command == "menu" and not sys.stdin.isatty():
         parser.print_help()
         return 0
+    if command == "desktop" and args.project_dir is None:
+        from .desktop import run_desktop
+        try:
+            return run_desktop()
+        except (OSError, SourceError, ValueError) as exc:
+            print(f"Folio desktop failed: {exc}", file=sys.stderr)
+            return 1
     try:
         project_root = select_author_project(
             project_dir=args.project_dir,
@@ -308,6 +332,13 @@ def author_main(argv: list[str] | None = None) -> int:
     if command == "setup":
         print(f"Using Folio project: {project_root}")
         return 0
+    if command == "desktop":
+        from .desktop import run_desktop
+        try:
+            return run_desktop(project_root)
+        except (OSError, SourceError, ValueError) as exc:
+            print(f"Folio desktop failed: {exc}", file=sys.stderr)
+            return 1
     if command == "menu":
         return run_cli_menu(project_root)
     if command == "logo":
