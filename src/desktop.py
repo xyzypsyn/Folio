@@ -16,6 +16,7 @@ from .desktop_model import (
     save_rich_text_post, save_text_post,
 )
 from .frontmatter import SourceError
+from .limits import MAX_DEPLOYED_FILE_BYTES, MAX_IMAGE_IMPORT_BYTES
 from .parser import sanitize_document_html
 from .preview_server import LocalPreviewServer
 from .submissions import list_submissions
@@ -1316,7 +1317,10 @@ def run_desktop(project: Path | None = None) -> int:
         def choose_gallery(self, _button):
             dialog = Gtk.FileDialog(title="Choose gallery images")
             file_filter = Gtk.FileFilter(name="Supported images")
-            for suffix in ("jpg", "jpeg", "png", "webp", "gif", "heic", "heif"):
+            for suffix in (
+                "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff",
+                "heic", "heif", "avif", "mpo", "dng",
+            ):
                 file_filter.add_suffix(suffix)
             dialog.set_default_filter(file_filter)
             dialog.open_multiple(self, None, self.gallery_chosen)
@@ -1329,10 +1333,7 @@ def run_desktop(project: Path | None = None) -> int:
             paths = [files.get_item(index).get_path() for index in range(files.get_n_items())]
             paths = [path for path in paths if path]
             if paths:
-                self.queue_item({
-                    "type": "gallery",
-                    "media": [{"path": path} for path in paths],
-                })
+                self.queue_media_paths(paths, "gallery")
 
         def choose_audio(self, _button):
             self.choose_media_file("Choose an MP3 audio file", "mp3", "audio")
@@ -1355,7 +1356,67 @@ def run_desktop(project: Path | None = None) -> int:
                 return
             path = file.get_path()
             if path:
-                self.queue_item({"type": kind, "path": path})
+                self.queue_media_paths([path], kind)
+
+        @staticmethod
+        def format_bytes(size):
+            if size >= 1024 * 1024:
+                return f"{size / (1024 * 1024):.1f} MiB"
+            return f"{size / 1024:.0f} KiB"
+
+        def queue_media_paths(self, paths, kind):
+            image_extensions = {
+                ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif",
+                ".tiff", ".heic", ".heif", ".avif", ".mpo", ".dng",
+            }
+            extensions = image_extensions if kind == "gallery" else (
+                {".mp3"} if kind == "audio" else {".pdf", ".html", ".txt"}
+            )
+            limit = MAX_IMAGE_IMPORT_BYTES if kind == "gallery" else MAX_DEPLOYED_FILE_BYTES
+            accepted = []
+            rejected = []
+            total_bytes = 0
+            for raw_path in paths:
+                path = Path(raw_path)
+                try:
+                    size = path.stat().st_size
+                except OSError as exc:
+                    rejected.append(f"{path.name}: {exc}")
+                    continue
+                if not path.is_file():
+                    rejected.append(f"{path.name}: not a regular file")
+                elif path.suffix.lower() not in extensions:
+                    rejected.append(f"{path.name}: unsupported {kind} format")
+                elif size > limit:
+                    rejected.append(
+                        f"{path.name}: {self.format_bytes(size)} exceeds "
+                        f"the {self.format_bytes(limit)} import limit"
+                    )
+                else:
+                    accepted.append(str(path))
+                    total_bytes += size
+            if accepted:
+                if kind == "gallery":
+                    self.queue_item({
+                        "type": "gallery",
+                        "media": [{"path": path} for path in accepted],
+                    })
+                else:
+                    self.queue_item({"type": kind, "path": accepted[0]})
+            if rejected:
+                summary = "; ".join(rejected[:3])
+                if len(rejected) > 3:
+                    summary += f"; and {len(rejected) - 3} more"
+                self.report(f"Queued {len(accepted)} {kind} file(s), {len(rejected)} skipped: {summary}")
+            elif accepted:
+                suffix = (
+                    "; images over 25 MiB will be converted during save"
+                    if kind == "gallery" and total_bytes > MAX_DEPLOYED_FILE_BYTES else ""
+                )
+                self.report(
+                    f"Queued {len(accepted)} {kind} file(s), "
+                    f"{self.format_bytes(total_bytes)} total{suffix}"
+                )
 
         def show_history(self, _button):
             if self.project is None or self.record is None:

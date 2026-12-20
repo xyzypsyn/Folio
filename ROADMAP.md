@@ -104,8 +104,10 @@ submissions UI: it is the path the user needs to build a real site.
    ordered/unordered lists. Keep pasted formatting where supported and keep
    HTML source available for HTML code items.
 3. Complete import feedback: show progress and useful errors for unsupported,
-   oversized, missing, or conversion-failed media. Make HEIC/HEIF support
-   explicit; decide whether DNG stays optional for the first package.
+   oversized, missing, or conversion-failed media. GTK now checks selected
+   formats and source sizes before queueing, and reports totals and skipped
+   files. Verify HEIC/HEIF and optional DNG conversion on the release system;
+   add progress during the actual import conversion if it takes noticeable time.
 4. Finish the usability pass: confirm item order, IDs, and metadata survive
    edits; handle save failures, stale revisions and duplicate slugs clearly;
    revisit window scaling and focus on the laptop. Most navigation paths
