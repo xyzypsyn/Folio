@@ -59,7 +59,16 @@ transition.
 
 ## First native editor slice
 
-Run `folio desktop` to open the GTK window. It currently opens existing site
+Run `folio desktop` to open the GTK window. On the development checkout, the
+virtual environment may not see Ubuntu's system `python3-gi` package. With
+matching Python versions, launch it using:
+
+```bash
+PYTHONPATH=/usr/lib/python3/dist-packages .venv/bin/folio desktop
+```
+
+The finished Debian package will use system Python dependencies and will not
+need this development-only environment setting. The window currently opens existing site
 projects, lists posts, creates and edits single-text-item posts, and builds
 the published site. Posts with multiple or media items are visible but
 read-only in this first slice. The **Open preview** action opens the generated
