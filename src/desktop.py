@@ -114,10 +114,24 @@ def run_desktop(project: Path | None = None) -> int:
             content_header = Gtk.Box(spacing=12)
             self.body_label = Gtk.Label(label="Post content", xalign=0, hexpand=True)
             content_header.append(self.body_label)
-            self.add_video_button = Gtk.Button(label="Add YouTube video")
-            self.add_video_button.set_tooltip_text("Append a YouTube video to this post")
-            self.add_video_button.connect("clicked", self.add_youtube_dialog)
-            content_header.append(self.add_video_button)
+            self.add_item_button = Gtk.MenuButton(label="Add item")
+            item_menu = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=6,
+                margin_top=8, margin_bottom=8,
+                margin_start=8, margin_end=8,
+            )
+            for label, callback in (
+                ("YouTube video…", self.add_youtube_dialog),
+                ("Gallery images…", self.choose_gallery),
+                ("Audio file…", self.choose_audio),
+                ("Document…", self.choose_document),
+            ):
+                choice = Gtk.Button(label=label)
+                choice.connect("clicked", callback)
+                item_menu.append(choice)
+            self.add_item_button.set_popover(Gtk.Popover(child=item_menu))
+            content_header.append(self.add_item_button)
             editor.append(content_header)
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
             self.body = Gtk.TextView(
@@ -360,7 +374,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(editable)
             self.save_button.set_sensitive(editable)
             self.history_button.set_sensitive(self.record is not None)
-            self.add_video_button.set_sensitive(self.project is not None)
+            self.add_item_button.set_sensitive(self.project is not None)
 
         def set_post_editable(self, text_editable):
             self.title_entry.set_editable(True)
@@ -370,7 +384,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(True)
             self.save_button.set_sensitive(True)
             self.history_button.set_sensitive(True)
-            self.add_video_button.set_sensitive(self.project is not None)
+            self.add_item_button.set_sensitive(self.project is not None)
 
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
@@ -457,15 +471,60 @@ def run_desktop(project: Path | None = None) -> int:
                 title = title_entry.get_text().strip()
                 if title:
                     item["title"] = title
-                self.pending_items.append(item)
+                self.queue_item(item)
                 window.close()
-                self.mark_clean()
-                self.report("YouTube video added. Save the post to keep the change.")
-                # Mark dirty without changing visible editor text.
-                self.clean_values = (*self.editor_values()[:-1], "pending")
-                self.save_button.set_sensitive(True)
             except SourceError as exc:
                 self.report(str(exc))
+
+        def queue_item(self, item):
+            self.pending_items.append(item)
+            self.clean_values = (*self.editor_values()[:-1], "pending")
+            self.save_button.set_sensitive(True)
+            self.report("Item added. Save the post to import and keep it.")
+
+        def choose_gallery(self, _button):
+            dialog = Gtk.FileDialog(title="Choose gallery images")
+            file_filter = Gtk.FileFilter(name="Supported images")
+            for suffix in ("jpg", "jpeg", "png", "webp", "gif", "heic", "heif"):
+                file_filter.add_suffix(suffix)
+            dialog.set_default_filter(file_filter)
+            dialog.open_multiple(self, None, self.gallery_chosen)
+
+        def gallery_chosen(self, dialog, result):
+            try:
+                files = dialog.open_multiple_finish(result)
+            except GLib.Error:
+                return
+            paths = [files.get_item(index).get_path() for index in range(files.get_n_items())]
+            paths = [path for path in paths if path]
+            if paths:
+                self.queue_item({
+                    "type": "gallery",
+                    "media": [{"path": path, "alt": ""} for path in paths],
+                })
+
+        def choose_audio(self, _button):
+            self.choose_media_file("Choose an MP3 audio file", "mp3", "audio")
+
+        def choose_document(self, _button):
+            self.choose_media_file("Choose a document", ("pdf", "html", "txt"), "document")
+
+        def choose_media_file(self, title, suffixes, kind):
+            dialog = Gtk.FileDialog(title=title)
+            file_filter = Gtk.FileFilter(name=title)
+            for suffix in (suffixes if isinstance(suffixes, tuple) else (suffixes,)):
+                file_filter.add_suffix(suffix)
+            dialog.set_default_filter(file_filter)
+            dialog.open(self, None, lambda picker, result: self.media_file_chosen(picker, result, kind))
+
+        def media_file_chosen(self, dialog, result, kind):
+            try:
+                file = dialog.open_finish(result)
+            except GLib.Error:
+                return
+            path = file.get_path()
+            if path:
+                self.queue_item({"type": kind, "path": path})
 
         def show_history(self, _button):
             if self.project is None or self.record is None:

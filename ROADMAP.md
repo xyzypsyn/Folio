@@ -134,9 +134,10 @@ append, revision list/restore, and searchable post list. These checks do not
 include a graphical-session install test or upgrade from an actually released
 older package.
 
-Current implementation slice: make new-post composition support YouTube items
-before the initial save. Next: add media import and gallery/audio/document
-authoring; then support editing/reordering all item types. After each slice,
+Current implementation slice: media import and item addition for galleries,
+audio, documents, and YouTube in new or existing posts. Next: provide readable
+item-level editing, reordering, alt text and descriptions, and removal while
+preserving unmodified media references. After each slice,
 rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
 installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
 the laptop as changes land. Estimated release readiness is roughly 45–50%:
