@@ -65,6 +65,31 @@ class DesktopModelTests(unittest.TestCase):
             self.assertEqual(list_posts(project)[0]["status"], "published")
             self.assertTrue(build_published(project).is_file())
 
+    def test_native_read_only_post_shows_all_item_content(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = initialize_author_project(Path(temporary) / "site")
+            with patch("src.desktop_model.remember_workspace"):
+                save_text_post(
+                    project, slug="mixed-post", title="Mixed", summary="",
+                    text="Opening text", published=False,
+                )
+            from src.authoring import update_post
+
+            record = load_text_post(project, "mixed-post")
+            update_post(
+                project, slug="mixed-post", title="Mixed", timestamp=record["timestamp"],
+                status="draft", summary="", expected_revision=record["_revision"],
+                items=[
+                    {"type": "text", "text": "Opening text"},
+                    {"type": "youtube", "video_id": "abcdefghijk", "title": "Talk"},
+                ],
+            )
+            shown = load_text_post(project, "mixed-post")
+            self.assertFalse(shown["desktop_editable"])
+            self.assertIn("Opening text", shown["desktop_text"])
+            self.assertIn("YouTube: Talk", shown["desktop_text"])
+            self.assertIn("abcdefghijk", shown["desktop_text"])
+
     def test_empty_text_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = initialize_author_project(Path(temporary) / "site")

@@ -57,8 +57,39 @@ def load_text_post(project: Path, slug: str) -> dict:
     record = get_post_record(project, slug)
     items = record["items"]
     record["desktop_editable"] = len(items) == 1 and items[0].get("type") == "text"
-    record["desktop_text"] = items[0].get("text", "") if record["desktop_editable"] else ""
+    if record["desktop_editable"]:
+        record["desktop_text"] = items[0].get("text", "")
+    else:
+        record["desktop_text"] = "\n\n".join(_describe_item(item, index) for index, item in enumerate(items, 1))
     return record
+
+
+def _describe_item(item: dict, index: int) -> str:
+    kind = item.get("type", "unknown")
+    label = "YouTube" if kind == "youtube" else kind.title()
+    heading = f"Item {index} · {label}"
+    title = item.get("title")
+    if title:
+        heading += f": {title}"
+    if kind == "text":
+        return f"{heading}\n\n{item.get('text', '')}"
+    if kind == "gallery":
+        media = item.get("media", [])
+        lines = [f"{heading} ({len(media)} image(s))"]
+        lines.extend(
+            f"• {entry.get('file', 'image')} — {entry.get('alt') or 'No alt text'}"
+            for entry in media
+        )
+        return "\n".join(lines)
+    if kind in {"audio", "document"}:
+        lines = [f"{heading}\nFile: {item.get('file', 'missing file reference')}"]
+        description = item.get("description")
+        if description:
+            lines.append(f"Description: {description}")
+        return "\n".join(lines)
+    if kind == "youtube":
+        return f"{heading}\nVideo ID: {item.get('video_id', 'missing video ID')}"
+    return heading
 
 
 def save_text_post(

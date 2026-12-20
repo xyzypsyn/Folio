@@ -25,7 +25,7 @@ def run_desktop(project: Path | None = None) -> int:
     class FolioWindow(Adw.ApplicationWindow):
         def __init__(self, application):
             super().__init__(application=application, title="Folio")
-            self.set_default_size(1040, 720)
+            self.set_default_size(1120, 760)
             self.project = None
             self.record = None
             self.clean_values = None
@@ -43,7 +43,7 @@ def run_desktop(project: Path | None = None) -> int:
             root.append(header)
             header.set_title_widget(Gtk.Label(label="Folio"))
 
-            self.path_entry = Gtk.Entry(hexpand=True)
+            self.path_entry = Gtk.Entry(hexpand=True, halign=Gtk.Align.FILL)
             self.path_entry.set_placeholder_text("Site project folder")
             if project:
                 self.path_entry.set_text(str(project))
@@ -63,9 +63,14 @@ def run_desktop(project: Path | None = None) -> int:
             header.pack_end(self.new_button)
 
             main = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True)
+            main.set_position(270)
+            main.set_resize_start_child(True)
+            main.set_shrink_start_child(False)
+            main.set_resize_end_child(True)
+            main.set_shrink_end_child(True)
             root.append(main)
             main.set_vexpand(True)
-            sidebar = Gtk.ScrolledWindow(min_content_width=250)
+            sidebar = Gtk.ScrolledWindow(min_content_width=230)
             main.set_start_child(sidebar)
             self.post_list = Gtk.ListBox()
             self.post_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
@@ -73,10 +78,12 @@ def run_desktop(project: Path | None = None) -> int:
             sidebar.set_child(self.post_list)
 
             editor_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            editor_scroll.set_min_content_width(0)
             main.set_end_child(editor_scroll)
             editor = Gtk.Box(
                 orientation=Gtk.Orientation.VERTICAL,
                 spacing=12,
+                hexpand=True,
                 margin_top=16, margin_bottom=16,
                 margin_start=20, margin_end=20,
             )
@@ -87,9 +94,14 @@ def run_desktop(project: Path | None = None) -> int:
             self.summary_entry = self.field(editor, "Summary")
             self.title_entry.connect("changed", self.title_changed)
             self.slug_entry.connect("changed", self.slug_changed)
-            editor.append(Gtk.Label(label="Text", xalign=0))
+            self.body_label = Gtk.Label(label="Post content", xalign=0)
+            editor.append(self.body_label)
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
-            self.body = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
+            self.body = Gtk.TextView(
+                wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                hexpand=True,
+                halign=Gtk.Align.FILL,
+            )
             self.body.set_top_margin(8)
             self.body.set_bottom_margin(8)
             self.body.set_left_margin(8)
@@ -126,6 +138,8 @@ def run_desktop(project: Path | None = None) -> int:
         def field(container, label):
             container.append(Gtk.Label(label=label, xalign=0))
             entry = Gtk.Entry()
+            entry.set_hexpand(True)
+            entry.set_halign(Gtk.Align.FILL)
             container.append(entry)
             return entry
 
@@ -347,8 +361,11 @@ def run_desktop(project: Path | None = None) -> int:
                 editable = self.record["desktop_editable"]
                 self.set_editable(editable)
                 self.slug_entry.set_editable(False)
+                self.body_label.set_text(
+                    "Text" if editable else "Post content (read only)"
+                )
                 self.mark_clean()
-                self.report("" if editable else "This post contains multiple or media items. Open it in the browser editor.")
+                self.report("" if editable else "This post has multiple or media items. Their content and media references are shown below; editing them in GTK is not supported yet.")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
 
