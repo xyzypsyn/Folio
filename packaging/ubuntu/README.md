@@ -73,5 +73,25 @@ projects, lists posts, creates and edits single-text-item posts, and builds
 the published site. Posts with multiple or media items are visible but
 read-only in this first slice. The **Open preview** action opens the generated
 site in the system browser. This preview action does not make the editor a
-web view. The desktop file in this directory is a launcher draft for the
-future package and currently uses a standard text-editor icon.
+web view. The desktop launcher now uses the Folio icon.
+
+## Prototype Debian package
+
+Build from the checkout with `sh packaging/ubuntu/build-deb.sh`. The result is
+`dist/folio_0.1.0_all.deb`; pass another directory as the script argument to
+place it elsewhere. The package installs `/usr/bin/folio`, the desktop launcher,
+an icon, and the Python code and bundled site resources under
+`/usr/share/folio`. User projects are not included. The launcher uses system
+Python and GTK packages, with dependencies declared in the package control
+file. `folio desktop` opens the native editor; `folio serve` still opens the
+browser editor.
+
+The package has been built on Ubuntu 26.04.1 LTS. Its extracted contents
+have been used to initialize and build a site, and `apt-get -s install`
+resolves the declared dependencies. It has **not** been installed. System
+Python imports, upgrade behavior, and desktop launcher behavior still need
+to be tested after a real installation.
+The package does not yet include HEIC/HEIF or DNG support where the optional
+Python bindings are unavailable; supported formats work without them. Before
+a release, add project copyright/license metadata and test installation,
+upgrade, removal, and a clean desktop launch.

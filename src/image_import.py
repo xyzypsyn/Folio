@@ -2,7 +2,10 @@ import warnings
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from pillow_heif import register_heif_opener
+try:
+    from pillow_heif import register_heif_opener
+except ImportError:  # Optional in the system Python package.
+    register_heif_opener = None
 
 from .frontmatter import SourceError
 from .limits import MAX_DEPLOYED_FILE_BYTES, MAX_IMAGE_IMPORT_BYTES
@@ -41,13 +44,16 @@ IMAGE_EXTENSIONS_BY_FORMAT = {
 PRIMARY_IMAGE_EXTENSIONS = {".mpo", ".heic", ".heif"}
 SUPPORTED_UPLOAD_EXTENSIONS = IMAGE_EXTENSIONS | CONVERTIBLE_IMAGE_EXTENSIONS
 
-register_heif_opener()
+if register_heif_opener is not None:
+    register_heif_opener()
 
 
 def normalize_image(source: Path, destination_dir: Path) -> Path:
     extension = source.suffix.lower()
     if extension not in SUPPORTED_UPLOAD_EXTENSIONS:
         raise SourceError(f"{source}: unsupported image format '{extension}'")
+    if extension in {".heic", ".heif"} and register_heif_opener is None:
+        raise SourceError(f"{source}: HEIC/HEIF conversion is unavailable in this Folio installation")
     if source.stat().st_size > MAX_IMAGE_IMPORT_BYTES:
         raise SourceError(
             f"{source}: image exceeds the {MAX_IMAGE_IMPORT_BYTES}-byte import limit"

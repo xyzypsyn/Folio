@@ -1,4 +1,5 @@
 /build/
+/dist/
 /.wrangler/
 /build.tmp/
 /.author-preview/

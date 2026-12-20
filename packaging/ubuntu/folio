@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+"""System launcher for the Folio Debian package."""
+
+import sys
+
+sys.path.insert(0, "/usr/share/folio")
+
+from src.cli import author_main
+
+
+if __name__ == "__main__":
+    sys.exit(author_main())

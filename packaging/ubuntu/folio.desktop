@@ -3,6 +3,6 @@ Type=Application
 Name=Folio
 Comment=Write and publish a static site
 Exec=folio desktop
-Icon=accessories-text-editor
+Icon=folio
 Terminal=false
 Categories=Office;Publishing;
