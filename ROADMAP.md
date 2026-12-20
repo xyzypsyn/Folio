@@ -140,10 +140,10 @@ remove items, edit item titles, gallery alt text, and document descriptions;
 the main editor still edits text only for single-text posts. The GTK text field
 now accepts sanitized `text/html` clipboard paste and falls back to plain text;
 the Add item menu also accepts a titled HTML content block for pasted or typed
-source. Both save as sanitized HTML without a large formatting toolbar. Next: preserve
-existing inline formatting when loading a post, then edit text items within
-mixed posts, edit YouTube IDs, and
-improve import feedback/thumbnail previews. After each slice,
+source, and text rows in mixed posts now have an edit action. HTML is sanitized
+before rendering without a large formatting toolbar. Next: preserve existing
+inline formatting when loading a post, edit YouTube IDs, and improve import
+feedback/thumbnail previews. After each slice,
 rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
 installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
 the laptop as changes land. Estimated release readiness is roughly 45–50%:

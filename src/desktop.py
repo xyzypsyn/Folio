@@ -810,8 +810,80 @@ def run_desktop(project: Path | None = None) -> int:
                 grid.attach(Gtk.Label(label=type_label, xalign=0), 0, index, 1, 1)
                 grid.attach(Gtk.Label(label=title, xalign=0), 1, index, 1, 1)
                 grid.attach(Gtk.Label(label=details, xalign=0, hexpand=True), 2, index, 1, 1)
+                if kind == "text":
+                    edit = Gtk.Button(label="Edit")
+                    edit.connect("clicked", self.edit_text_item, index - 1)
+                    grid.attach(edit, 3, index, 1, 1)
             self.items_overview.append(grid)
             self.items_overview.set_visible(True)
+
+        def edit_text_item(self, _button, item_index):
+            if item_index >= len(self.pending_items):
+                return
+            item = self.pending_items[item_index]
+            is_html = "html" in item
+            window = Gtk.Window(
+                title="Edit HTML item" if is_html else "Edit text item",
+                transient_for=self, modal=True,
+                default_width=820, default_height=640,
+            )
+            layout = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                margin_top=16, margin_bottom=16,
+                margin_start=16, margin_end=16,
+            )
+            title = self.field(layout, "Item title (optional)")
+            title.set_text(item.get("title", ""))
+            layout.append(Gtk.Label(
+                label="HTML is sanitized when saved." if is_html else "Text is rendered as Markdown.",
+                xalign=0,
+            ))
+            scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            source = Gtk.TextView(
+                monospace=is_html,
+                wrap_mode=Gtk.WrapMode.NONE if is_html else Gtk.WrapMode.WORD_CHAR,
+                hexpand=True, vexpand=True,
+            )
+            source.get_buffer().set_text(item.get("html", "") if is_html else item.get("text", ""))
+            scroll.set_child(source)
+            layout.append(scroll)
+            buttons = Gtk.Box(spacing=8)
+            cancel = Gtk.Button(label="Cancel")
+            cancel.connect("clicked", lambda _button: window.close())
+            buttons.append(cancel)
+            save = Gtk.Button(label="Save item")
+            save.add_css_class("suggested-action")
+            save.connect("clicked", self.save_text_item, window, source, title, item_index, is_html)
+            buttons.append(save)
+            layout.append(buttons)
+            window.set_child(layout)
+            window.present()
+
+        def save_text_item(self, _button, window, source, title_entry, item_index, is_html):
+            buffer = source.get_buffer()
+            value = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+            item = self.pending_items[item_index]
+            if is_html:
+                safe_value = sanitize_document_html(value)
+                if not html_to_plain_text(safe_value).strip():
+                    self.report("HTML content must contain visible text")
+                    return
+                item.pop("text", None)
+                item["html"] = value
+            else:
+                if not value.strip():
+                    self.report("Text item cannot be empty")
+                    return
+                item.pop("html", None)
+                item["text"] = value
+            title = title_entry.get_text().strip()
+            if title:
+                item["title"] = title
+            else:
+                item.pop("title", None)
+            self.mark_items_dirty()
+            self.render_item_overview()
+            window.close()
 
         def item_local_path(self, item):
             if item.get("path"):
