@@ -99,9 +99,10 @@ and avoid requiring a single-page-app framework.
 - Exercise interrupted saves, invalid manifests, duplicate slugs, moved or
   missing project folders, and preview/build failures.
 
-## Deferred: Ubuntu package
+## In progress: Ubuntu package
 
-Defer the `.deb` until next month, targeting **amd64 Ubuntu 26.04.1 LTS** only.
+Prepare the `.deb` on `dev/ubuntu-deb`, with Ubuntu 26.04 LTS as the initial
+target. See [the package preparation notes](packaging/ubuntu/README.md).
 Package the application and launcher, not a user's site content. The package
 depends on Priority 1: it must open a writable project folder rather than
 trying to write into system-installed application files. Test installation,
