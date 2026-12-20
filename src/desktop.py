@@ -388,7 +388,6 @@ def run_desktop(project: Path | None = None) -> int:
                 return
 
             self.webview = WebKit.WebView(hexpand=True, vexpand=True)
-            self.webview.connect("create", self.create_child_webview)
             self.webview.connect("decide-policy", self.decide_navigation)
             self.webview.connect("load-changed", self.editor_load_changed)
             self.webview.connect("load-failed", self.editor_load_failed)
@@ -418,21 +417,22 @@ def run_desktop(project: Path | None = None) -> int:
             self.show_error("The local editor did not load", message)
             return True
 
-        def create_child_webview(self, _webview, _navigation_action):
-            window = Adw.ApplicationWindow(
-                application=self,
-                title="Folio preview",
-                default_width=1100,
-                default_height=760,
-            )
-            child = WebKit.WebView(hexpand=True, vexpand=True)
-            child.connect("decide-policy", self.decide_navigation)
-            window.set_content(child)
-            window.present()
-            return child
-
         @staticmethod
         def decide_navigation(_webview, decision, decision_type):
+            if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
+                action = decision.get_navigation_action()
+                uri = action.get_request().get_uri()
+                if action.is_user_gesture() and uri.startswith(
+                    ("http://", "https://", "mailto:"),
+                ):
+                    try:
+                        Gio.AppInfo.launch_default_for_uri(uri, None)
+                    except GLib.Error as exc:
+                        print(f"Folio could not open external link: {exc}")
+                # Do not create a second WebKit view. WebKitGTK 6 aborts on
+                # this path for popup features such as target=_blank.
+                decision.ignore()
+                return True
             if decision_type != WebKit.PolicyDecisionType.NAVIGATION_ACTION:
                 return False
             action = decision.get_navigation_action()
@@ -486,7 +486,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.content.set_visible_child_name("loading")
             threading.Thread(
                 target=self.build_worker,
-                args=(self, project_path),
+                args=(project_path,),
                 daemon=True,
                 name="folio-published-build",
             ).start()

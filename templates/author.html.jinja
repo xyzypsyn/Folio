@@ -13,6 +13,7 @@
     {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
+        {% if desktop_mode %}{% include "_desktop_sidebar_toggle.html.jinja" %}{% endif %}
         <div>
           <h1>{% if editing %}Edit post{% else %}Folio{% endif %}</h1>
           <p class="header-subtitle">
@@ -151,6 +152,10 @@
               <button id="save-button" class="primary full-width" type="submit">
                 {% if editing %}Save changes and build preview{% else %}Publish &amp; update index.html{% endif %}
               </button>
+              <div id="save-progress" class="save-progress" hidden>
+                <progress id="save-progress-bar" max="100" aria-labelledby="save-progress-label"></progress>
+                <p id="save-progress-label" role="status" aria-live="polite"></p>
+              </div>
               <p class="hint keyboard-hint">Shortcut: <kbd>Ctrl</kbd>+<kbd>S</kbd> (or <kbd>⌘</kbd>+<kbd>S</kbd>)</p>
               <p id="status-message" class="status-banner" role="status" aria-live="polite"></p>
               {% if editing %}
@@ -182,8 +187,8 @@
             <div class="rail-actions">
               <button id="build-site-button" type="submit" form="build-site-form" class="secondary full-width">Build published site</button>
               <div class="action-split">
-                <button id="open-built-site" type="button">Build and open published site</button>
-                <button id="open-draft-preview" type="button">Build and open draft preview</button>
+                <button id="open-built-site" type="button">{% if desktop_mode %}Build and preview published site{% else %}Build and open published site{% endif %}</button>
+                <button id="open-draft-preview" type="button">{% if desktop_mode %}Build and preview drafts{% else %}Build and open draft preview{% endif %}</button>
               </div>
               <p id="build-site-message" class="status-banner" role="status" aria-live="polite"></p>
               <p id="built-site-message" class="status-banner" role="status" aria-live="polite"></p>
@@ -256,7 +261,11 @@
               <span class="toggle-switch-label">Blog dark mode</span>
             </label>
             <button type="button" id="refresh-preview-button">Refresh</button>
+            {% if desktop_mode %}
+            <button type="button" id="open-preview" class="secondary">Refresh preview in Folio</button>
+            {% else %}
             <a id="open-preview" class="button-link" href="/preview/" target="_blank" rel="noopener">Open in new tab</a>
+            {% endif %}
           </div>
         </div>
         <p id="theme-status" class="status-banner" role="status" aria-live="polite"></p>

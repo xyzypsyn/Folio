@@ -12,6 +12,7 @@
     {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
+        {% if desktop_mode %}{% include "_desktop_sidebar_toggle.html.jinja" %}{% endif %}
         <div>
           <h1>Revision history</h1>
           <p class="header-subtitle">Saved versions of <code>{{ slug }}</code>.</p>

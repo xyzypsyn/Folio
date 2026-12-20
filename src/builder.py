@@ -17,6 +17,7 @@ from .parser import (
     render_markdown,
 )
 from .site_branding import render_logo_assets
+from .site_links import site_social_links
 
 
 MANAGED_SITE_ASSETS = (
@@ -104,6 +105,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
     dark_mode = site_config.get("dark_mode", False)
     if not isinstance(dark_mode, bool):
         raise SourceError("config.toml: site.dark_mode must be a boolean")
+    social_links = site_social_links(site_config)
     posts_dir = project_root / config["paths"]["posts"]
     templates_dir = project_root / config["paths"]["templates"]
     static_dir = project_root / config["paths"]["static"]
@@ -243,6 +245,7 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
         archive_names = [f"older-{index + 1:03d}.html" for index in range(len(archive_chunks))]
         rendered = template.render(
             site=config["site"],
+            social_links=social_links,
             has_logo=has_logo,
             show_submit_link=show_submit_link,
             posts=initial_posts,
@@ -251,13 +254,14 @@ def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int
         )
         (temporary_dir / "index.html").write_text(rendered, encoding="utf-8")
         submit_page = environment.get_template("submit.html.jinja").render(
-            site=config["site"], has_logo=has_logo
+            site=config["site"], has_logo=has_logo, social_links=social_links
         )
         (temporary_dir / "submit.html").write_text(submit_page, encoding="utf-8")
 
         for index, chunk in enumerate(archive_chunks):
             archive = template.render(
                 site=config["site"],
+                social_links=social_links,
                 has_logo=has_logo,
                 show_submit_link=show_submit_link,
                 posts=chunk,

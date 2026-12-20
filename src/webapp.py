@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from jinja2 import select_autoescape
 from flask import (
     Flask,
+    Response,
     abort,
     flash,
     jsonify,
@@ -21,6 +22,7 @@ from flask import (
     request,
     send_from_directory,
     session,
+    stream_with_context,
 )
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
@@ -46,7 +48,8 @@ from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import parse_post, render_markdown
 from .site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
 from .site_branding import LOGO_SOURCE, save_logo
-from .submissions import list_submissions, submission_database
+from .site_links import SOCIAL_PLATFORMS
+from .submissions import list_submissions, stream_submissions, submission_database
 from .workspaces import APPLICATION_ROOT
 from .youtube import extract_youtube_video_id
 
@@ -152,7 +155,6 @@ def create_app(project_root: Path) -> Flask:
 
     preview_dir = project_root / ".author-preview"
     project_config = load_config(project_root)
-    site_title = project_config.get("site", {}).get("title", "Journal")
     posts_dir = project_root / project_config.get("paths", {}).get(
         "posts", "content/posts"
     )
@@ -192,6 +194,7 @@ def create_app(project_root: Path) -> Flask:
             and bool(settings["branch"])
         )
         return {
+            "site_title": settings["site_title"],
             "pages_deploy_configured": configured,
             "pages_project_name": settings["project_name"],
             "pages_branch": settings["branch"],
@@ -282,7 +285,6 @@ def create_app(project_root: Path) -> Flask:
         return render_template(
             "author.html.jinja",
             csrf_token=token,
-            site_title=site_title,
             project_root=project_root,
             editing=False,
             edit_slug="",
@@ -303,7 +305,6 @@ def create_app(project_root: Path) -> Flask:
         return render_template(
             "author.html.jinja",
             csrf_token=token,
-            site_title=site_title,
             project_root=project_root,
             editing=True,
             edit_slug=slug,
@@ -324,6 +325,7 @@ def create_app(project_root: Path) -> Flask:
             csrf_token=token,
             project_root=project_root,
             settings=settings,
+            social_platforms=SOCIAL_PLATFORMS,
         )
 
     @app.get("/submissions")
@@ -336,7 +338,11 @@ def create_app(project_root: Path) -> Flask:
             abort(400)
         try:
             database_name = submission_database(project_root)
-            records, has_next = list_submissions(project_root, page)
+            desktop_mode = request.args.get("desktop") == "1"
+            if desktop_mode:
+                records, has_next = [], False
+            else:
+                records, has_next = list_submissions(project_root, page)
             error = None
         except SourceError as exc:
             database_name = ""
@@ -350,6 +356,30 @@ def create_app(project_root: Path) -> Flask:
             has_next=has_next,
             error=error,
         )
+
+    @app.get("/api/submissions/stream")
+    def submissions_stream():
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            abort(403)
+        try:
+            page = int(request.args.get("page", "1"))
+            if page < 1 or page > 10000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+
+        def events():
+            try:
+                for event_name, data in stream_submissions(project_root, page):
+                    yield f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+            except SourceError as exc:
+                yield f"event: error\ndata: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
+
+        response = Response(stream_with_context(events()), mimetype="text/event-stream")
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["X-Accel-Buffering"] = "no"
+        return response
 
     @app.post("/api/settings/pages-projects")
     def refresh_pages_projects():
@@ -414,6 +444,8 @@ def create_app(project_root: Path) -> Flask:
                 site_title=request.form.get("site_title"),
                 email=request.form.get("email"),
                 phone=request.form.get("phone"),
+                social_links={key: request.form.get(f"social_{key}", "") for key, _label in SOCIAL_PLATFORMS}
+                if "social_links_submitted" in request.form else None,
                 dark_mode=dark_mode,
                 show_submit_link=show_submit_link,
                 submissions_database=request.form.get("submissions_database"),
@@ -921,6 +953,7 @@ def create_app(project_root: Path) -> Flask:
 
         try:
             include_drafts = request.form.get("include_drafts") == "yes"
+            inline_preview = request.form.get("inline_preview") == "yes"
             published, drafts = build(project_root, include_drafts=include_drafts)
             summary = author_output_summary()
             output_dir = (
@@ -930,11 +963,15 @@ def create_app(project_root: Path) -> Flask:
             )
             if not (output_dir / "index.html").is_file():
                 raise SourceError(f"{output_dir}: build did not create index.html")
-            url = built_site_preview.open(output_dir)
+            if inline_preview:
+                url = "/preview/" if include_drafts else "/published-preview/"
+            else:
+                url = built_site_preview.open(output_dir)
         except (SourceError, OSError, UnicodeError, ValueError, RuntimeError) as exc:
             return jsonify(error=f"Unable to build or open the site: {exc}"), 400
         return jsonify(
             opened=True,
+            inline_preview=inline_preview,
             output=str(output_dir),
             url=url,
             drafts_included=include_drafts,

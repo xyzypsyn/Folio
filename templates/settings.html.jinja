@@ -13,6 +13,7 @@
     {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
+        {% if desktop_mode %}{% include "_desktop_sidebar_toggle.html.jinja" %}{% endif %}
         <div>
           <h1>Settings</h1>
           <p class="header-subtitle">
@@ -78,6 +79,17 @@
         </fieldset>
 
         <fieldset>
+          <legend>Social links</legend>
+          <p>Optional profile links appear below the site header. Enter full HTTPS addresses; leave a field blank to hide it.</p>
+          <input type="hidden" name="social_links_submitted" value="1">
+          {% for key, label in social_platforms %}
+          <label for="social-{{ key }}">{{ label }}</label>
+          <input id="social-{{ key }}" name="social_{{ key }}" type="url" inputmode="url" maxlength="300"
+                 placeholder="https://" value="{{ settings.social_links.get(key, '') }}">
+          {% endfor %}
+        </fieldset>
+
+        <fieldset>
           <legend>Build output</legend>
           <label for="output-directory">Output directory</label>
           <input
@@ -127,10 +139,14 @@
         </fieldset>
 
         <fieldset>
-          <legend>Cloudflare Pages</legend>
+          <legend>Visitor submissions</legend>
           <label for="submissions-database">Submissions D1 database</label>
           <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64">
-          <p>The local Submissions page reads this database through Wrangler.</p>
+          <p>Enter the name of an existing Cloudflare D1 database. The local Submissions page reads it through Wrangler. This is separate from the Pages deployment project.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Cloudflare Pages</legend>
           <label>
             <input
               id="pages-enabled"

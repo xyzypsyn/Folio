@@ -12,6 +12,7 @@
     {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
       <div class="header-top">
+        {% if desktop_mode %}{% include "_desktop_sidebar_toggle.html.jinja" %}{% endif %}
         <div>
           <h1>Submissions</h1>
           <p class="header-subtitle">Private submissions from the site.</p>
@@ -29,7 +30,20 @@
       </nav>
     </header>
     <main id="main-content" class="narrow-main">
-      {% if error %}
+      {% if desktop_mode and not error %}
+      <section id="submission-stream" data-page="{{ page }}">
+        <p id="submission-progress" class="status-banner" data-state="busy" role="status" aria-live="polite">
+          Starting Wrangler…
+        </p>
+        <progress id="submission-progress-bar" aria-label="Reading submissions from Cloudflare"></progress>
+        <details id="submission-diagnostics">
+          <summary>Wrangler output</summary>
+          <pre id="submission-output" class="wrangler-output" aria-label="Wrangler diagnostic output"></pre>
+        </details>
+        <div id="submission-results"></div>
+      </section>
+      <script src="{{ url_for('static', filename='submissions.js') }}" defer></script>
+      {% elif error %}
       <p class="status-banner" data-state="error" role="alert">{{ error }}</p>
       {% else %}
       <p>Database <code>{{ database_name }}</code></p>

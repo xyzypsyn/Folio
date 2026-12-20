@@ -16,6 +16,12 @@
       <a class="site-title" href="./">{{ site.title }}</a>
       <a class="site-submit-link" href="./submit.html" aria-current="page">Submit</a>
       {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
+      {% if social_links %}
+      <nav class="site-social" aria-label="Social links">
+        <span>Follow</span>
+        {% for link in social_links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+      </nav>
+      {% endif %}
     </header>
     <main class="submit-page">
       <h1>Submit</h1>

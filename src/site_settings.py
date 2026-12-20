@@ -13,6 +13,7 @@ from .config import load_config, output_directory
 from .deployment import create_pages_project, validate_pages_target
 from .frontmatter import SourceError
 from .site_branding import LOGO_SOURCE
+from .site_links import SOCIAL_PLATFORMS, site_social_links
 from .submissions import DATABASE_NAME, submission_database
 
 
@@ -88,11 +89,13 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         raise SourceError("config.toml: project requires a [paths] table")
     if not isinstance(deploy, dict):
         deploy = {}
+    social_links = site_social_links(site)
     return {
         "project_dir": str(project_root.resolve()),
         "site_title": site_title,
         "email": email,
         "phone": phone,
+        "social_links": {link["key"]: link["url"] for link in social_links},
         "output": paths.get("output", "build"),
         "pages_enabled": deploy.get("provider") == "cloudflare_pages",
         "project_name": deploy.get("project_name", ""),
@@ -127,6 +130,7 @@ def save_project_settings(
     site_title: str | None = None,
     email: str | None = None,
     phone: str | None = None,
+    social_links: dict[str, str] | None = None,
     dark_mode: bool | None = None,
     show_submit_link: bool | None = None,
     submissions_database: str | None = None,
@@ -162,6 +166,17 @@ def save_project_settings(
                     f"Site {key} must be valid text of at most {limit} characters"
                 )
             contacts[key] = value.strip() or None
+
+    if social_links is not None:
+        if not isinstance(social_links, dict):
+            raise SourceError("Social links must be a set of URLs")
+        supported = {key for key, _label in SOCIAL_PLATFORMS}
+        if set(social_links) - supported:
+            raise SourceError("Unknown social link field")
+        if any(not isinstance(value, str) for value in social_links.values()):
+            raise SourceError("Social links must be URLs")
+        social_links = {key: value.strip() for key, value in social_links.items()}
+        site_social_links({"social": social_links})
 
     original_config = load_config(root)
     candidate_config = copy.deepcopy(original_config)
@@ -217,6 +232,24 @@ def save_project_settings(
                 site_table.pop(key, None)
             else:
                 site_table[key] = value
+
+    if social_links is not None:
+        site_table = document.get("site")
+        if not isinstance(site_table, Table):
+            raise SourceError("config.toml: project requires a [site] table")
+        social_table = site_table.get("social")
+        if social_table is None:
+            social_table = tomlkit.table()
+            site_table["social"] = social_table
+        if not isinstance(social_table, Table):
+            raise SourceError("config.toml: site.social must be a table")
+        for key, _label in SOCIAL_PLATFORMS:
+            if social_links.get(key):
+                social_table[key] = social_links[key]
+            else:
+                social_table.pop(key, None)
+        if not social_table:
+            site_table.pop("social", None)
 
     paths_table = document.get("paths")
     if not isinstance(paths_table, Table):

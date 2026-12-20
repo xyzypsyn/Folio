@@ -214,6 +214,14 @@ folio --project-dir /path/to/site logo --remove
 
 Build or deploy afterward to update the published files.
 
+### Social links
+
+In **Settings → Social links**, enter full HTTPS profile URLs for the links
+you want to show. Folio stores them in the site's `config.toml` under
+`[site.social]`. The generated index and submission pages show configured
+links in a row below the site header; empty fields stay hidden. Build the site
+to update its output. These links do not require Cloudflare or Wrangler.
+
 ### Receive visitor submissions
 
 The generated site includes `submit.html`. The **Submit** header link is off

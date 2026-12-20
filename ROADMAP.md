@@ -86,6 +86,31 @@ the complete desktop authoring experience.
 5. Make build and preview actions show immediate progress and actionable
    failures. Investigate reports of the desktop closing or appearing
    unresponsive during a build; verify the window and server lifecycle.
+   **Evidence update (2026-12-20):** a disposable project built successfully
+   through the shared core and a live loopback `POST /api/build` request
+   returned HTTP 200 with generated output; the authoring server stopped
+   cleanly afterward. Ubuntu also retained an Apport crash report for the
+   installed `folio 0.1.0`: it records `SIGABRT` in
+   `std::__glibcxx_assert_fail`, followed by WebKitGTK frames. The user
+   identified **Build and open published site**, below the Wrangler text, as
+   the trigger; the post's **Publish** action above it completed. Terminal
+   output records the assertion
+   `std::optional<WebCore::WindowFeatures>::operator*(): this->_M_is_engaged()`
+   and contains no `/api/built-site-preview` request. The WebKitGTK abort
+   therefore occurs while handling the synchronous popup, before the site
+   build request reaches Folio. The user confirmed the in-page published
+   preview worked, then **Open in new tab** crashed in WebKitGTK with the same
+   `WindowFeatures` assertion. The preview toolbar is now inline in desktop
+   mode, and the GTK shell routes deliberate new-window links to the system
+   browser instead of constructing child WebViews. Browser-mode new tabs stay
+   unchanged. In the user's later log, the top-bar Build request returned
+   HTTP 200, then the GTK worker raised `TypeError: build_worker() takes 2
+   positional arguments but 3 were given`. The thread passed `self` twice;
+   this is fixed and covered by a focused regression test. The posts sidebar
+   now has a keyboard-accessible collapse/reopen control. Automated coverage
+   passes; these latest desktop changes still need visual recheck. The
+   installed 0.1.0 package differs from the checkout, so visual verification
+   must run the updated source or a rebuilt package.
 6. Verify text and mixed-media save/reopen/build inside the shell, including
    formatting and draft exclusion.
 
@@ -103,6 +128,11 @@ close the app without leaving its local server running.
    confirmation, and a documented history policy.
 4. Check project settings and help around output folder, site identity, theme,
    Pages target, submission link, and D1 database in the browser editor.
+   **Site identity update (2026-12-20):** Settings now accepts optional HTTPS
+   social profile URLs and renders them beneath the generated site's header.
+   The editor also reloads the site title after a settings save. The D1 name
+   now has its own Settings section, separate from Pages deployment. The new
+   layout still needs visual review in the installed desktop application.
 5. Extend media audit with ownership, missing files, and unreferenced files;
    require confirmation and recovery for destructive repairs.
 6. Keep post browsing integrated with the composer using incremental loading
@@ -115,6 +145,18 @@ close the app without leaving its local server running.
 9. Improve rich text paste as a current authoring goal: preserve useful
    formatting and structure from office and note-taking apps, sanitize pasted
    markup, and retain a reliable plain-text fallback.
+10. Explore a linear post workflow where selecting a sidebar entry opens its
+    editor with a nearby post preview. Show draft status in both the list and
+    preview, and make publishing available from that same workflow. Drafts
+    must remain clearly excluded from the published output until the post is
+    marked published.
+11. Clarify labels and grouping for post Publish, published-site Build, and
+    published/draft Preview actions. Keep local post publication distinct from
+    Cloudflare deployment; avoid presenting multiple actions as if they do the
+    same thing.
+12. Show save progress for uploads and server-side image normalization/builds.
+    Report upload percentage when measurable, then show a concise current
+    processing phase for HEIC/large-image conversion and preview rebuilding.
 
 **Done when:** an ordinary user can move between projects, understand build
 and draft state, recover a mistaken edit, and diagnose a missing asset without
@@ -126,6 +168,13 @@ using the CLI.
    success, failure, expired Wrangler login, and no accidental deployment.
 2. Verify visitor submissions and D1 inbox reading against an isolated test
    project and database. Keep credentials out of project content and logs.
+   **UI diagnosis update (2026-12-20):** the desktop Submissions page now
+   streams phase messages and sanitized Wrangler stderr while the D1 read is
+   running. A user-reported failure says Wrangler cannot find the configured
+   `folio-submissions` database by name or binding; this identifies a database
+   configuration/existence problem, but does not establish whether the account,
+   schema, or login is otherwise correct. No remote database was created or
+   changed, and real D1 verification remains open.
 3. Add explicit inbox export and deliberate deletion. Document retention and
    require confirmation before deletion.
 

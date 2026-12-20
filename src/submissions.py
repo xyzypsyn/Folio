@@ -1,7 +1,10 @@
 import json
+import queue
 import re
 import shutil
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 from .config import load_config
@@ -9,6 +12,135 @@ from .frontmatter import SourceError
 
 DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 PAGE_SIZE = 50
+MAX_DIAGNOSTIC_LINES = 100
+
+
+def _submission_rows(stdout: str) -> tuple[list[dict], bool]:
+    try:
+        payload = json.loads(stdout)
+        if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
+            raise ValueError("unexpected response")
+        rows = payload[0].get("results")
+        if not isinstance(rows, list):
+            raise ValueError("missing results")
+        submissions = []
+        for row in rows[:PAGE_SIZE]:
+            if not isinstance(row, dict):
+                raise ValueError("invalid row")
+            data = json.loads(row["data"])
+            if not isinstance(data, dict):
+                raise ValueError("invalid submission")
+            submissions.append({
+                "id": str(row["id"]),
+                "created_at": str(row["created_at"]),
+                "fields": data,
+            })
+    except (ValueError, KeyError, TypeError) as exc:
+        raise SourceError("Wrangler returned an invalid submission list") from exc
+    return submissions, len(rows) > PAGE_SIZE
+
+
+def _safe_diagnostic(line: str) -> str:
+    """Keep Wrangler diagnostics useful without echoing likely credentials."""
+    line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line)
+    line = "".join(character if character.isprintable() or character == "\t" else " " for character in line)
+    line = re.sub(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/-]+=*", r"\1[redacted]", line)
+    line = re.sub(
+        r"(?i)(\b(?:api[_ -]?token|token|secret|password|authorization|api[_ -]?key)\b\s*[:=]\s*)(?:bearer\s+)?\S+",
+        r"\1[redacted]",
+        line,
+    )
+    return line[:1000]
+
+
+def stream_submissions(project_root: Path, page: int = 1):
+    """Yield status, sanitized Wrangler diagnostics, then results or an error."""
+    if page < 1:
+        raise SourceError("Submission page must be positive")
+    wrangler = shutil.which("wrangler")
+    if wrangler is None:
+        raise SourceError("Wrangler was not found. Install Wrangler and log in.")
+    name = submission_database(project_root)
+    offset = (page - 1) * PAGE_SIZE
+    query = (
+        "SELECT id, created_at, data FROM submissions "
+        f"ORDER BY created_at DESC LIMIT {PAGE_SIZE + 1} OFFSET {offset}"
+    )
+    command = [wrangler, "d1", "execute", name, "--remote", "--command", query, "--json"]
+    yield "status", {"text": f"Checking Wrangler and D1 database {name}…"}
+    yield "status", {"text": "Running the remote submissions query…"}
+    try:
+        process = subprocess.Popen(
+            command,
+            cwd=project_root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+    except OSError as exc:
+        raise SourceError(f"Unable to start Wrangler: {exc}") from exc
+
+    diagnostics: queue.Queue[str | None] = queue.Queue()
+    stdout_parts: list[str] = []
+
+    def drain_stdout() -> None:
+        assert process.stdout is not None
+        stdout_parts.append(process.stdout.read())
+
+    def drain_stderr() -> None:
+        assert process.stderr is not None
+        try:
+            for raw_line in process.stderr:
+                diagnostics.put(raw_line.rstrip("\r\n"))
+        finally:
+            diagnostics.put(None)
+
+    stdout_thread = threading.Thread(target=drain_stdout, daemon=True)
+    stderr_thread = threading.Thread(target=drain_stderr, daemon=True)
+    stdout_thread.start()
+    stderr_thread.start()
+    deadline = time.monotonic() + 30
+    stderr_finished = False
+    line_count = 0
+    diagnostic_lines: list[str] = []
+    try:
+        while not stderr_finished or process.poll() is None:
+            if time.monotonic() >= deadline:
+                process.kill()
+                raise SourceError("Wrangler timed out while reading submissions (30 seconds).")
+            try:
+                line = diagnostics.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if line is None:
+                stderr_finished = True
+                continue
+            if line and line_count < MAX_DIAGNOSTIC_LINES:
+                line_count += 1
+                safe_line = _safe_diagnostic(line)
+                diagnostic_lines.append(safe_line)
+                yield "output", {"text": safe_line}
+        process.wait(timeout=1)
+        stdout_thread.join(timeout=2)
+        stderr_thread.join(timeout=2)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+    stdout = "".join(stdout_parts)
+    if process.returncode:
+        detail = next((line for line in reversed(diagnostic_lines) if line), "")
+        raise SourceError(
+            "Wrangler could not read submissions. Check the configured D1 database name and access."
+            + (f" {detail[-1000:]}" if detail else "")
+        )
+    records, has_next = _submission_rows(stdout)
+    yield "complete", {"records": records, "has_next": has_next, "page": page}
 
 
 def submission_database(project_root: Path) -> str:
@@ -45,30 +177,12 @@ def list_submissions(project_root: Path, page: int = 1) -> tuple[list[dict], boo
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SourceError(f"Unable to read submissions through Wrangler: {exc}") from exc
     if result.returncode:
-        detail = (result.stderr or result.stdout).strip()
+        detail = "\n".join(
+            _safe_diagnostic(line)
+            for line in (result.stderr or result.stdout).splitlines()
+        ).strip()[-1000:]
         raise SourceError(
-            "Wrangler could not read submissions. Check the D1 database name, schema, and login."
+            "Wrangler could not read submissions. Check the configured D1 database name/binding, schema, and Cloudflare access."
             + (f" {detail[-1000:]}" if detail else "")
         )
-    try:
-        payload = json.loads(result.stdout)
-        if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
-            raise ValueError("unexpected response")
-        rows = payload[0].get("results")
-        if not isinstance(rows, list):
-            raise ValueError("missing results")
-        submissions = []
-        for row in rows[:PAGE_SIZE]:
-            if not isinstance(row, dict):
-                raise ValueError("invalid row")
-            data = json.loads(row["data"])
-            if not isinstance(data, dict):
-                raise ValueError("invalid submission")
-            submissions.append({
-                "id": str(row["id"]),
-                "created_at": str(row["created_at"]),
-                "fields": data,
-            })
-    except (ValueError, KeyError, TypeError) as exc:
-        raise SourceError("Wrangler returned an invalid submission list") from exc
-    return submissions, len(rows) > PAGE_SIZE
+    return _submission_rows(result.stdout)

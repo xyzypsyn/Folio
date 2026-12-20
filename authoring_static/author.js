@@ -10,6 +10,9 @@
   const postStatus = document.querySelector("#post-status");
   const statusHelp = document.querySelector("#status-help");
   const saveButton = document.querySelector("#save-button");
+  const saveProgress = document.querySelector("#save-progress");
+  const saveProgressBar = document.querySelector("#save-progress-bar");
+  const saveProgressLabel = document.querySelector("#save-progress-label");
   const outputSummaryEl = document.querySelector("#output-status-summary");
   const previewFrame = document.querySelector("#preview-frame");
   const previewMessage = document.querySelector("#preview-message");
@@ -19,6 +22,7 @@
   const refreshPreviewButton = document.querySelector("#refresh-preview-button");
   const darkModeToggle = document.querySelector("#blog-dark-mode");
   const themeStatus = document.querySelector("#theme-status");
+  const desktopMode = document.body.classList.contains("desktop-workspace");
 
   const outputDisplay = form.dataset.outputDisplay || "build";
   let slugWasEdited = false;
@@ -119,6 +123,19 @@
         ? `Previewing ${outputDisplay}/index.html — the exact published output uploaded by Wrangler.`
         : `Previewing drafts and published posts. Switch to Published index.html to inspect the exact output for Wrangler.`;
     }
+  }
+
+  if (desktopMode && openPreviewLink) {
+    openPreviewLink.addEventListener("click", () => {
+      const baseUrl = activePreviewMode === "published"
+        ? "/published-preview/"
+        : "/preview/";
+      if (previewFrame) previewFrame.src = `${baseUrl}?refresh=${Date.now()}`;
+      document.querySelector("#preview-section")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
   }
 
   function localDateTimeValue(value = new Date()) {
@@ -984,13 +1001,17 @@
   }
 
   async function buildAndOpenSite(button, includeDrafts) {
-    const previewWindow = window.open("about:blank", "_blank");
+    // WebKitGTK 6 on Ubuntu 26.04 aborts inside WindowFeatures while
+    // synchronously handling this popup. Desktop mode uses the existing
+    // in-page preview pane instead; browser mode keeps its separate window.
+    const previewWindow = desktopMode ? null : window.open("about:blank", "_blank");
     if (previewWindow) previewWindow.opener = null;
 
     const builtSiteMessage = document.querySelector("#built-site-message");
     const formData = new FormData();
     formData.append("csrf_token", form.elements.csrf_token.value);
     formData.append("include_drafts", includeDrafts ? "yes" : "no");
+    if (desktopMode) formData.append("inline_preview", "yes");
     const siteType = includeDrafts ? "draft-inclusive preview" : "published site";
     button.disabled = true;
     setBanner(builtSiteMessage, "busy", `Building the ${siteType}…`);
@@ -1008,7 +1029,18 @@
         updateOutputSummary(result);
       }
 
-      if (previewWindow) {
+      if (desktopMode) {
+        setPreviewMode(includeDrafts ? "draft" : "published", true);
+        document.querySelector("#preview-section")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+        setBanner(
+          builtSiteMessage,
+          "success",
+          `Built the ${siteType} in ${result.output} and opened it in Folio's preview pane.`,
+        );
+      } else if (previewWindow) {
         previewWindow.location.replace(result.url);
         setBanner(
           builtSiteMessage,
@@ -1206,6 +1238,14 @@
       }),
     );
     saveButton.disabled = true;
+    if (saveProgress) saveProgress.hidden = false;
+    if (saveProgressBar) saveProgressBar.removeAttribute("value");
+    const hasUploads = fileIndex > 0;
+    if (saveProgressLabel) {
+      saveProgressLabel.textContent = hasUploads
+        ? "Preparing media upload…"
+        : "Saving post and rebuilding published and draft previews…";
+    }
     setBanner(
       statusMessage,
       "busy",
@@ -1216,15 +1256,49 @@
 
     try {
       const editingSlug = form.dataset.editSlug;
-      const response = await fetch(
-        editingSlug ? `/api/posts/${encodeURIComponent(editingSlug)}` : "/api/posts",
-        {
-          method: editingSlug ? "PUT" : "POST",
-          body: formData,
-        },
-      );
-      const result = await response.json();
-      if (!response.ok && !result.saved) {
+      const result = await new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open(
+          editingSlug ? "PUT" : "POST",
+          editingSlug ? `/api/posts/${encodeURIComponent(editingSlug)}` : "/api/posts",
+        );
+        request.upload.addEventListener("progress", (progressEvent) => {
+          if (!progressEvent.lengthComputable || !saveProgressLabel) return;
+          const percentage = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+          if (saveProgressBar) saveProgressBar.value = percentage;
+          saveProgressLabel.textContent = `Uploading media — ${percentage}%`;
+        });
+        request.upload.addEventListener("load", () => {
+          if (saveProgressBar) saveProgressBar.removeAttribute("value");
+          if (saveProgressLabel) {
+            saveProgressLabel.textContent = hasUploads
+              ? "Upload complete; processing images and rebuilding published and draft previews…"
+              : "Saving post and rebuilding published and draft previews…";
+          }
+        });
+        request.addEventListener("load", () => {
+          let responseBody;
+          try {
+            responseBody = JSON.parse(request.responseText);
+          } catch {
+            reject(new Error("Folio returned an invalid response while saving."));
+            return;
+          }
+          if (request.status < 200 || request.status >= 300) {
+            if (responseBody.saved) {
+              resolve(responseBody);
+              return;
+            }
+            reject(new Error(responseBody.error || responseBody.build_error || "Unable to save post."));
+            return;
+          }
+          resolve(responseBody);
+        });
+        request.addEventListener("error", () => reject(new Error("The connection to Folio was interrupted while saving.")));
+        request.addEventListener("abort", () => reject(new Error("Saving was interrupted.")));
+        request.send(formData);
+      });
+      if (result.error) {
         throw new Error(result.error || result.build_error || "Unable to save post.");
       }
       if (result.revision) form.dataset.revision = result.revision;
@@ -1262,6 +1336,7 @@
       setBanner(statusMessage, "error", error.message || "Unable to save post.");
     } finally {
       saveButton.disabled = false;
+      if (saveProgress) saveProgress.hidden = true;
     }
   });
 })();

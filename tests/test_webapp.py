@@ -79,7 +79,10 @@ branch = "main"
             self.assertIn(b'id="blog-dark-mode"', page.data)
             self.assertIn(b'<option value="published" selected>', page.data)
             self.assertIn(b'id="deploy-dialog"', page.data)
+            self.assertIn(b'target="_blank"', page.data)
             self.assertIn(b"Deploy to Cloudflare Pages", page.data)
+            self.assertIn(b'id="save-progress-bar"', page.data)
+            self.assertIn(b'id="save-progress-label"', page.data)
             self.assertNotIn(b"Project workspace", page.data)
             self.assertIn(b'aria-live="polite"', page.data)
             self.assertIn(
@@ -97,6 +100,11 @@ branch = "main"
             self.assertIn(b"Project workspace", desktop_page.data)
             self.assertIn(b"Preview &amp; Build", desktop_page.data)
             self.assertIn(b"No posts yet. Start with a new post.", desktop_page.data)
+            self.assertIn(b"Build and preview published site", desktop_page.data)
+            self.assertIn(b'id="desktop-sidebar-toggle"', desktop_page.data)
+            self.assertIn(b'aria-controls="desktop-sidebar"', desktop_page.data)
+            self.assertIn(b'id="open-preview" class="secondary"', desktop_page.data)
+            self.assertNotIn(b'target="_blank"', desktop_page.data)
             desktop_posts = client.get("/posts?desktop=1")
             self.assertIn(b"desktop-post-list", desktop_posts.data)
             media_page = client.get("/media")
@@ -383,6 +391,8 @@ branch = "main"
                     "site_title": "Test Journal Online",
                     "email": "contact@example.test",
                     "phone": "+1 555 010 9876",
+                    "social_links_submitted": "1",
+                    "social_instagram": "https://instagram.com/test-journal",
                     "pages_enabled": "on",
                     "project_name": "test-journal",
                     "branch": "main",
@@ -390,6 +400,7 @@ branch = "main"
             )
             self.assertEqual(settings_response.status_code, 200)
             self.assertEqual(settings_response.json["settings"]["output"], "release")
+            self.assertEqual(settings_response.json["settings"]["social_links"]["instagram"], "https://instagram.com/test-journal")
             self.assertEqual(
                 settings_response.json["settings"]["site_title"],
                 "Test Journal Online",
@@ -403,6 +414,8 @@ branch = "main"
                 "+1 555 010 9876",
             )
             refreshed_author_page = client.get("/")
+            self.assertIn(b"Test Journal Online", refreshed_author_page.data)
+            self.assertNotIn(b"Editing <strong>Test journal</strong>", refreshed_author_page.data)
             self.assertIn(b"test-journal", refreshed_author_page.data)
             self.assertIn(b"release/index.html", refreshed_author_page.data)
             self.assertIn(b"Deploy to Cloudflare Pages", refreshed_author_page.data)
@@ -499,6 +512,27 @@ branch = "main"
 
             unauthorized_preview = client.post("/api/built-site-preview")
             self.assertEqual(unauthorized_preview.status_code, 403)
+            inline_preview_response = client.post(
+                "/api/built-site-preview",
+                data={"csrf_token": csrf_token, "inline_preview": "yes"},
+            )
+            self.assertEqual(
+                inline_preview_response.status_code,
+                200,
+                inline_preview_response.get_data(as_text=True),
+            )
+            self.assertTrue(inline_preview_response.json["inline_preview"])
+            self.assertEqual(
+                inline_preview_response.json["url"],
+                "/published-preview/",
+            )
+            self.assertIsNone(app.extensions["author_built_site_preview"]._server)
+            with client.get(inline_preview_response.json["url"]) as response:
+                inline_site = response.get_data(as_text=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Purple square", inline_site)
+                self.assertNotIn("working-draft", inline_site)
+
             built_site_response = client.post(
                 "/api/built-site-preview",
                 data={"csrf_token": csrf_token},

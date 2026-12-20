@@ -27,6 +27,10 @@ language = "en"
 email = "hello@example.test"
 phone = "+1 555 010 1234"
 
+[site.social]
+instagram = "https://www.instagram.com/example/"
+x = "https://x.com/example"
+
 [paths]
 posts = "content/posts"
 media = "content/media/vv"
@@ -148,6 +152,9 @@ Draft details.
             self.assertIn('class="post-header"', output[earlier_position:])
             self.assertNotIn("<details", output)
             self.assertIn('data-theme="light"', output)
+            self.assertIn('aria-label="Social links"', output)
+            self.assertIn('href="https://www.instagram.com/example/">Instagram</a>', output)
+            self.assertIn('href="https://x.com/example">X</a>', output)
             self.assertIn(
                 'href="mailto:hello@example.test">hello@example.test</a>', output
             )
@@ -174,6 +181,7 @@ Draft details.
             self.assertIn('<dialog class="lightbox" id="lightbox"', output)
             self.assertNotIn('href="./submit.html">Submit</a>', output)
             submit_page = (root / "build/submit.html").read_text(encoding="utf-8")
+            self.assertIn('href="https://x.com/example">X</a>', submit_page)
             self.assertIn('id="submit-name"', submit_page)
             self.assertIn('id="submit-anonymous"', submit_page)
             self.assertIn('id="submit-discord-invite"', submit_page)

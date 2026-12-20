@@ -92,6 +92,7 @@ output = "build"
                 site_title="A New Journal",
                 email="hello@example.test",
                 phone="+1 555 010 1234",
+                social_links={"instagram": "https://instagram.com/example", "x": "https://x.com/example"},
             )
 
             config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
@@ -99,6 +100,8 @@ output = "build"
             self.assertEqual(config["site"]["title"], "A New Journal")
             self.assertEqual(config["site"]["email"], "hello@example.test")
             self.assertEqual(config["site"]["phone"], "+1 555 010 1234")
+            self.assertEqual(config["site"]["social"]["instagram"], "https://instagram.com/example")
+            self.assertEqual(settings["social_links"]["x"], "https://x.com/example")
             self.assertEqual(
                 config["deploy"],
                 {
@@ -112,6 +115,17 @@ output = "build"
             self.assertEqual(settings["email"], "hello@example.test")
             self.assertEqual(settings["phone"], "+1 555 010 1234")
             self.assertTrue(settings["pages_enabled"])
+
+    def test_rejects_unsafe_social_url_without_changing_config(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            original = (root / "config.toml").read_bytes()
+            with self.assertRaisesRegex(SourceError, "HTTPS URL"):
+                save_project_settings(
+                    root, output="build", pages_enabled=False, project_name="", branch="",
+                    social_links={"instagram": "javascript:alert(1)"},
+                )
+            self.assertEqual((root / "config.toml").read_bytes(), original)
 
     def test_disabling_pages_removes_only_cloudflare_settings(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

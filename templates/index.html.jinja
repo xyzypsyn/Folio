@@ -30,6 +30,12 @@
       </nav>
       {% endif %}
       {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
+      {% if social_links %}
+      <nav class="site-social" aria-label="Social links">
+        <span>Follow</span>
+        {% for link in social_links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+      </nav>
+      {% endif %}
     </header>
     {% if archive_mode %}
     <p class="archive-navigation"><a href="./">← Latest posts</a></p>

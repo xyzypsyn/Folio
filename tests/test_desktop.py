@@ -77,6 +77,36 @@ class DesktopShellTests(unittest.TestCase):
         self.assertEqual(legacy_imports, [])
         self.assertEqual(legacy_widgets, [])
 
+    def test_shell_avoids_webkit_child_views_for_new_window_actions(self):
+        source = (PROJECT_ROOT / "src/desktop.py").read_text(encoding="utf-8")
+        self.assertIn("PolicyDecisionType.NEW_WINDOW_ACTION", source)
+        self.assertIn("decision.ignore()", source)
+        self.assertNotIn('connect("create"', source)
+        self.assertNotIn("def create_child_webview", source)
+
+    def test_header_build_worker_receives_only_the_project_argument(self):
+        module = ast.parse(
+            (PROJECT_ROOT / "src/desktop.py").read_text(encoding="utf-8")
+        )
+        build_choice = next(
+            node for node in ast.walk(module)
+            if isinstance(node, ast.FunctionDef) and node.name == "build_choice"
+        )
+        thread_call = next(
+            node for node in ast.walk(build_choice)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "Thread"
+        )
+        thread_args = next(
+            keyword.value for keyword in thread_call.keywords
+            if keyword.arg == "args"
+        )
+        self.assertEqual(
+            [ast.unparse(argument) for argument in thread_args.elts],
+            ["project_path"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

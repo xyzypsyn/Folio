@@ -73,6 +73,20 @@ button:focus-visible,
   align-self: center;
 }
 
+.site-social {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.85rem;
+  align-items: baseline;
+  font-size: 0.9rem;
+}
+
+.site-social > span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .submit-page {
   width: min(100%, 42rem);
 }

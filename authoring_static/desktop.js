@@ -1,4 +1,38 @@
 (() => {
+  const sidebarToggle = document.querySelector("#desktop-sidebar-toggle");
+  const sidebar = document.querySelector("#desktop-sidebar");
+  const workspace = document.body;
+
+  if (sidebarToggle && sidebar && workspace) {
+    let collapsed = false;
+    try {
+      collapsed = localStorage.getItem("folio-sidebar-collapsed") === "true";
+    } catch {
+      // Keep the sidebar usable when storage is unavailable.
+    }
+
+    const updateSidebar = () => {
+      workspace.classList.toggle("desktop-sidebar-collapsed", collapsed);
+      const label = collapsed ? "Show project sidebar" : "Collapse project sidebar";
+      sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+      sidebarToggle.setAttribute("aria-label", label);
+      sidebarToggle.title = label;
+      const text = sidebarToggle.querySelector(".sr-only");
+      if (text) text.textContent = label;
+    };
+
+    updateSidebar();
+    sidebarToggle.addEventListener("click", () => {
+      collapsed = !collapsed;
+      updateSidebar();
+      try {
+        localStorage.setItem("folio-sidebar-collapsed", String(collapsed));
+      } catch {
+        // The current page's state still updates without storage.
+      }
+    });
+  }
+
   const filter = document.querySelector("#desktop-post-filter");
   if (!filter) return;
   const rows = [...document.querySelectorAll(".desktop-post-list li[data-post-search]")];
