@@ -3,7 +3,8 @@
 from pathlib import Path
 
 from .desktop_model import (
-    build_published, list_posts, load_text_post, open_project, save_text_post,
+    build_published, create_project, list_posts, load_text_post, open_project,
+    save_text_post,
 )
 from .frontmatter import SourceError
 
@@ -43,6 +44,9 @@ def run_desktop(project: Path | None = None) -> int:
             open_button = Gtk.Button(label="Open")
             open_button.connect("clicked", self.open_project)
             header.pack_start(open_button)
+            create_button = Gtk.Button(label="Create site")
+            create_button.connect("clicked", self.create_site)
+            header.pack_start(create_button)
 
             self.new_button = Gtk.Button(label="New post", sensitive=False)
             self.new_button.connect("clicked", self.new_post)
@@ -97,6 +101,7 @@ def run_desktop(project: Path | None = None) -> int:
             actions.append(self.preview_button)
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
+            self.set_editable(False)
 
             if project:
                 self.open_project()
@@ -127,14 +132,36 @@ def run_desktop(project: Path | None = None) -> int:
             try:
                 if not self.path_entry.get_text().strip():
                     raise SourceError("Choose a site project folder")
-                self.project = open_project(Path(self.path_entry.get_text()))
-                self.refresh_posts()
-                self.new_button.set_sensitive(True)
-                self.build_button.set_sensitive(True)
-                self.preview_button.set_sensitive(True)
-                self.report(f"Opened {self.project}")
+                project_path = open_project(Path(self.path_entry.get_text()))
+                self.activate_project(project_path)
+                self.report(f"Opened {project_path}")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
+
+        def create_site(self, _button):
+            try:
+                if not self.path_entry.get_text().strip():
+                    raise SourceError("Enter a folder for the new site")
+                project_path = create_project(Path(self.path_entry.get_text()))
+                self.activate_project(project_path)
+                self.report(f"Created {project_path}. Choose New post to begin.")
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+
+        def activate_project(self, project_path):
+            self.project = project_path
+            self.record = None
+            self.path_entry.set_text(str(project_path))
+            self.title_entry.set_text("")
+            self.slug_entry.set_text("")
+            self.summary_entry.set_text("")
+            self.body.get_buffer().set_text("")
+            self.published.set_active(False)
+            self.set_editable(False)
+            self.refresh_posts()
+            self.new_button.set_sensitive(True)
+            self.build_button.set_sensitive(True)
+            self.preview_button.set_sensitive(True)
 
         def refresh_posts(self):
             self.post_list.unselect_all()

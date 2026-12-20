@@ -25,4 +25,5 @@ export XDG_CONFIG_HOME="$stage/config"
 "$python" "$launcher" --project-dir "$stage/site" build >/dev/null
 test -f "$stage/site/build/index.html"
 test -f "$stage/site/functions/api/submit.js"
-echo "Package launcher, site setup, build, and bundled resources passed."
+"$python" -c 'import pathlib, sys; sys.path.insert(0, sys.argv[1]); from src.desktop_model import create_project; site = create_project(pathlib.Path(sys.argv[2])); assert (site / "config.toml").is_file()' "$app" "$stage/native-site"
+echo "Package launcher, CLI and native site setup, build, and bundled resources passed."

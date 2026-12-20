@@ -5,13 +5,19 @@ from .builder import build
 from .config import load_config, output_directory
 from .frontmatter import SourceError
 from .parser import parse_post
-from .workspaces import remember_workspace, validate_author_project
+from .workspaces import initialize_author_project, remember_workspace, validate_author_project
 
 
 def open_project(path: Path) -> Path:
     project = validate_author_project(path.expanduser().resolve())
     remember_workspace(project)
     return project
+
+
+def create_project(path: Path) -> Path:
+    """Create a site only in a new or empty user directory, then open it."""
+    project = initialize_author_project(path)
+    return open_project(project)
 
 
 def list_posts(project: Path) -> list[dict[str, str]]:

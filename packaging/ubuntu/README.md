@@ -68,8 +68,9 @@ PYTHONPATH=/usr/lib/python3/dist-packages .venv/bin/folio desktop
 ```
 
 The finished Debian package will use system Python dependencies and will not
-need this development-only environment setting. The window currently opens existing site
-projects, lists posts, creates and edits single-text-item posts, and builds
+need this development-only environment setting. The window creates new sites
+in new or empty folders, opens existing sites, lists posts, creates and edits
+single-text-item posts, and builds
 the published site. Posts with multiple or media items are visible but
 read-only in this first slice. The **Open preview** action opens the generated
 site in the system browser. This preview action does not make the editor a

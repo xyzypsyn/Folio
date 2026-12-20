@@ -4,13 +4,36 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.desktop_model import (
-    build_published, list_posts, load_text_post, open_project, save_text_post,
+    build_published, create_project, list_posts, load_text_post, open_project,
+    save_text_post,
 )
 from src.frontmatter import SourceError
 from src.workspaces import initialize_author_project
 
 
 class DesktopModelTests(unittest.TestCase):
+    def test_native_editor_can_create_and_open_new_site(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            site = Path(temporary) / "nested" / "new-site"
+            with patch("src.desktop_model.remember_workspace") as remember:
+                project = create_project(site)
+            self.assertEqual(project, site.resolve())
+            self.assertTrue((site / "config.toml").is_file())
+            self.assertTrue((site / "templates/index.html.jinja").is_file())
+            remember.assert_called_once_with(site.resolve())
+            self.assertEqual(list_posts(site), [])
+
+    def test_native_editor_refuses_to_replace_nonempty_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            site = Path(temporary) / "notes"
+            site.mkdir()
+            (site / "keep.txt").write_text("keep", encoding="utf-8")
+            with patch("src.desktop_model.remember_workspace") as remember:
+                with self.assertRaisesRegex(SourceError, "non-empty directory"):
+                    create_project(site)
+            self.assertEqual((site / "keep.txt").read_text(encoding="utf-8"), "keep")
+            remember.assert_not_called()
+
     def test_native_text_workflow_uses_shared_post_operations(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = initialize_author_project(Path(temporary) / "site")
