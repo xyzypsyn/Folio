@@ -2,6 +2,7 @@
 
 import json
 import html
+from html.parser import HTMLParser
 import threading
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -19,12 +20,70 @@ from .preview_server import LocalPreviewServer
 from .youtube import extract_youtube_video_id
 
 
+class _BufferHTMLParser(HTMLParser):
+    """Render safe HTML tags into GTK TextBuffer formatting tags."""
+
+    def __init__(self, buffer):
+        super().__init__(convert_charrefs=True)
+        self.buffer = buffer
+        self.active = []
+        self.starts = []
+
+    def _insert(self, text):
+        if not text:
+            return
+        start = self.buffer.get_char_count()
+        self.buffer.insert(self.buffer.get_end_iter(), text)
+        end = self.buffer.get_end_iter()
+        for tag_name in self.active:
+            tag = self.buffer.get_tag_table().lookup(tag_name)
+            if tag:
+                first = self.buffer.get_iter_at_offset(start)
+                self.buffer.apply_tag(tag, first, end)
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag == "br":
+            self._insert("\n")
+            return
+        if tag in {"p", "div", "h1", "h2", "h3", "blockquote", "li"} and self.buffer.get_char_count():
+            self._insert("\n")
+        if tag == "li":
+            self._insert("• ")
+        style = {"b": "bold", "strong": "bold", "i": "italic", "em": "italic", "u": "underline"}.get(tag)
+        if tag in {"h1", "h2", "h3"}:
+            style = "heading"
+        if style:
+            self.starts.append((tag, style, self.buffer.get_char_count()))
+            self.active.append(style)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        for index in range(len(self.starts) - 1, -1, -1):
+            if self.starts[index][0] == tag:
+                _, style, start = self.starts.pop(index)
+                if style in self.active:
+                    self.active.remove(style)
+                end = self.buffer.get_char_count()
+                first = self.buffer.get_iter_at_offset(start)
+                last = self.buffer.get_iter_at_offset(end)
+                gtk_tag = self.buffer.get_tag_table().lookup(style)
+                if gtk_tag and end > start:
+                    self.buffer.apply_tag(gtk_tag, first, last)
+                break
+        if tag in {"p", "div", "h1", "h2", "h3", "blockquote", "li"}:
+            self._insert("\n")
+
+    def handle_data(self, data):
+        self._insert(data)
+
+
 def run_desktop(project: Path | None = None) -> int:
     try:
         import gi
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+        from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
     except (ImportError, ValueError) as exc:
         raise SourceError(
             "The native editor needs GTK 4, libadwaita, and python3-gi"
@@ -158,6 +217,10 @@ def run_desktop(project: Path | None = None) -> int:
             self.body.set_left_margin(8)
             self.body.set_right_margin(8)
             self.body_buffer = self.body.get_buffer()
+            self.body_buffer.create_tag("bold", weight=Pango.Weight.BOLD)
+            self.body_buffer.create_tag("italic", style=Pango.Style.ITALIC)
+            self.body_buffer.create_tag("underline", underline=Pango.Underline.SINGLE)
+            self.body_buffer.create_tag("heading", weight=Pango.Weight.BOLD, size_points=20)
             self.pasted_html = None
             self.body_buffer.connect("changed", self.body_changed)
             paste_keys = Gtk.EventControllerKey()
@@ -286,10 +349,27 @@ def run_desktop(project: Path | None = None) -> int:
                 elif len(bounds) == 2:
                     buffer.delete(bounds[0], bounds[1])
                 buffer.insert_at_cursor(plain)
+                if safe_html:
+                    self.populate_buffer_from_html(safe_html)
                 self.pasted_html = safe_html
                 self.report("Pasted sanitized rich text" if safe_html else "Pasted plain text")
             except (GLib.Error, UnicodeError, SourceError, ValueError) as exc:
                 self.report(f"Could not paste clipboard content: {exc}")
+
+        def populate_buffer_from_html(self, markup):
+            buffer = self.body.get_buffer()
+            buffer.set_text("")
+            parser = _BufferHTMLParser(buffer)
+            parser.feed(markup)
+            parser.close()
+
+        def load_text_into_buffer(self, item):
+            if item.get("html"):
+                self.populate_buffer_from_html(sanitize_document_html(item["html"]))
+                self.pasted_html = sanitize_document_html(item["html"])
+            else:
+                self.pasted_html = None
+                self.body.get_buffer().set_text(item.get("text", ""))
 
         def buffer_html(self):
             buffer = self.body.get_buffer()
@@ -532,7 +612,10 @@ def run_desktop(project: Path | None = None) -> int:
                 self.title_entry.set_text(self.record["title"])
                 self.slug_entry.set_text(self.record["slug"])
                 self.summary_entry.set_text(self.record["summary"])
-                self.body.get_buffer().set_text(self.record["desktop_text"])
+                if self.record["desktop_editable"]:
+                    self.load_text_into_buffer(self.record["items"][0])
+                else:
+                    self.body.get_buffer().set_text(self.record["desktop_text"])
                 self.published.set_active(self.record["status"] == "published")
                 editable = self.record["desktop_editable"]
                 self.set_post_editable(editable)

@@ -10,6 +10,11 @@ class _QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, _format, *_args):
         pass
 
+    def handle_error(self, _request, _client_address):
+        # Preview browsers can disconnect while shutting down; keep that local
+        # client event out of the editor's terminal output.
+        pass
+
 
 class LocalPreviewServer:
     def __init__(self, directory: Path):
