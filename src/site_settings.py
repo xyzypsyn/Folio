@@ -10,7 +10,7 @@ from tomlkit.exceptions import ParseError
 from tomlkit.items import Table
 
 from .config import load_config, output_directory
-from .deployment import validate_pages_target
+from .deployment import create_pages_project, validate_pages_target
 from .frontmatter import SourceError
 from .site_branding import LOGO_SOURCE
 from .submissions import DATABASE_NAME, submission_database
@@ -233,3 +233,25 @@ def save_project_settings(
     _write_config_document(root, config_path, document)
 
     return project_settings(root)
+
+
+def create_and_configure_pages_project(
+    project_root: Path, project_name: str, branch: str
+) -> dict[str, str]:
+    """Create a Pages project and select it for explicit future deployments."""
+    current = project_settings(project_root)
+    created = create_pages_project(project_root, project_name, branch)
+    try:
+        save_project_settings(
+            project_root,
+            output=current["output"],
+            pages_enabled=True,
+            project_name=created["name"],
+            branch=created["production_branch"],
+        )
+    except (OSError, SourceError) as exc:
+        raise SourceError(
+            f"Cloudflare project '{created['name']}' was created, "
+            f"but Folio could not save its local settings: {exc}"
+        ) from exc
+    return created

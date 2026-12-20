@@ -140,6 +140,10 @@
           </label>
           <p>Wrangler must be installed and logged in on this computer.</p>
           <button id="refresh-pages-projects" type="button">Load Pages projects from Wrangler</button>
+          <label for="new-pages-project">New Pages project name</label>
+          <input id="new-pages-project" autocomplete="off" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="my-site">
+          <button id="create-pages-project" type="button">Create Pages project</button>
+          <p class="hint">Creates a Direct Upload project in your Cloudflare account and selects it for Folio. Cloudflare assigns its pages.dev address. Publishing requires a separate deployment.</p>
           <p class="hint">
             If loading fails, run <code>wrangler whoami</code> and
             <code>wrangler pages project list --json</code> in the terminal

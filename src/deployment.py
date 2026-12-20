@@ -22,6 +22,79 @@ def validate_pages_target(project_name: object, branch: object) -> tuple[str, st
     return project_name, branch.strip()
 
 
+def create_pages_project(project_root: Path, project_name: str, branch: str) -> dict[str, str]:
+    """Create a Direct Upload Pages project without deploying site content."""
+    project_name, branch = validate_pages_target(project_name, branch)
+    wrangler = shutil.which("wrangler")
+    if wrangler is None:
+        raise SourceError("Wrangler CLI was not found. Install Wrangler and run `wrangler login`.")
+    if any(item["name"] == project_name for item in list_pages_projects(project_root)):
+        raise SourceError(f"Cloudflare Pages project '{project_name}' already exists")
+    command = [
+        wrangler, "pages", "project", "create", project_name,
+        "--production-branch", branch,
+    ]
+    try:
+        result = subprocess.run(
+            command,
+            cwd=project_root.resolve(),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise SourceError("Wrangler project creation timed out after 60 seconds") from exc
+    except OSError as exc:
+        raise SourceError(f"Unable to run Wrangler: {exc}") from exc
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()
+        raise SourceError(
+            "Wrangler could not create the Pages project."
+            + (f" {detail[-4000:]}" if detail else "")
+        )
+    domain = ""
+    try:
+        listed = subprocess.run(
+            [wrangler, "pages", "project", "list", "--json"],
+            cwd=project_root.resolve(),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if listed.returncode == 0:
+            projects = json.loads(listed.stdout)
+            if isinstance(projects, dict):
+                projects = next(
+                    (projects[key] for key in ("projects", "result", "data")
+                     if isinstance(projects.get(key), list)),
+                    [],
+                )
+            for item in projects:
+                if not isinstance(item, dict):
+                    continue
+                name = item.get("name", item.get("Project Name"))
+                if name == project_name:
+                    domains = item.get("domains", item.get("Project Domains", ""))
+                    if isinstance(domains, str):
+                        domain = next(
+                            (part.strip() for part in domains.split(",")
+                             if part.strip().endswith(".pages.dev")),
+                            "",
+                        )
+                    elif isinstance(domains, list):
+                        domain = next(
+                            (part for part in domains if isinstance(part, str)
+                             and part.endswith(".pages.dev")),
+                            "",
+                        )
+                    break
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+        pass
+    return {"name": project_name, "production_branch": branch, "domain": domain}
+
+
 def deploy_pages(project_root: Path) -> str:
     root = project_root.resolve()
     config = load_config(root)

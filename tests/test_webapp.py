@@ -98,6 +98,7 @@ branch = "main"
             self.assertIn(b"Output directory", settings_page.data)
             self.assertIn(b"Dark mode for the blog", settings_page.data)
             self.assertIn(b"Load Pages projects from Wrangler", settings_page.data)
+            self.assertIn(b"Create Pages project", settings_page.data)
             css_response = client.get("/authoring-static/author.css")
             self.assertEqual(css_response.status_code, 200)
             css_response.close()
@@ -129,6 +130,17 @@ branch = "main"
                 projects_response.json["projects"],
                 [{"name": "test-journal", "production_branch": "main"}],
             )
+
+            self.assertEqual(client.post("/api/settings/pages-projects/create").status_code, 403)
+            project = {"name": "new-site", "production_branch": "main", "domain": "new-site.pages.dev"}
+            with patch("src.webapp.create_and_configure_pages_project", return_value=project) as create:
+                response = client.post(
+                    "/api/settings/pages-projects/create",
+                    data={"csrf_token": csrf_token, "confirm": "yes", "project_name": "new-site", "branch": "main"},
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json["project"], project)
+            create.assert_called_once_with(root.resolve(), "new-site", "main")
 
             unauthorized_deploy = client.post("/api/deploy")
             self.assertEqual(unauthorized_deploy.status_code, 403)

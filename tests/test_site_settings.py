@@ -3,15 +3,30 @@ import tomllib
 import unittest
 import io
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
 from src.frontmatter import SourceError
 from src.site_branding import render_logo_assets, save_logo
-from src.site_settings import project_settings, save_project_settings, save_site_dark_mode
+from src.site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
 
 
 class SiteSettingsTests(unittest.TestCase):
+    def test_new_pages_project_becomes_deployment_target(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            created = {"name": "new-site", "production_branch": "main", "domain": "new-site.pages.dev"}
+            with patch("src.site_settings.create_pages_project", return_value=created) as create:
+                result = create_and_configure_pages_project(root, "new-site", "main")
+            self.assertEqual(result, created)
+            create.assert_called_once_with(root, "new-site", "main")
+            settings = project_settings(root)
+            self.assertTrue(settings["pages_enabled"])
+            self.assertEqual(settings["project_name"], "new-site")
+            config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
+            self.assertEqual(config["deploy"]["branch"], "main")
+
     def test_submit_link_is_off_by_default_and_can_be_enabled(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))
