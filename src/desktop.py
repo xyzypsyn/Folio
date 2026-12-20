@@ -1,11 +1,12 @@
 """Native GTK editor for Folio. GTK is imported only when this command runs."""
 
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
-    list_posts, load_text_post, open_project, save_text_post,
+    default_post_slug, list_posts, load_text_post, open_project, save_text_post,
 )
 from .frontmatter import SourceError
 
@@ -32,6 +33,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.restoring_selection = False
             self.allow_close = False
             self.deployment_in_progress = False
+            self.slug_auto = False
+            self.slug_time = None
+            self.updating_slug = False
 
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.set_content(root)
@@ -81,6 +85,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.title_entry = self.field(editor, "Title")
             self.slug_entry = self.field(editor, "Slug")
             self.summary_entry = self.field(editor, "Summary")
+            self.title_entry.connect("changed", self.title_changed)
+            self.slug_entry.connect("changed", self.slug_changed)
             editor.append(Gtk.Label(label="Text", xalign=0))
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
             self.body = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
@@ -125,6 +131,21 @@ def run_desktop(project: Path | None = None) -> int:
 
         def report(self, message):
             self.status.set_text(message)
+
+        def title_changed(self, _entry):
+            if self.slug_auto:
+                self.update_default_slug()
+
+        def slug_changed(self, _entry):
+            if not self.updating_slug:
+                self.slug_auto = False
+
+        def update_default_slug(self):
+            if not self.slug_auto:
+                return
+            self.updating_slug = True
+            self.slug_entry.set_text(default_post_slug(self.title_entry.get_text(), self.slug_time))
+            self.updating_slug = False
 
         def editor_values(self):
             buffer = self.body.get_buffer()
@@ -267,7 +288,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.record = None
             self.selected_slug = None
             self.title_entry.set_text("")
-            self.slug_entry.set_text("")
+            self.slug_time = datetime.now(timezone.utc).replace(microsecond=0)
+            self.slug_auto = True
+            self.update_default_slug()
             self.summary_entry.set_text("")
             self.body.get_buffer().set_text("")
             self.published.set_active(False)
@@ -313,6 +336,7 @@ def run_desktop(project: Path | None = None) -> int:
 
         def load_selected_post(self, slug):
             try:
+                self.slug_auto = False
                 self.record = load_text_post(self.project, slug)
                 self.selected_slug = slug
                 self.title_entry.set_text(self.record["title"])
@@ -351,6 +375,7 @@ def run_desktop(project: Path | None = None) -> int:
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)
                 self.slug_entry.set_editable(False)
+                self.slug_auto = False
                 self.mark_clean()
                 self.report("Saved")
                 return True

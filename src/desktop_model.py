@@ -1,4 +1,6 @@
 from pathlib import Path
+import re
+from datetime import datetime, timezone
 
 from .authoring import create_post, get_post_record, update_post
 from .builder import build
@@ -8,6 +10,17 @@ from .frontmatter import SourceError
 from .parser import parse_post
 from .site_settings import project_settings
 from .workspaces import initialize_author_project, remember_workspace, validate_author_project
+
+
+def default_post_slug(title: str = "", timestamp: datetime | None = None) -> str:
+    """Build a readable default slug ending in its UTC creation time."""
+    moment = timestamp or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    moment = moment.astimezone(timezone.utc).replace(microsecond=0)
+    prefix = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "entry"
+    suffix = moment.strftime("%Y-%m-%d-%H-%M-%S")
+    return f"{prefix}-{suffix}"
 
 
 def open_project(path: Path) -> Path:

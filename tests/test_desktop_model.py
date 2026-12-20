@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.desktop_model import (
-    build_published, create_project, deploy_published, deployment_target,
+    build_published, create_project, default_post_slug, deploy_published, deployment_target,
     list_posts, load_text_post, open_project, save_text_post,
 )
 from src.frontmatter import SourceError
@@ -13,6 +13,13 @@ from src.workspaces import initialize_author_project
 
 
 class DesktopModelTests(unittest.TestCase):
+    def test_default_slug_ends_with_utc_date_and_time(self) -> None:
+        from datetime import datetime, timezone, timedelta
+
+        moment = datetime(2026, 12, 19, 22, 4, 5, tzinfo=timezone(timedelta(hours=-6)))
+        self.assertEqual(default_post_slug("Hello, World!", moment), "hello-world-2026-12-20-04-04-05")
+        self.assertEqual(default_post_slug("", moment), "entry-2026-12-20-04-04-05")
+
     def test_native_editor_can_create_and_open_new_site(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             site = Path(temporary) / "nested" / "new-site"

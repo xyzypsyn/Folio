@@ -151,14 +151,11 @@
   function updateGeneratedSlug() {
     if (slugWasEdited || form.dataset.editSlug) return;
     const fromTitle = slugify(postTitle.value);
-    if (fromTitle) {
-      postSlug.value = fromTitle;
-      return;
-    }
     if (postTime.value) {
-      postSlug.value = `entry-${timestampFromLocal(postTime.value)
+      const suffix = timestampFromLocal(postTime.value)
         .slice(0, 19)
-        .replace(/[T:]/g, "-")}`;
+        .replace(/[T:]/g, "-");
+      postSlug.value = `${fromTitle || "entry"}-${suffix}`;
     }
   }
 
