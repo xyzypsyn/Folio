@@ -18,6 +18,7 @@ from .frontmatter import SourceError
 from .parser import sanitize_document_html
 from .preview_server import LocalPreviewServer
 from .submissions import list_submissions
+from .site_settings import project_settings, save_project_settings
 from .youtube import extract_youtube_video_id
 
 
@@ -262,6 +263,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.submissions_button = Gtk.Button(label="Submissions", sensitive=False)
             self.submissions_button.connect("clicked", self.open_submissions)
             site_actions.append(self.submissions_button)
+            self.settings_button = Gtk.Button(label="Site settings…", sensitive=False)
+            self.settings_button.connect("clicked", self.open_site_settings)
+            site_actions.append(self.settings_button)
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
             self.set_editable(False)
@@ -519,6 +523,7 @@ def run_desktop(project: Path | None = None) -> int:
                 target = None
             self.deploy_button.set_sensitive(target is not None and not self.deployment_in_progress)
             self.submissions_button.set_sensitive(True)
+            self.settings_button.set_sensitive(True)
             self.deploy_button.set_tooltip_text(
                 "Build and deploy with Wrangler" if target else
                 "Configure a Pages project in Folio Settings or with folio pages-create"
@@ -539,6 +544,107 @@ def run_desktop(project: Path | None = None) -> int:
                 row.search_text = f"{post['title']} {post['slug']} {post['status']}".casefold()
                 row.set_child(label)
                 self.post_list.append(row)
+
+        def open_site_settings(self, _button=None):
+            if not self.project:
+                return
+            try:
+                settings = project_settings(self.project)
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+                return
+            window = Gtk.Window(
+                title="Site settings", transient_for=self, modal=True,
+                default_width=520, default_height=680,
+            )
+            window.set_resizable(True)
+            scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            form = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                margin_top=18, margin_bottom=18, margin_start=18, margin_end=18,
+            )
+            scroll.set_child(form)
+            window.set_child(scroll)
+            form.append(Gtk.Label(
+                label="These settings are saved in this site's config.toml.",
+                xalign=0, wrap=True,
+            ))
+            title = self.field(form, "Site title")
+            title.set_text(settings["site_title"])
+            output = self.field(form, "Build output folder")
+            output.set_text(settings["output"])
+            email = self.field(form, "Contact email (optional)")
+            email.set_text(settings["email"])
+            phone = self.field(form, "Contact phone (optional)")
+            phone.set_text(settings["phone"])
+            dark_mode = Gtk.CheckButton(label="Use dark theme")
+            dark_mode.set_active(settings["dark_mode"])
+            form.append(dark_mode)
+            submit_link = Gtk.CheckButton(label="Show submission link on the site")
+            submit_link.set_active(settings["show_submit_link"])
+            form.append(submit_link)
+            form.append(Gtk.Label(
+                label="When enabled, the built site includes submit.html and the "
+                      "Cloudflare Pages Function. Configure its D1 binding in Cloudflare.",
+                xalign=0, wrap=True,
+            ))
+            database = self.field(form, "Cloudflare D1 database name")
+            database.set_text(settings["submissions_database"])
+            pages_enabled = Gtk.CheckButton(label="Enable Cloudflare Pages deployment")
+            pages_enabled.set_active(settings["pages_enabled"])
+            form.append(pages_enabled)
+            form.append(Gtk.Label(
+                label="Wrangler login and a Pages project are required to deploy.",
+                xalign=0, wrap=True,
+            ))
+            project_name = self.field(form, "Pages project name")
+            project_name.set_text(settings["project_name"])
+            branch = self.field(form, "Pages production branch")
+            branch.set_text(settings["branch"] or "main")
+            status = Gtk.Label(xalign=0, wrap=True)
+            form.append(status)
+            actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            form.append(actions)
+            close_button = Gtk.Button(label="Close")
+            close_button.connect("clicked", lambda _button: window.close())
+            actions.append(close_button)
+            save = Gtk.Button(label="Save settings")
+            save.add_css_class("suggested-action")
+            actions.append(save)
+
+            def save_settings(_button):
+                try:
+                    save_project_settings(
+                        self.project,
+                        output=output.get_text(),
+                        pages_enabled=pages_enabled.get_active(),
+                        project_name=project_name.get_text(),
+                        branch=branch.get_text(),
+                        site_title=title.get_text(),
+                        email=email.get_text(),
+                        phone=phone.get_text(),
+                        dark_mode=dark_mode.get_active(),
+                        show_submit_link=submit_link.get_active(),
+                        submissions_database=database.get_text(),
+                    )
+                    try:
+                        target = deployment_target(self.project)
+                    except SourceError:
+                        target = None
+                    self.deploy_button.set_sensitive(
+                        target is not None and not self.deployment_in_progress
+                    )
+                    self.deploy_button.set_tooltip_text(
+                        "Build and deploy with Wrangler" if target else
+                        "Configure a Pages project in Site settings"
+                    )
+                    status.set_text("Settings saved.")
+                    self.report("Site settings saved")
+                except (OSError, SourceError, ValueError) as exc:
+                    status.set_text(str(exc))
+
+            save.connect("clicked", save_settings)
+            window.present()
 
         def open_submissions(self, _button=None):
             if not self.project:

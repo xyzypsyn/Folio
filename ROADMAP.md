@@ -138,20 +138,26 @@ Current implementation slice: media import and item management for galleries,
 audio, documents, and YouTube in new or existing posts. GTK can reorder and
 remove items, edit item titles, gallery alt text, and document descriptions;
 the main editor handles single-text posts and text rows in mixed posts. The GTK
-text field now accepts sanitized `text/html` clipboard paste and falls back to plain text;
+text field accepts sanitized `text/html` clipboard paste and falls back to
+plain text, and saved HTML text items load back with inline formatting;
 the Add item menu also accepts a titled HTML content block for pasted or typed
 source, and text rows in mixed posts now have an edit action. HTML is sanitized
-before rendering without a large formatting toolbar. Next: preserve existing
-inline formatting when loading a post and improve import feedback/thumbnail
-previews. Loopback preview playback of a YouTube video was manually confirmed
+before rendering without a large formatting toolbar. Loopback preview playback
+of a YouTube video was manually confirmed
 on the laptop after changing from a `file://` preview to local HTTP. The GTK app
 now has a read-only Submissions inbox backed by the existing remote D1/Wrangler
 reader; it loads asynchronously, supports newer/older pages, and displays setup
 or authentication errors. Export, deletion, retention controls, and a real
-authenticated D1 session remain to be implemented and verified. After each
-slice, rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
-installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
-the laptop as changes land. Estimated release readiness is roughly 45–50%:
+authenticated D1 session remain to be implemented and verified. GTK now also
+has a Site settings dialog for site title, contact details, output directory,
+theme, submission link and D1 name, and Pages target. The submission link
+controls the existing build's submit page link; the page and bundled Pages
+Function are produced by the shared builder. The app still needs real
+Wrangler/D1/Pages verification. The `.deb` was rebuilt and its out-of-tree
+launcher/site-creation/build smoke check passed for this slice. Next: add
+media import feedback and thumbnail previews, then continue package metadata,
+dependency, graphical install, and real service checks. Revisit GUI layout on
+the laptop as changes land. Estimated release readiness is roughly 50%:
 package/lifecycle checks are substantially further along than native feature
 coverage. Reassess this estimate as release gates pass.
 
@@ -179,10 +185,10 @@ or packaging issue from an earlier one.
    browse media and usage, identify missing/orphaned entries, and provide
    recoverable manifest repairs. Acceptance: supported import cases work and
    destructive media changes are confirmed and recoverable.
-5. **Add revision and settings workflows.** Expose history, diffs, restore,
-   output/site settings, and Pages configuration. Acceptance: restore is
-   previewable/confirmed, stale revisions cannot overwrite current work, and
-   settings persist in the project config.
+5. **Finish revision and settings workflows.** History and restore are
+   available; GTK now edits site identity, output, theme, submission, and Pages
+   settings. Add diffs and preview before restore. Acceptance: stale revisions
+   cannot overwrite current work and settings persist in the project config.
 6. **Finish submissions workflow.** The GTK inbox is in place for paged,
    read-only viewing through Wrangler and the project's configured D1 database.
    Add export and deliberate deletion with a documented retention policy.
