@@ -117,8 +117,10 @@ build a correct published page. A draft stays out of the published build.
 
 These are planning ranges, not measured completion scores. They assume roughly
 8–12 focused development hours per week and timely access to a graphical Ubuntu
-26.04 machine. Cloudflare verification also requires a working Pages/D1 account
-and test credentials.
+26.04 machine. The user can facilitate Ubuntu laptop testing later and has a
+Cloudflare account already working with Pages and Workers. Schedule those
+hands-on checks as a release milestone; use an isolated Pages project and D1
+database for test submissions rather than production site data.
 
 - **Local authoring and build `.deb`: about 60% complete.** Core features are
   broad, and server-side package lifecycle checks pass. The largest remaining
@@ -128,10 +130,11 @@ and test credentials.
   and fixes (roughly 1–2 weeks), package hardening and clean graphical install
   (1–2 weeks), then recovery/accessibility and release documentation (1–2
   weeks). Work can overlap where it does not hide content or packaging bugs.
-- **Pages and submissions service claims: about 1–3 additional weeks.** This
-  includes real Pages deployment, real visitor submissions and inbox reading,
-  then safe export/deletion and a documented retention choice. Account setup or
-  service issues can extend this independently of local release readiness.
+- **Pages and submissions service claims: about 1–3 additional weeks after
+  local release qualification.** This includes real Pages deployment, visitor
+  submissions and inbox reading, then safe export/deletion and a documented
+  retention choice. The existing Cloudflare account removes initial account
+  setup from the schedule; allow extra time only if integration issues appear.
 - **Overall product toward the full stated destination: about 50–55%.** This
   weights the local release as the main goal and includes Cloudflare,
   accessibility, recovery, and post-release maintainability. Re-estimate after
