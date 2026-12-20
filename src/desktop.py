@@ -7,7 +7,7 @@ from pathlib import Path
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
     default_post_slug, list_posts, load_text_post, open_project,
-    save_post_metadata, save_text_post,
+    post_history, restore_post, save_post_metadata, save_text_post,
 )
 from .frontmatter import SourceError
 
@@ -118,6 +118,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_button.add_css_class("suggested-action")
             self.save_button.connect("clicked", self.save_post)
             actions.append(self.save_button)
+            self.history_button = Gtk.Button(label="History", sensitive=False)
+            self.history_button.connect("clicked", self.show_history)
+            actions.append(self.history_button)
             self.build_button = Gtk.Button(label="Build site", sensitive=False)
             self.build_button.connect("clicked", self.build_site)
             actions.append(self.build_button)
@@ -318,6 +321,7 @@ def run_desktop(project: Path | None = None) -> int:
                 widget.set_editable(editable)
             self.published.set_sensitive(editable)
             self.save_button.set_sensitive(editable)
+            self.history_button.set_sensitive(self.record is not None)
 
         def set_post_editable(self, text_editable):
             self.title_entry.set_editable(True)
@@ -326,6 +330,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.body.set_editable(text_editable)
             self.published.set_sensitive(True)
             self.save_button.set_sensitive(True)
+            self.history_button.set_sensitive(True)
 
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
@@ -380,6 +385,78 @@ def run_desktop(project: Path | None = None) -> int:
 
         def save_post(self, _button):
             self.save_current_post()
+
+        def show_history(self, _button):
+            if self.project is None or self.record is None:
+                return
+            try:
+                revisions = post_history(self.project, self.record["slug"])
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+                return
+            if not revisions:
+                self.report("No saved revisions for this post")
+                return
+            window = Gtk.Window(
+                title=f"History · {self.record['title']}",
+                transient_for=self,
+                modal=True,
+                default_width=520,
+                default_height=420,
+            )
+            rows = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=8,
+                margin_top=16, margin_bottom=16,
+                margin_start=16, margin_end=16,
+            )
+            rows.append(Gtk.Label(label="Choose a saved revision to restore", xalign=0))
+            scroll = Gtk.ScrolledWindow(vexpand=True)
+            scroll.set_child(rows)
+            window.set_child(scroll)
+            for revision in revisions:
+                row = Gtk.Box(spacing=8)
+                label = Gtk.Label(
+                    label=f"{revision['created_at']} · {revision['title']}",
+                    xalign=0, hexpand=True,
+                )
+                row.append(label)
+                restore = Gtk.Button(label="Restore")
+                restore.connect(
+                    "clicked", self.confirm_restore,
+                    window, revision["revision"], self.record["slug"],
+                )
+                row.append(restore)
+                rows.append(row)
+            window.present()
+
+        def confirm_restore(self, _button, history_window, revision, slug):
+            dialog = Gtk.AlertDialog(
+                message="Restore this revision?",
+                detail="Folio will save the current post as a revision before restoring.",
+            )
+            dialog.set_buttons(["Cancel", "Restore"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(0)
+            dialog.choose(
+                self, None,
+                lambda alert, result: self.restore_choice(
+                    alert, result, history_window, revision, slug,
+                ),
+            )
+
+        def restore_choice(self, dialog, result, history_window, revision, slug):
+            try:
+                choice = dialog.choose_finish(result)
+                if choice != 1:
+                    return
+                restore_post(self.project, slug, revision)
+                history_window.close()
+                self.refresh_posts()
+                self.load_selected_post(slug)
+                self.report("Revision restored")
+            except (OSError, SourceError, ValueError, GLib.Error) as exc:
+                self.report(str(exc))
 
         def save_current_post(self):
             if self.project is None:

@@ -2,7 +2,10 @@ from pathlib import Path
 import re
 from datetime import datetime, timezone
 
-from .authoring import create_post, get_post_record, update_post
+from .authoring import (
+    create_post, get_post_history, get_post_record, restore_post_revision,
+    update_post,
+)
 from .builder import build
 from .config import load_config, output_directory
 from .deployment import deploy_pages, validate_pages_target
@@ -134,6 +137,15 @@ def save_post_metadata(
         items=existing["items"],
         expected_revision=existing["_revision"],
     )
+
+
+def post_history(project: Path, slug: str) -> list[dict[str, str]]:
+    return get_post_history(project, slug)
+
+
+def restore_post(project: Path, slug: str, revision: str) -> Path:
+    path, _ = restore_post_revision(project, slug=slug, revision=revision)
+    return path
 
 
 def build_published(project: Path) -> Path:
