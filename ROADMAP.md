@@ -102,19 +102,171 @@ and avoid requiring a single-page-app framework.
 
 ## In progress: Ubuntu package
 
-Prepare the `.deb` on `dev/ubuntu-deb`, with Ubuntu 26.04 LTS as the initial
-target. See [the package preparation notes](packaging/ubuntu/README.md).
+The native GTK editor and prototype `.deb` are being developed on
+`dev/ubuntu-deb`, targeting **amd64 Ubuntu 26.04.1 LTS** first. See
+[the package preparation notes](packaging/ubuntu/README.md).
 Package the application and launcher, not a user's site content. The package
 depends on Priority 1: it must open a writable project folder rather than
 trying to write into system-installed application files. Test installation,
 upgrade, removal, and a clean first launch on the target Ubuntu release.
 
 The public app name and future desktop launcher label are **Folio**; the CLI command is `folio`.
-The browser editor remains available. The Ubuntu package is being developed
-with a native GTK 4 and libadwaita editor using the shared Python core. It
-does not embed the browser editor.
+The browser editor remains available. The development branch has a GTK text
+editor, desktop launcher, and package builder; the installed package and full
+native workflow have not been verified yet. The GTK app uses the shared Python
+core and does not embed the browser editor.
 `generator.py` remains a compatibility entry point. The Python distribution
 uses the name `folio-flat-file`. The GitHub repository name remains unchanged.
+
+## Ubuntu release plan
+
+Track these as release work, not as evidence that the current prototype has
+already completed them. The target is Ubuntu 26.04 LTS amd64. Keep the browser
+editor and CLI available during the native transition.
+
+### Development work blocks
+
+Use these as the implementation sequence on `dev/ubuntu-deb`. Each block
+should land as a reviewable change with focused coverage for its shared-core
+behavior. Do not start a later block if it depends on an unresolved data-loss
+or packaging issue from an earlier one.
+
+1. **Protect edits and project transitions.** Implement dirty-state tracking,
+   Save/Discard/Cancel prompts for every navigation path, failed-save
+   retention, stale-edit recovery, and close-window handling. Acceptance:
+   no post or project switch can silently discard a user's work.
+2. **Stabilize the desktop foundation.** Keep builds/deploys responsive, add
+   robust project selection and recent projects, preserve list selection,
+   improve status/error presentation, and handle missing/read-only paths.
+   Acceptance: first launch, open, create, save, build, and preview work from
+   ordinary user-owned folders without blocking the interface.
+3. **Add structured post items.** Build an item editor for text, gallery,
+   audio, document, and YouTube records, with ordering and validation.
+   Acceptance: round-trip a mixed-item post without changing slug, order,
+   timestamps, or media IDs unexpectedly.
+4. **Add media workflow.** Import files, show conversion and size feedback,
+   browse media and usage, identify missing/orphaned entries, and provide
+   recoverable manifest repairs. Acceptance: supported import cases work and
+   destructive media changes are confirmed and recoverable.
+5. **Add revision and settings workflows.** Expose history, diffs, restore,
+   output/site settings, and Pages configuration. Acceptance: restore is
+   previewable/confirmed, stale revisions cannot overwrite current work, and
+   settings persist in the project config.
+6. **Add submissions workflow.** Expose inbox, export, and deliberate delete
+   with a documented retention policy. Acceptance: setup and credential errors
+   are clear, and no secret appears in logs or project content.
+7. **Harden and inspect the package.** Resolve resource paths and module
+   identity, add metadata, audit dependencies and archive contents, then
+   produce a repeatable build and checksum. Acceptance: package runs from its
+   installed paths and contains application files only.
+8. **Run release qualification.** Install, exercise, upgrade, remove, and
+   verify project preservation on clean Ubuntu 26.04 amd64; run recovery,
+   accessibility, media, and real service checks. Acceptance: publish the
+   tested environment, results, supported formats, and known limitations.
+
+### 1. Make the native editor safe to use
+
+- Add a dirty-edit state covering title, slug, summary, text, and publish
+  status. Before changing post, creating a post, opening/creating a project,
+  or closing the window, offer **Save**, **Discard**, and **Cancel**. A failed
+  save must keep the editor open with its content intact.
+- Preserve the selected post and useful focus/selection after saving or
+  refreshing the library. Report stale-edit conflicts and offer reload or
+  copy-out recovery without silently overwriting newer content.
+- Keep slow builds and deployment work off the GTK main loop. Disable only
+  conflicting actions, show progress, and surface actionable failure details.
+- Make project path and recent-project handling usable from the window. Handle
+  moved, deleted, inaccessible, and read-only project folders with recovery
+  choices rather than unhandled exceptions.
+- Confirm before any action that can replace existing project files. Never
+  create site content under the system-installed application directory.
+
+### 2. Complete the native authoring workflow
+
+- Support ordered text, gallery, MP3, document, and YouTube items, including
+  adding, editing, removing, and reordering items while preserving media IDs.
+- Provide media import with supported-format and size feedback, image
+  conversion status, duplicate handling, and clear optional-format messaging
+  for HEIC/HEIF and DNG.
+- Add a media browser with thumbnails/previews, dimensions and file details,
+  ownership/use information, missing-file detection, and safe manifest repair.
+  Do not delete files or media records without confirmation and a recovery path.
+- Add revision history with readable diffs or before/after previews, restore
+  confirmation, stale-edit protection, and clear history retention behavior.
+- Add project settings for output path and Pages target, plus access to site
+  identity/theme settings where supported by the shared core.
+- Add submissions inbox access with explicit export and deletion actions and
+  documented retention behavior. Keep credentials out of project files and
+  logs; make missing D1/Pages setup understandable.
+- Keep keyboard navigation, labels, focus order, shortcut behavior, and
+  scalable layouts in the design. Verify with a screen reader before making
+  accessibility claims.
+
+### 3. Harden the package and release process
+
+- Separate installed program resources from mutable site content and verify
+  every resource lookup works from `/usr/share/folio`, without a checkout,
+  virtual environment, or writable install directory.
+- Resolve the shared `src` module naming collision before wider system Python
+  installation, or otherwise prove it cannot shadow unrelated modules.
+- Add copyright/license metadata and packaging policy, choose a private
+  distribution/module identity, document versioning and configuration
+  compatibility, and define upgrade/downgrade expectations.
+- Audit declared Debian dependencies against Ubuntu 26.04 packages and Python
+  3.14. Verify GTK/libadwaita, HEIC decoder packages, and any optional DNG
+  decoder. State exactly which image formats work without optional packages.
+- Build reproducibly from a clean source tree. Inspect package file list and
+  maintainer scripts for site content, credentials, caches, writable paths,
+  and unintended network activity. Record archive checksum and build inputs.
+- Verify desktop metadata, icon, launcher command, application ID, CLI help,
+  and user-facing name are consistent. Check desktop launch from a clean user
+  session and when no project has yet been selected.
+
+### 4. Verify install, upgrade, and removal
+
+- On a clean Ubuntu 26.04 amd64 system, install with apt and launch without
+  the source checkout or a virtual environment. Check dependency resolution,
+  system Python imports, `folio --help`, native launch, and CLI/browser mode.
+- Create a new project in a user-owned location; open a copied existing
+  project; create/edit each supported post item; import media; build published
+  output; preview drafts separately; and confirm deployment remains explicit.
+- Upgrade from the previous package version with an existing project. Check
+  posts, media, manifest, config, revision history, submissions, and app state
+  remain intact and readable. Check failure/rollback behavior if upgrade is
+  interrupted.
+- Remove and purge the package with a project present. User projects and
+  content must remain untouched. Document what package removal does to
+  application preferences and logs.
+- Repeat the first-launch and core workflow as a non-admin user with ordinary
+  permissions, and test paths with spaces and non-ASCII characters.
+
+### 5. Verify site operations and recovery
+
+- Exercise failure cases: invalid config/manifest, duplicate slugs, missing
+  media, unsupported and oversized imports, low disk space, interrupted save,
+  failed build, lost network, expired Wrangler credentials, and failed upload.
+- Test restore from a copied site project and confirm the app does not require
+  hidden machine-local state to open the project. Document backup and restore
+  for projects and app preferences.
+- With a real Pages account, verify Direct Upload creation, production branch,
+  `pages.dev` address, missing credentials, successful deployment, and failed
+  deployment. Keep credentials out of logs and project content.
+- With a real D1 binding, test schema setup, secrets, visitor submission,
+  throttling, inbox reading, export, deletion, and the documented retention
+  policy. Confirm local authoring works with all Cloudflare features absent.
+- Test real MP3 playback and an owner-authorized unlisted YouTube embed. Note
+  that privacy-enhanced YouTube embedding can still contact YouTube services.
+- Run browser and GTK keyboard/screen-reader audits on supported environments;
+  record tested versions and known limitations without claiming certification.
+
+### Release gates
+
+Do not call the Ubuntu package a usable native release until the native editor
+can complete the documented core workflow and clean install, upgrade, and
+removal checks pass. Treat real Cloudflare account checks as a separate gate
+for advertising hosted deployment or submissions support. Publish the tested
+Ubuntu version, architecture, package checksum, supported formats, and known
+limitations with each release.
 
 ## Priority 5: Verify optional Pages deployment
 
