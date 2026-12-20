@@ -1,6 +1,8 @@
 import tempfile
 import unittest
+import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -50,6 +52,38 @@ class ImageImportTests(unittest.TestCase):
                 "unable to read image",
             ):
                 normalize_image(source, root / "converted")
+
+    def test_heic_uses_ubuntu_converter_when_python_binding_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "photo.heic"
+            source.write_bytes(b"heic fixture passed to mocked converter")
+
+            def convert(command, **_kwargs):
+                Image.new("RGB", (5, 4), "blue").save(command[-1], format="PNG")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("src.image_import.register_heif_opener", None),
+                patch("src.image_import.shutil.which", return_value="/usr/bin/heif-convert"),
+                patch("src.image_import.subprocess.run", side_effect=convert) as run,
+            ):
+                converted = normalize_image(source, root / "converted")
+            self.assertEqual(run.call_args.args[0][0], "/usr/bin/heif-convert")
+            with Image.open(converted) as image:
+                self.assertEqual(image.format, "WEBP")
+                self.assertEqual(image.size, (5, 4))
+
+    def test_heic_reports_missing_decoder(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "photo.heic"
+            source.write_bytes(b"fixture")
+            with (
+                patch("src.image_import.register_heif_opener", None),
+                patch("src.image_import.shutil.which", return_value=None),
+            ):
+                with self.assertRaisesRegex(SourceError, "libheif-examples"):
+                    normalize_image(source, source.parent / "converted")
 
 
 if __name__ == "__main__":

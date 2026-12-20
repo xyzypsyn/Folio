@@ -1,3 +1,6 @@
+import shutil
+import subprocess
+import tempfile
 import warnings
 from pathlib import Path
 
@@ -52,12 +55,12 @@ def normalize_image(source: Path, destination_dir: Path) -> Path:
     extension = source.suffix.lower()
     if extension not in SUPPORTED_UPLOAD_EXTENSIONS:
         raise SourceError(f"{source}: unsupported image format '{extension}'")
-    if extension in {".heic", ".heif"} and register_heif_opener is None:
-        raise SourceError(f"{source}: HEIC/HEIF conversion is unavailable in this Folio installation")
     if source.stat().st_size > MAX_IMAGE_IMPORT_BYTES:
         raise SourceError(
             f"{source}: image exceeds the {MAX_IMAGE_IMPORT_BYTES}-byte import limit"
         )
+    if extension in {".heic", ".heif"} and register_heif_opener is None:
+        return _convert_heif_with_tool(source, destination_dir)
     try:
         if extension == ".dng":
             if rawpy is None:
@@ -111,6 +114,49 @@ def normalize_image(source: Path, destination_dir: Path) -> Path:
     except Exception as exc:
         raise SourceError(f"{source}: unable to read image: {exc}") from exc
 
+    return _save_webp(source, destination_dir, converted)
+
+
+def _convert_heif_with_tool(source: Path, destination_dir: Path) -> Path:
+    converter = shutil.which("heif-convert")
+    if converter is None:
+        raise SourceError(
+            f"{source}: HEIC/HEIF support needs pillow-heif or the "
+            "libheif-examples and libheif-plugin-libde265 Ubuntu packages"
+        )
+    with tempfile.TemporaryDirectory(prefix="folio-heif-") as temporary:
+        png = Path(temporary) / "decoded.png"
+        try:
+            result = subprocess.run(
+                [converter, str(source), str(png)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SourceError(f"{source}: HEIC/HEIF conversion failed: {exc}") from exc
+        if result.returncode or not png.is_file():
+            detail = (result.stderr or result.stdout).strip()[-1000:]
+            raise SourceError(
+                f"{source}: HEIC/HEIF conversion failed"
+                + (f": {detail}" if detail else "")
+            )
+        try:
+            if png.stat().st_size > MAX_IMAGE_IMPORT_BYTES * 2:
+                raise SourceError(f"{source}: decoded image is too large")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(png) as image:
+                    image.verify()
+                with Image.open(png) as image:
+                    if image.format != "PNG":
+                        raise SourceError(f"{source}: HEIC decoder did not return a PNG image")
+                    converted = ImageOps.exif_transpose(image).copy()
+        except SourceError:
+            raise
+        except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+            raise SourceError(f"{source}: unable to read decoded HEIC/HEIF image: {exc}") from exc
     return _save_webp(source, destination_dir, converted)
 
 

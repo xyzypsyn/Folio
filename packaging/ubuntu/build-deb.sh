@@ -31,7 +31,7 @@ Section: editors
 Priority: optional
 Architecture: all
 Maintainer: Folio project <noreply@github.com>
-Depends: python3 (>= 3.12), python3-flask, python3-jinja2, python3-markdown, python3-pil, python3-yaml, python3-tomlkit, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Depends: python3 (>= 3.12), python3-flask, python3-jinja2, python3-markdown, python3-pil, python3-yaml, python3-tomlkit, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libheif-examples, libheif-plugin-libde265
 Description: Native editor and CLI for flat-file static sites
  Folio provides a GTK editor and a command-line interface for building and
  publishing static sites from text files. Site projects live in user-owned

@@ -99,7 +99,9 @@ extracts the package to a temporary directory, runs its launcher, creates a
 user-owned site, builds it, and checks the bundled submission Function. The
 Python argument must have Folio's dependencies installed; use the development
 virtual environment until system dependencies are installed.
-The package does not yet include HEIC/HEIF or DNG support where the optional
-Python bindings are unavailable; supported formats work without them. Before
+The package uses Ubuntu's `heif-convert` and HEIC decoder packages to import
+HEIC/HEIF photos without the optional `pillow-heif` Python binding. These are
+declared apt dependencies and should be installed with the `.deb`. DNG import
+still needs `rawpy`; other supported formats work without it. Before
 a release, add project copyright/license metadata and test installation,
 upgrade, removal, and a clean desktop launch.
