@@ -122,7 +122,7 @@ def save_text_post(
 
 def save_post_metadata(
     project: Path, *, title: str, summary: str, published: bool,
-    existing: dict,
+    existing: dict, items: list[dict] | None = None,
 ) -> Path:
     """Update post metadata without rewriting ordered text/media items."""
     if not existing.get("slug") or not isinstance(existing.get("items"), list):
@@ -134,7 +134,7 @@ def save_post_metadata(
         summary=summary,
         status="published" if published else "draft",
         timestamp=existing["timestamp"],
-        items=existing["items"],
+        items=existing["items"] if items is None else items,
         expected_revision=existing["_revision"],
     )
 

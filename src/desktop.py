@@ -1,6 +1,8 @@
 """Native GTK editor for Folio. GTK is imported only when this command runs."""
 
+import json
 import threading
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from .desktop_model import (
     post_history, restore_post, save_post_metadata, save_text_post,
 )
 from .frontmatter import SourceError
+from .youtube import extract_youtube_video_id
 
 
 def run_desktop(project: Path | None = None) -> int:
@@ -29,6 +32,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.set_default_size(1120, 760)
             self.project = None
             self.record = None
+            self.pending_items = []
             self.clean_values = None
             self.selected_slug = None
             self.restoring_selection = False
@@ -121,6 +125,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.history_button = Gtk.Button(label="History", sensitive=False)
             self.history_button.connect("clicked", self.show_history)
             actions.append(self.history_button)
+            self.add_video_button = Gtk.Button(label="Add YouTube video")
+            self.add_video_button.connect("clicked", self.add_youtube_dialog)
+            actions.append(self.add_video_button)
             self.build_button = Gtk.Button(label="Build site", sensitive=False)
             self.build_button.connect("clicked", self.build_site)
             actions.append(self.build_button)
@@ -172,6 +179,7 @@ def run_desktop(project: Path | None = None) -> int:
                 self.summary_entry.get_text(),
                 buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False),
                 self.published.get_active(),
+                json.dumps(self.pending_items, sort_keys=True, ensure_ascii=False),
             )
 
         def mark_clean(self):
@@ -260,6 +268,7 @@ def run_desktop(project: Path | None = None) -> int:
         def activate_project(self, project_path):
             self.project = project_path
             self.record = None
+            self.pending_items = []
             self.selected_slug = None
             self.path_entry.set_text(str(project_path))
             self.title_entry.set_text("")
@@ -322,6 +331,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(editable)
             self.save_button.set_sensitive(editable)
             self.history_button.set_sensitive(self.record is not None)
+            self.add_video_button.set_sensitive(self.record is not None)
 
         def set_post_editable(self, text_editable):
             self.title_entry.set_editable(True)
@@ -331,6 +341,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(True)
             self.save_button.set_sensitive(True)
             self.history_button.set_sensitive(True)
+            self.add_video_button.set_sensitive(self.record is not None)
 
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
@@ -366,6 +377,7 @@ def run_desktop(project: Path | None = None) -> int:
             try:
                 self.slug_auto = False
                 self.record = load_text_post(self.project, slug)
+                self.pending_items = deepcopy(self.record["items"])
                 self.selected_slug = slug
                 self.title_entry.set_text(self.record["title"])
                 self.slug_entry.set_text(self.record["slug"])
@@ -385,6 +397,46 @@ def run_desktop(project: Path | None = None) -> int:
 
         def save_post(self, _button):
             self.save_current_post()
+
+        def add_youtube_dialog(self, _button):
+            if self.record is None:
+                self.report("Save the new post before adding a video")
+                return
+            window = Gtk.Window(
+                title="Add YouTube video", transient_for=self,
+                modal=True, default_width=460,
+            )
+            form = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=10,
+                margin_top=16, margin_bottom=16,
+                margin_start=16, margin_end=16,
+            )
+            title = self.field(form, "Video title (optional)")
+            url = self.field(form, "YouTube URL or video ID")
+            add = Gtk.Button(label="Add video")
+            add.add_css_class("suggested-action")
+            add.connect("clicked", self.add_youtube_item, window, title, url)
+            form.append(add)
+            window.set_child(form)
+            window.present()
+
+        def add_youtube_item(self, _button, window, title_entry, url_entry):
+            try:
+                video_id = extract_youtube_video_id(url_entry.get_text())
+                item = {"type": "youtube", "video_id": video_id}
+                title = title_entry.get_text().strip()
+                if title:
+                    item["title"] = title
+                self.pending_items.append(item)
+                window.close()
+                self.mark_clean()
+                self.report("YouTube video added. Save the post to keep the change.")
+                # Mark dirty without changing visible editor text.
+                self.clean_values = (*self.editor_values()[:-1], "pending")
+                self.save_button.set_sensitive(True)
+            except SourceError as exc:
+                self.report(str(exc))
 
         def show_history(self, _button):
             if self.project is None or self.record is None:
@@ -467,10 +519,14 @@ def run_desktop(project: Path | None = None) -> int:
             try:
                 title = self.title_entry.get_text().strip()
                 summary = self.summary_entry.get_text().strip()
-                if self.record is not None and not self.record["desktop_editable"]:
+                if self.record is not None and (
+                    not self.record["desktop_editable"]
+                    or self.pending_items != self.record["items"]
+                ):
                     save_post_metadata(
                         self.project, title=title, summary=summary,
                         published=self.published.get_active(), existing=self.record,
+                        items=self.pending_items,
                     )
                 else:
                     save_text_post(

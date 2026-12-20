@@ -99,6 +99,12 @@ class DesktopModelTests(unittest.TestCase):
             self.assertEqual(updated["summary"], "Updated summary")
             self.assertEqual(updated["status"], "published")
             self.assertEqual(updated["items"], original_items)
+            with_video = [*updated["items"], {"type": "youtube", "video_id": "zyxwvutsrqp"}]
+            save_post_metadata(
+                project, title=updated["title"], summary=updated["summary"],
+                published=True, existing=updated, items=with_video,
+            )
+            self.assertEqual(load_text_post(project, "mixed-post")["items"], with_video)
 
     def test_empty_text_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
