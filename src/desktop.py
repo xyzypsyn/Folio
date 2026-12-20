@@ -108,6 +108,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.slug_auto = False
             self.slug_time = None
             self.updating_slug = False
+            self.items_window = None
+            self.overview_audio_players = []
+            self.primary_text_item = None
             self.submissions_window = None
             self.submissions_page = 1
             self.submissions_request = 0
@@ -208,10 +211,11 @@ def run_desktop(project: Path | None = None) -> int:
             content_header.append(self.manage_items_button)
             editor.append(content_header)
             self.items_overview = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL, spacing=2, visible=False,
+                orientation=Gtk.Orientation.VERTICAL, spacing=10, visible=False,
             )
             editor.append(self.items_overview)
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
+            self.body_scroll = body_scroll
             self.body = Gtk.TextView(
                 wrap_mode=Gtk.WrapMode.WORD_CHAR,
                 hexpand=True,
@@ -450,6 +454,7 @@ def run_desktop(project: Path | None = None) -> int:
         def close_requested(self, _window):
             if self.allow_close or not self.is_dirty():
                 self.stop_preview_server()
+                self.stop_overview_audio()
                 return False
             self.ask_to_leave(self.finish_close)
             return True
@@ -503,6 +508,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.project = project_path
             self.record = None
             self.pending_items = []
+            self.primary_text_item = None
             self.render_item_overview()
             self.selected_slug = None
             self.path_entry.set_text(str(project_path))
@@ -510,6 +516,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.slug_entry.set_text("")
             self.summary_entry.set_text("")
             self.body.get_buffer().set_text("")
+            self.body_scroll.set_visible(True)
             self.published.set_active(False)
             self.set_editable(False)
             self.mark_clean()
@@ -768,6 +775,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.post_list.unselect_all()
             self.record = None
             self.pending_items = []
+            self.primary_text_item = None
             self.render_item_overview()
             self.selected_slug = None
             self.title_entry.set_text("")
@@ -776,6 +784,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.update_default_slug()
             self.summary_entry.set_text("")
             self.body.get_buffer().set_text("")
+            self.body_scroll.set_visible(True)
             self.published.set_active(False)
             self.set_editable(True)
             self.mark_clean()
@@ -836,6 +845,9 @@ def run_desktop(project: Path | None = None) -> int:
                 self.slug_auto = False
                 self.record = load_text_post(self.project, slug)
                 self.pending_items = deepcopy(self.record["items"])
+                self.primary_text_item = (
+                    self.pending_items[0] if self.record["desktop_editable"] else None
+                )
                 self.render_item_overview()
                 self.selected_slug = slug
                 self.title_entry.set_text(self.record["title"])
@@ -845,15 +857,16 @@ def run_desktop(project: Path | None = None) -> int:
                     self.load_text_into_buffer(self.record["items"][0])
                 else:
                     self.body.get_buffer().set_text(self.record["desktop_text"])
+                self.body_scroll.set_visible(self.record["desktop_editable"])
                 self.published.set_active(self.record["status"] == "published")
                 editable = self.record["desktop_editable"]
                 self.set_post_editable(editable)
                 self.slug_entry.set_editable(False)
                 self.body_label.set_text(
-                    "Text" if editable else "Post content (read only)"
+                    "Text" if editable else "Ordered post items"
                 )
                 self.mark_clean()
-                self.report("" if editable else "Item editing is not supported yet. Title, summary, and status can be changed while the items are preserved.")
+                self.report("" if editable else "Edit, reorder, or remove items below, then save the post.")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
 
@@ -999,7 +1012,10 @@ def run_desktop(project: Path | None = None) -> int:
                 down = Gtk.Button(label="Move down", sensitive=index < len(self.pending_items) - 1)
                 down.connect("clicked", self.move_item, index, 1)
                 heading.append(down)
-                remove = Gtk.Button(label="Remove", sensitive=len(self.pending_items) > 1)
+                remove = Gtk.Button(
+                    label="Remove",
+                    sensitive=len(self.pending_items) > 1 and item is not self.primary_text_item,
+                )
                 remove.connect("clicked", self.remove_item, index)
                 heading.append(remove)
                 content.append(heading)
@@ -1079,58 +1095,131 @@ def run_desktop(project: Path | None = None) -> int:
             for player in getattr(self, "audio_players", []):
                 player.pause()
             self.audio_players = []
+            self.items_window = None
             return False
 
+        def stop_overview_audio(self):
+            for player in self.overview_audio_players:
+                player.pause()
+            self.overview_audio_players = []
+
         def render_item_overview(self):
+            self.stop_overview_audio()
             while child := self.items_overview.get_first_child():
                 self.items_overview.remove(child)
             if not self.pending_items:
                 self.items_overview.set_visible(False)
                 return
+            if (self.record and self.record.get("desktop_editable")
+                    and len(self.pending_items) == 1
+                    and self.pending_items[0].get("type") == "text"):
+                self.items_overview.set_visible(False)
+                return
             self.items_overview.append(Gtk.Label(label="Post items", xalign=0))
-            grid = Gtk.Grid(column_spacing=12, row_spacing=3)
-            grid.attach(Gtk.Label(label="Type", xalign=0), 0, 0, 1, 1)
-            grid.attach(Gtk.Label(label="Name", xalign=0), 1, 0, 1, 1)
-            grid.attach(Gtk.Label(label="Details", xalign=0), 2, 0, 1, 1)
-            for index, item in enumerate(self.pending_items, 1):
+            for index, item in enumerate(self.pending_items):
                 kind = item.get("type", "unknown")
                 type_label = (
                     "HTML" if kind == "text" and item.get("html") else
                     "YouTube" if kind == "youtube" else kind.title()
                 )
-                title = item.get("title", "")
-                if not title:
-                    if kind == "text":
-                        title = "Text"
-                    elif kind == "gallery":
-                        title = f"Gallery ({len(item.get('media', []))} images)"
-                    elif kind in {"audio", "document"}:
-                        path = item.get("path")
-                        title = Path(path).name if path else item.get("file", type_label)
-                    elif kind == "youtube":
-                        title = item.get("video_id", "Video")
-                details = ""
-                if kind == "gallery":
-                    details = ", ".join(
-                        entry.get("file") or Path(entry.get("path", "image")).name
-                        for entry in item.get("media", [])
-                    )
-                elif kind in {"audio", "document"}:
-                    details = item.get("file", "Import on save" if item.get("path") else "")
-                elif kind == "youtube":
-                    details = item.get("video_id", "")
-                grid.attach(Gtk.Label(label=type_label, xalign=0), 0, index, 1, 1)
-                grid.attach(Gtk.Label(label=title, xalign=0), 1, index, 1, 1)
-                grid.attach(Gtk.Label(label=details, xalign=0, hexpand=True), 2, index, 1, 1)
+                title = item.get("title") or (
+                    Path(item.get("path") or item.get("file") or type_label).name
+                    if kind in {"audio", "document"} else type_label
+                )
+                card = Gtk.Frame()
+                content = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                    margin_top=10, margin_bottom=10,
+                    margin_start=10, margin_end=10,
+                )
+                card.set_child(content)
+                heading = Gtk.Box(spacing=8)
+                heading.append(Gtk.Label(
+                    label=f"{index + 1}. {type_label} · {title}",
+                    xalign=0, hexpand=True, wrap=True,
+                ))
+                up = Gtk.Button(label="↑", tooltip_text="Move item up", sensitive=index > 0)
+                up.connect("clicked", self.move_item, index, -1)
+                heading.append(up)
+                down = Gtk.Button(
+                    label="↓", tooltip_text="Move item down",
+                    sensitive=index < len(self.pending_items) - 1,
+                )
+                down.connect("clicked", self.move_item, index, 1)
+                heading.append(down)
+                primary_text = (
+                    self.record and self.record.get("desktop_editable")
+                    and item is self.primary_text_item
+                )
+                remove = Gtk.Button(
+                    label="Remove", sensitive=len(self.pending_items) > 1 and not primary_text,
+                )
+                remove.connect("clicked", self.remove_item, index)
+                heading.append(remove)
+                content.append(heading)
                 if kind == "text":
-                    edit = Gtk.Button(label="Edit")
-                    edit.connect("clicked", self.edit_text_item, index - 1)
-                    grid.attach(edit, 3, index, 1, 1)
+                    if primary_text:
+                        content.append(Gtk.Label(
+                            label="Edit this text in the text field below.", xalign=0,
+                        ))
+                    else:
+                        value = item.get("text", "") or html_to_plain_text(item.get("html", ""))
+                        preview = value[:600] + ("…" if len(value) > 600 else "")
+                        content.append(Gtk.Label(
+                            label=preview or "Empty text item", xalign=0, wrap=True,
+                        ))
+                        edit = Gtk.Button(label="Edit text…")
+                        edit.connect("clicked", self.edit_text_item, index)
+                        content.append(edit)
+                if kind == "gallery":
+                    for image in item.get("media", []):
+                        image_path = image.get("path")
+                        if not image_path and image.get("file") and self.project:
+                            image_path = str(project_media_path(self.project, image["file"]))
+                        row = Gtk.Box(spacing=8)
+                        if image_path and Path(image_path).is_file():
+                            picture = Gtk.Picture()
+                            picture.set_file(Gio.File.new_for_path(image_path))
+                            picture.set_size_request(120, 90)
+                            picture.set_can_shrink(True)
+                            row.append(picture)
+                        row.append(Gtk.Label(
+                            label=image.get("alt") or Path(image_path or "image").name,
+                            xalign=0, wrap=True,
+                        ))
+                        content.append(row)
+                elif kind in {"audio", "document"}:
+                    path = self.item_local_path(item)
+                    content.append(Gtk.Label(
+                        label=Path(path).name if path else "Missing file",
+                        xalign=0, wrap=True,
+                    ))
+                    if kind == "audio" and path and Path(path).is_file():
+                        player = Gtk.MediaFile.new_for_file(Gio.File.new_for_path(path))
+                        controls = Gtk.MediaControls.new(player)
+                        controls.set_hexpand(True)
+                        content.append(controls)
+                        self.overview_audio_players.append(player)
+                    if kind == "document":
+                        if item.get("description"):
+                            content.append(Gtk.Label(
+                                label=item["description"], xalign=0, wrap=True,
+                            ))
+                        open_button = Gtk.Button(label="Open document")
+                        open_button.set_sensitive(bool(path and Path(path).is_file()))
+                        open_button.connect("clicked", self.open_item_file, path)
+                        content.append(open_button)
                 elif kind == "youtube":
-                    edit = Gtk.Button(label="Edit")
-                    edit.connect("clicked", self.edit_youtube_item, index - 1)
-                    grid.attach(edit, 3, index, 1, 1)
-            self.items_overview.append(grid)
+                    content.append(Gtk.Label(label=item.get("video_id", ""), xalign=0))
+                    actions = Gtk.Box(spacing=8)
+                    open_button = Gtk.Button(label="Watch video")
+                    open_button.connect("clicked", self.open_youtube, item.get("video_id", ""))
+                    actions.append(open_button)
+                    edit = Gtk.Button(label="Edit video…")
+                    edit.connect("clicked", self.edit_youtube_item, index)
+                    actions.append(edit)
+                    content.append(actions)
+                self.items_overview.append(card)
             self.items_overview.set_visible(True)
 
         def edit_text_item(self, _button, item_index):
@@ -1291,7 +1380,8 @@ def run_desktop(project: Path | None = None) -> int:
                 self.pending_items[destination], self.pending_items[index]
             )
             self.mark_items_dirty()
-            self.render_item_rows()
+            if self.items_window is not None:
+                self.render_item_rows()
             self.render_item_overview()
 
         def remove_item(self, _button, index):
@@ -1300,7 +1390,8 @@ def run_desktop(project: Path | None = None) -> int:
                 return
             del self.pending_items[index]
             self.mark_items_dirty()
-            self.render_item_rows()
+            if self.items_window is not None:
+                self.render_item_rows()
             self.render_item_overview()
 
         def choose_gallery(self, _button):
@@ -1471,7 +1562,18 @@ def run_desktop(project: Path | None = None) -> int:
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)
                 self.pending_items = deepcopy(self.record["items"])
+                self.primary_text_item = (
+                    self.pending_items[0] if self.record["desktop_editable"] else None
+                )
                 self.render_item_overview()
+                editable = self.record["desktop_editable"]
+                if editable:
+                    self.load_text_into_buffer(self.record["items"][0])
+                else:
+                    self.body.get_buffer().set_text(self.record["desktop_text"])
+                self.body_scroll.set_visible(editable)
+                self.set_post_editable(editable)
+                self.body_label.set_text("Text" if editable else "Ordered post items")
                 self.slug_entry.set_editable(False)
                 self.slug_auto = False
                 self.mark_clean()

@@ -53,7 +53,10 @@ draft-inclusive preview; and explicit Pages deployment. The browser editor
 and CLI remain available. The GTK editor can open/create projects, search
 posts, edit metadata and text, add media and YouTube items, reorder and remove
 items, edit item details, view and restore revisions, build, preview, and
-confirm deployment. It has a site settings dialog and a read-only, paged D1
+confirm deployment. Mixed-post items now appear as cards in the main editor
+with image previews, inline audio controls, document and YouTube actions, and
+reorder/remove controls; detailed metadata editing still uses **Manage items**.
+It has a site settings dialog and a read-only, paged D1
 submissions inbox. Rich HTML paste and saved HTML display have initial support.
 An inline audio player with a seek timeline is present.
 
@@ -77,11 +80,10 @@ land.
 **Next implementation block.** Work on this before expanding the settings or
 submissions UI: it is the path the user needs to build a real site.
 
-1. Replace the split between read-only mixed-post summary and **Manage items**
-   with one ordered item view in the main window. Show an item's title, type,
-   and useful content or preview there. Editing a text item should feel like
-   editing text, and other item actions should be discoverable beside that
-   item. Keep reordering and removal clear and reversible before save.
+1. Complete the ordered item view now in the main window. Bring gallery alt
+   text, document descriptions, and item titles out of **Manage items**;
+   make text editing feel like editing text within the post. Keep reordering
+   and removal clear and reversible before save.
 2. Check the full text round trip: type, paste HTML from LibreOffice, add an
    HTML content item, save, reopen, edit, save again, build, and inspect the
    rendered page. Preserve supported bold, italic, underline, headings,
