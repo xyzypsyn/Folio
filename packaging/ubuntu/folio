@@ -2,8 +2,9 @@
 """System launcher for the Folio Debian package."""
 
 import sys
+from pathlib import Path
 
-sys.path.insert(0, "/usr/share/folio")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share" / "folio"))
 
 from src.cli import author_main
 

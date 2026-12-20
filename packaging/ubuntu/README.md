@@ -91,6 +91,11 @@ have been used to initialize and build a site, and `apt-get -s install`
 resolves the declared dependencies. It has **not** been installed. System
 Python imports, upgrade behavior, and desktop launcher behavior still need
 to be tested after a real installation.
+Run `sh packaging/ubuntu/smoke-test.sh /path/to/python` after building. This
+extracts the package to a temporary directory, runs its launcher, creates a
+user-owned site, builds it, and checks the bundled submission Function. The
+Python argument must have Folio's dependencies installed; use the development
+virtual environment until system dependencies are installed.
 The package does not yet include HEIC/HEIF or DNG support where the optional
 Python bindings are unavailable; supported formats work without them. Before
 a release, add project copyright/license metadata and test installation,
