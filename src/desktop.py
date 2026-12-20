@@ -198,6 +198,7 @@ def run_desktop(project: Path | None = None) -> int:
                 ("Gallery images…", self.choose_gallery),
                 ("Audio file…", self.choose_audio),
                 ("Document…", self.choose_document),
+                ("Text block", self.add_text_item),
                 ("HTML content…", self.add_html_dialog),
             ):
                 choice = Gtk.Button(label=label)
@@ -906,7 +907,10 @@ def run_desktop(project: Path | None = None) -> int:
             self.pending_items.append(item)
             self.render_item_overview()
             self.mark_items_dirty()
-            self.report("Item added. Save the post to import and keep it.")
+            self.report("Item added. Save the post to keep it.")
+
+        def add_text_item(self, _button):
+            self.queue_item({"type": "text", "text": ""})
 
         def add_html_dialog(self, _button):
             window = Gtk.Window(
@@ -1032,16 +1036,25 @@ def run_desktop(project: Path | None = None) -> int:
                             label="Edit this text in the text field below.", xalign=0,
                         ))
                     else:
-                        value = item.get("text", "") or html_to_plain_text(item.get("html", ""))
-                        preview = value[:600] + ("…" if len(value) > 600 else "")
+                        is_html = "html" in item
                         content.append(Gtk.Label(
-                            label=preview or "Empty text item", xalign=0, wrap=True,
+                            label="HTML source" if is_html else "Text (Markdown)",
+                            xalign=0,
                         ))
-                        edit = Gtk.Button(label="Edit text…")
-                        edit.connect("clicked", self.edit_text_item, index)
-                        content.append(edit)
+                        source = Gtk.TextView(
+                            monospace=is_html,
+                            wrap_mode=Gtk.WrapMode.NONE if is_html else Gtk.WrapMode.WORD_CHAR,
+                            hexpand=True,
+                        )
+                        buffer = source.get_buffer()
+                        buffer.set_text(item.get("html", "") if is_html else item.get("text", ""))
+                        buffer.connect("changed", self.inline_text_changed, item, is_html)
+                        scroller = Gtk.ScrolledWindow(hexpand=True)
+                        scroller.set_size_request(-1, 170)
+                        scroller.set_child(source)
+                        content.append(scroller)
                 if kind == "gallery":
-                    for image_index, image in enumerate(item.get("media", [])):
+                    for image in item.get("media", []):
                         image_path = image.get("path")
                         if not image_path and image.get("file") and self.project:
                             image_path = str(project_media_path(self.project, image["file"]))
@@ -1052,12 +1065,10 @@ def run_desktop(project: Path | None = None) -> int:
                             picture.set_size_request(120, 90)
                             picture.set_can_shrink(True)
                             row.append(picture)
-                        alt = Gtk.Entry(
-                            placeholder_text="Image alt text",
-                            text=image.get("alt", ""), hexpand=True,
-                        )
-                        alt.connect("changed", self.image_alt_changed, index, image_index)
-                        row.append(alt)
+                        row.append(Gtk.Label(
+                            label=Path(image_path or "image").name,
+                            xalign=0, wrap=True,
+                        ))
                         content.append(row)
                 elif kind in {"audio", "document"}:
                     path = self.item_local_path(item)
@@ -1095,47 +1106,12 @@ def run_desktop(project: Path | None = None) -> int:
                 self.items_overview.append(card)
             self.items_overview.set_visible(True)
 
-        def edit_text_item(self, _button, item_index):
-            if item_index >= len(self.pending_items):
+        def inline_text_changed(self, buffer, item, is_html):
+            if not any(current is item for current in self.pending_items):
                 return
-            item = self.pending_items[item_index]
-            is_html = "html" in item
-            window = Gtk.Window(
-                title="Edit HTML item" if is_html else "Edit text item",
-                transient_for=self, modal=True,
-                default_width=820, default_height=640,
-            )
-            layout = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL, spacing=10,
-                margin_top=16, margin_bottom=16,
-                margin_start=16, margin_end=16,
-            )
-            title = self.field(layout, "Item title (optional)")
-            title.set_text(item.get("title", ""))
-            layout.append(Gtk.Label(
-                label="HTML is sanitized when saved." if is_html else "Text is rendered as Markdown.",
-                xalign=0,
-            ))
-            scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
-            source = Gtk.TextView(
-                monospace=is_html,
-                wrap_mode=Gtk.WrapMode.NONE if is_html else Gtk.WrapMode.WORD_CHAR,
-                hexpand=True, vexpand=True,
-            )
-            source.get_buffer().set_text(item.get("html", "") if is_html else item.get("text", ""))
-            scroll.set_child(source)
-            layout.append(scroll)
-            buttons = Gtk.Box(spacing=8)
-            cancel = Gtk.Button(label="Cancel")
-            cancel.connect("clicked", lambda _button: window.close())
-            buttons.append(cancel)
-            save = Gtk.Button(label="Save item")
-            save.add_css_class("suggested-action")
-            save.connect("clicked", self.save_text_item, window, source, title, item_index, is_html)
-            buttons.append(save)
-            layout.append(buttons)
-            window.set_child(layout)
-            window.present()
+            value = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+            item["html" if is_html else "text"] = value
+            self.mark_items_dirty()
 
         def edit_youtube_item(self, _button, item_index):
             if item_index >= len(self.pending_items):
@@ -1176,32 +1152,6 @@ def run_desktop(project: Path | None = None) -> int:
             except (IndexError, SourceError) as exc:
                 self.report(str(exc))
 
-        def save_text_item(self, _button, window, source, title_entry, item_index, is_html):
-            buffer = source.get_buffer()
-            value = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-            item = self.pending_items[item_index]
-            if is_html:
-                safe_value = sanitize_document_html(value)
-                if not html_to_plain_text(safe_value).strip():
-                    self.report("HTML content must contain visible text")
-                    return
-                item.pop("text", None)
-                item["html"] = value
-            else:
-                if not value.strip():
-                    self.report("Text item cannot be empty")
-                    return
-                item.pop("html", None)
-                item["text"] = value
-            title = title_entry.get_text().strip()
-            if title:
-                item["title"] = title
-            else:
-                item.pop("title", None)
-            self.mark_items_dirty()
-            self.render_item_overview()
-            window.close()
-
         def item_local_path(self, item):
             if item.get("path"):
                 return item["path"]
@@ -1227,13 +1177,6 @@ def run_desktop(project: Path | None = None) -> int:
             else:
                 self.pending_items[index].pop("title", None)
             self.mark_items_dirty()
-
-        def image_alt_changed(self, entry, item_index, image_index):
-            try:
-                self.pending_items[item_index]["media"][image_index]["alt"] = entry.get_text().strip()
-                self.mark_items_dirty()
-            except (IndexError, KeyError, TypeError):
-                return
 
         def document_description_changed(self, entry, index):
             if index >= len(self.pending_items):
@@ -1281,7 +1224,7 @@ def run_desktop(project: Path | None = None) -> int:
             if paths:
                 self.queue_item({
                     "type": "gallery",
-                    "media": [{"path": path, "alt": ""} for path in paths],
+                    "media": [{"path": path} for path in paths],
                 })
 
         def choose_audio(self, _button):

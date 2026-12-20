@@ -55,8 +55,10 @@ posts, edit metadata and text, add media and YouTube items, reorder and remove
 items, edit item details, view and restore revisions, build, preview, and
 confirm deployment. Mixed-post items now appear as cards in the main editor
 with image previews, inline audio controls, document and YouTube actions, and
-reorder/remove controls. Titles, image alt text, and document descriptions are
-edited on those cards; the separate **Manage items** dialog has been removed.
+reorder/remove controls. Text and HTML source items, titles, and document
+descriptions are edited on those cards; the separate **Manage items** dialog
+has been removed. Image alt-text editing is paused by request; existing saved
+alt values remain in post data and rendering.
 It has a site settings dialog and a read-only, paged D1
 submissions inbox. Rich HTML paste and saved HTML display have initial support.
 An inline audio player with a seek timeline is present.
@@ -81,10 +83,11 @@ land.
 **Next implementation block.** Work on this before expanding the settings or
 submissions UI: it is the path the user needs to build a real site.
 
-1. Complete the ordered item view now in the main window. Titles, gallery alt
-   text, and document descriptions have moved into it; next make text editing
-   feel like editing text within the post. Keep reordering and removal clear
-   and reversible before save.
+1. Complete the ordered item view now in the main window. Text and HTML source
+   items, titles, and document descriptions can be edited there. Refine text
+   paste and editing so it feels like one post editor. Keep reordering and
+   removal clear and reversible before save. Revisit image alt-text controls
+   only after deciding how they should fit the authoring flow.
 2. Check the full text round trip: type, paste HTML from LibreOffice, add an
    HTML content item, save, reopen, edit, save again, build, and inspect the
    rendered page. Preserve supported bold, italic, underline, headings,

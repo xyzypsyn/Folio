@@ -142,8 +142,9 @@ site is rebuilt after deletion. The CLI equivalent is
 `.venv/bin/folio --project-dir "$HOME/blogs/f21p" delete my-post --yes`.
 Deleted media IDs remain reserved and are not reused.
 
-Text supports Markdown and sanitized formatted clipboard content. For galleries,
-add descriptive alt text for accessibility. Audio must be MP3. TXT documents
+Text supports Markdown and sanitized formatted clipboard content. Gallery image
+description controls are paused; existing saved descriptions are preserved.
+Audio must be MP3. TXT documents
 are rendered as post content; PDFs are linked. HTML documents open from a link
 in a new tab and can have an optional title and description. YouTube items use the
 privacy-enhanced `youtube-nocookie.com` embed, but still contact YouTube during

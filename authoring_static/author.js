@@ -442,9 +442,9 @@
     });
   }
 
-  function refreshSelectedFiles(block, fileInput, altList, altValues = []) {
-    revokePreviewUrls(altList);
-    altList.replaceChildren();
+  function refreshSelectedFiles(block, fileInput, selectedList, onRemove) {
+    revokePreviewUrls(selectedList);
+    selectedList.replaceChildren();
     Array.from(fileInput.files || []).forEach((file, index) => {
       const row = document.createElement("li");
       row.className = "selected-file-row";
@@ -479,38 +479,23 @@
       }
 
       if (block.dataset.kind === "gallery") {
-        const alt = document.createElement("input");
-        alt.type = "text";
-        alt.autocomplete = "off";
-        alt.dataset.altIndex = String(index);
-        alt.value = altValues[index] || "";
-        alt.placeholder = "Describe this image for screen readers";
-        alt.setAttribute("aria-label", `Alt text for ${file.name} (optional)`);
-        alt.addEventListener("input", markDirty);
-        const label = document.createElement("label");
-        label.append("Alt text (optional) ", alt);
-        meta.append(label);
         row.append(meta);
         row.append(
           makeButton("Remove image", `Remove ${file.name} from this upload`, () => {
             const files = Array.from(fileInput.files || []);
-            const values = Array.from(
-              altList.querySelectorAll("[data-alt-index]"),
-              (input) => input.value,
-            );
             files.splice(index, 1);
-            values.splice(index, 1);
             const transfer = new DataTransfer();
             files.forEach((selectedFile) => transfer.items.add(selectedFile));
             fileInput.files = transfer.files;
-            refreshSelectedFiles(block, fileInput, altList, values);
+            onRemove?.(files);
+            refreshSelectedFiles(block, fileInput, selectedList, onRemove);
             markDirty();
           }),
         );
       } else {
         row.append(meta);
       }
-      altList.append(row);
+      selectedList.append(row);
     });
   }
 
@@ -696,26 +681,23 @@
       selected.setAttribute("aria-label", "Selected files");
 
       let stagedFiles = [];
+      const rememberRemainingFiles = (files) => { stagedFiles = files; };
       const mergeFiles = (incomingList) => {
         const incoming = Array.from(incomingList || []);
         if (!incoming.length) return;
-        const previousAlts = Array.from(
-          selected.querySelectorAll("[data-alt-index]"),
-          (input) => input.value,
-        );
         if (kind === "gallery") {
           const transfer = new DataTransfer();
           const combined = [...stagedFiles, ...incoming];
           combined.forEach((f) => transfer.items.add(f));
           fileInput.files = transfer.files;
           stagedFiles = combined;
-          refreshSelectedFiles(block, fileInput, selected, previousAlts);
+          refreshSelectedFiles(block, fileInput, selected, rememberRemainingFiles);
         } else {
           const transfer = new DataTransfer();
           transfer.items.add(incoming[0]);
           fileInput.files = transfer.files;
           stagedFiles = [incoming[0]];
-          refreshSelectedFiles(block, fileInput, selected);
+          refreshSelectedFiles(block, fileInput, selected, rememberRemainingFiles);
         }
         markDirty();
       };
@@ -726,7 +708,7 @@
           mergeFiles(newlyPicked);
         } else {
           stagedFiles = Array.from(fileInput.files || []);
-          refreshSelectedFiles(block, fileInput, selected);
+          refreshSelectedFiles(block, fileInput, selected, rememberRemainingFiles);
           markDirty();
         }
       });
@@ -754,6 +736,7 @@
           const existingRow = document.createElement("li");
           existingRow.className = "existing-file-row";
           existingRow.dataset.file = media.file;
+          existingRow.dataset.alt = media.alt || "";
 
           const thumb = document.createElement("img");
           thumb.className = "file-thumb";
@@ -765,14 +748,7 @@
           const filename = document.createElement("span");
           filename.className = "file-name";
           filename.textContent = media.file;
-          const alt = document.createElement("input");
-          alt.type = "text";
-          alt.value = media.alt || "";
-          alt.setAttribute("aria-label", `Alt text for ${media.file} (optional)`);
-          alt.addEventListener("input", markDirty);
-          const label = document.createElement("label");
-          label.append("Alt text (optional) ", alt);
-          meta.append(filename, label);
+          meta.append(filename);
 
           existingRow.append(
             thumb,
@@ -1147,7 +1123,7 @@
         const media = Array.from(block.querySelectorAll(".existing-file-row")).map(
           (existingRow) => ({
             file: existingRow.dataset.file,
-            alt: existingRow.querySelector("input").value,
+            alt: existingRow.dataset.alt || "",
           }),
         );
         if (!files.length && !media.length) {
@@ -1155,15 +1131,10 @@
           block.querySelector('input[type="file"]').focus();
           return;
         }
-        files.forEach((file, index) => {
+        files.forEach((file) => {
           const key = `asset-${fileIndex++}`;
           formData.append(key, file, file.name);
-          media.push({
-            file_key: key,
-            alt:
-              block.querySelectorAll(".selected-files [data-alt-index]")[index]
-                ?.value || "",
-          });
+          media.push({ file_key: key });
         });
         items.push({ type: kind, title, media });
         continue;
