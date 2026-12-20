@@ -137,10 +137,11 @@ older package.
 Current implementation slice: media import and item management for galleries,
 audio, documents, and YouTube in new or existing posts. GTK can reorder and
 remove items, edit item titles, gallery alt text, and document descriptions;
-the main editor still edits text only for single-text posts. A first rich-text
-toolbar now applies bold, italic, underline, and heading styles to a text
-selection and saves sanitized HTML. Next: load and preserve existing inline
-formatting, then edit text items within mixed posts, edit YouTube IDs, and
+the main editor still edits text only for single-text posts. The GTK text field
+now accepts sanitized `text/html` clipboard paste and falls back to plain text;
+it saves pasted HTML without adding a large formatting toolbar. Next: preserve
+existing inline formatting when loading a post, then edit text items within
+mixed posts, edit YouTube IDs, and
 improve import feedback/thumbnail previews. After each slice,
 rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
 installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on

@@ -23,7 +23,7 @@ def run_desktop(project: Path | None = None) -> int:
         import gi
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+        from gi.repository import Adw, Gdk, Gio, GLib, Gtk
     except (ImportError, ValueError) as exc:
         raise SourceError(
             "The native editor needs GTK 4, libadwaita, and python3-gi"
@@ -154,21 +154,11 @@ def run_desktop(project: Path | None = None) -> int:
             self.body.set_left_margin(8)
             self.body.set_right_margin(8)
             self.body_buffer = self.body.get_buffer()
-            self.body_buffer.create_tag("bold", weight=Pango.Weight.BOLD)
-            self.body_buffer.create_tag("italic", style=Pango.Style.ITALIC)
-            self.body_buffer.create_tag("underline", underline=Pango.Underline.SINGLE)
-            self.body_buffer.create_tag("heading", weight=Pango.Weight.BOLD, size_points=20)
             self.pasted_html = None
             self.body_buffer.connect("changed", self.body_changed)
             paste_keys = Gtk.EventControllerKey()
             paste_keys.connect("key-pressed", self.handle_editor_key)
             self.body.add_controller(paste_keys)
-            toolbar = Gtk.Box(spacing=6)
-            editor.append(toolbar)
-            for label, tag in (("Bold", "bold"), ("Italic", "italic"), ("Underline", "underline"), ("Heading", "heading")):
-                button = Gtk.Button(label=label)
-                button.connect("clicked", self.apply_text_style, tag)
-                toolbar.append(button)
             body_scroll.set_child(self.body)
             editor.append(body_scroll)
 
@@ -285,31 +275,17 @@ def run_desktop(project: Path | None = None) -> int:
                 else:
                     safe_html, plain = None, data
                 buffer = self.body.get_buffer()
-                start, end = buffer.get_selection_bounds()[1:]
-                if start is not None and end is not None:
+                bounds = buffer.get_selection_bounds()
+                if len(bounds) == 3 and bounds[0]:
+                    start, end = bounds[1], bounds[2]
                     buffer.delete(start, end)
+                elif len(bounds) == 2:
+                    buffer.delete(bounds[0], bounds[1])
                 buffer.insert_at_cursor(plain)
                 self.pasted_html = safe_html
                 self.report("Pasted sanitized rich text" if safe_html else "Pasted plain text")
             except (GLib.Error, UnicodeError, SourceError, ValueError) as exc:
                 self.report(f"Could not paste clipboard content: {exc}")
-
-        def apply_text_style(self, _button, tag_name):
-            buffer = self.body.get_buffer()
-            selected, start, end = buffer.get_selection_bounds()
-            if not selected:
-                self.report("Select text before applying formatting")
-                return
-            self.pasted_html = None
-            tag = buffer.get_tag_table().lookup(tag_name)
-            if tag_name == "heading":
-                line_start = start.copy()
-                line_start.set_line_offset(0)
-                line_end = end.copy()
-                line_end.forward_to_line_end()
-                buffer.apply_tag(tag, line_start, line_end)
-            else:
-                buffer.apply_tag(tag, start, end)
 
         def buffer_html(self):
             buffer = self.body.get_buffer()
