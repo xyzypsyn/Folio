@@ -18,8 +18,21 @@ app="$stage/package/usr/share/folio"
 test -f "$app/templates/index.html.jinja"
 test -f "$app/functions/api/submit.js"
 test -f "$stage/package/usr/share/applications/folio.desktop"
+test -x "$launcher"
+test "$(dpkg-deb --field "$package" Package)" = folio
+test "$(dpkg-deb --field "$package" Architecture)" = all
+
+# A release archive contains application payload only, never a developer's
+# checkout, site content, credentials, build outputs, or Python caches.
+contents=$(dpkg-deb --contents "$package")
+if printf '%s\n' "$contents" | grep -E '(/content/|/build/|/dist/|/\.git|/\.venv|/__pycache__/|\.pyc$|\.pem$|\.key$|\.sqlite3?$)' >/dev/null; then
+    echo "Package archive contains development, site, cache, or credential files." >&2
+    exit 1
+fi
+grep -q '^Exec=folio desktop$' "$stage/package/usr/share/applications/folio.desktop"
 
 export XDG_CONFIG_HOME="$stage/config"
+cd "$stage"
 "$python" "$launcher" --help >/dev/null
 "$python" "$launcher" --project-dir "$stage/site" setup >/dev/null
 "$python" "$launcher" --project-dir "$stage/site" build >/dev/null

@@ -39,3 +39,7 @@ Description: Native editor and CLI for flat-file static sites
 EOF
 
 dpkg-deb --root-owner-group --build "$stage" "$output_dir/folio_${version}_all.deb"
+(
+    cd "$output_dir"
+    sha256sum "folio_${version}_all.deb" > "folio_${version}_all.deb.sha256"
+)

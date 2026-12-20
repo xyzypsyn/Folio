@@ -81,8 +81,9 @@ launcher uses the Folio icon.
 ## Prototype Debian package
 
 Build from the checkout with `sh packaging/ubuntu/build-deb.sh`. The result is
-`dist/folio_0.1.0_all.deb`; pass another directory as the script argument to
-place it elsewhere. The package installs `/usr/bin/folio`, the desktop launcher,
+`dist/folio_0.1.0_all.deb`, with a matching `.sha256` checksum file; pass
+another directory as the script argument to place both files elsewhere. The
+package installs `/usr/bin/folio`, the desktop launcher,
 an icon, and the Python code and bundled site resources under
 `/usr/share/folio`. User projects are not included. The launcher uses system
 Python and GTK packages, with dependencies declared in the package control
@@ -95,8 +96,10 @@ resolves the declared dependencies. It has **not** been installed. System
 Python imports, upgrade behavior, and desktop launcher behavior still need
 to be tested after a real installation.
 Run `sh packaging/ubuntu/smoke-test.sh /path/to/python` after building. This
-extracts the package to a temporary directory, runs its launcher, creates a
-user-owned site, builds it, and checks the bundled submission Function. The
+extracts the package to a temporary directory, checks the Debian metadata,
+launcher and desktop entry, rejects development/site/cache/credential files,
+then runs the launcher from outside the checkout, creates a user-owned site,
+builds it, and checks the bundled submission Function. The
 Python argument must have Folio's dependencies installed; use the development
 virtual environment until system dependencies are installed.
 The package uses Ubuntu's `heif-convert` and HEIC decoder packages to import
