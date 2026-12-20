@@ -63,10 +63,10 @@ has been removed. Image alt-text editing is paused by request; existing saved
 alt values remain in post data and rendering.
 It has a site settings dialog and a read-only, paged D1
 submissions inbox. Plain GTK text posts are saved as text; the explicit HTML
-code item stays editable as source in GTK and the browser editor. Rich HTML paste inserts at
-the cursor or replaces the
-selection without clearing surrounding text; basic styled text displays in
-GTK. Full link/list preservation after further edits still needs work.
+code item stays editable as source in GTK and the browser editor. Rich HTML
+paste inserts at the cursor or replaces the selection without clearing
+surrounding text; emphasis and safe link destinations survive editing. List
+structure still needs a round-trip pass.
 An inline audio player with a seek timeline is present.
 
 A prototype `.deb` builds and passes an extracted-package smoke check. An

@@ -25,12 +25,14 @@ from .youtube import extract_youtube_video_id
 class _BufferHTMLParser(HTMLParser):
     """Render safe HTML tags into GTK TextBuffer formatting tags."""
 
-    def __init__(self, buffer, offset=None):
+    def __init__(self, buffer, offset=None, links=None):
         super().__init__(convert_charrefs=True)
         self.buffer = buffer
         self.insert_offset = buffer.get_char_count() if offset is None else offset
+        self.links = links if links is not None else {}
         self.active = []
         self.starts = []
+        self.link_index = len(self.links)
 
     def _insert(self, text):
         if not text:
@@ -55,6 +57,15 @@ class _BufferHTMLParser(HTMLParser):
         if tag == "li":
             self._insert("• ")
         style = {"b": "bold", "strong": "bold", "i": "italic", "em": "italic", "u": "underline"}.get(tag)
+        if tag == "a":
+            href = dict(attrs).get("href", "")
+            if isinstance(href, str) and href:
+                style = f"link_{self.link_index}"
+                self.link_index += 1
+                self.links[style] = href
+                self.buffer.create_tag(
+                    style, underline=1, foreground="#1769aa",
+                )
         if tag in {"h1", "h2", "h3"}:
             style = "heading"
         if style:
@@ -230,6 +241,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.body_buffer.create_tag("italic", style=Pango.Style.ITALIC)
             self.body_buffer.create_tag("underline", underline=Pango.Underline.SINGLE)
             self.body_buffer.create_tag("heading", weight=Pango.Weight.BOLD, size_points=20)
+            self.html_links = {}
             self.pasted_html = None
             self.body_buffer.connect("changed", self.body_changed)
             paste_keys = Gtk.EventControllerKey()
@@ -371,7 +383,7 @@ def run_desktop(project: Path | None = None) -> int:
                 replacing_all = selected_all or buffer.get_char_count() == 0
                 if safe_html:
                     cursor = buffer.get_iter_at_mark(buffer.get_insert())
-                    parser = _BufferHTMLParser(buffer, cursor.get_offset())
+                    parser = _BufferHTMLParser(buffer, cursor.get_offset(), self.html_links)
                     parser.feed(safe_html)
                     parser.close()
                     buffer.place_cursor(buffer.get_iter_at_offset(parser.insert_offset))
@@ -386,7 +398,8 @@ def run_desktop(project: Path | None = None) -> int:
         def populate_buffer_from_html(self, markup):
             buffer = self.body.get_buffer()
             buffer.set_text("")
-            parser = _BufferHTMLParser(buffer)
+            self.html_links = {}
+            parser = _BufferHTMLParser(buffer, links=self.html_links)
             parser.feed(markup)
             parser.close()
 
@@ -398,6 +411,7 @@ def run_desktop(project: Path | None = None) -> int:
             else:
                 self.pasted_html = None
                 self.rich_text_mode = False
+                self.html_links = {}
                 self.body.get_buffer().set_text(item.get("text", ""))
 
         def buffer_html(self):
@@ -416,22 +430,36 @@ def run_desktop(project: Path | None = None) -> int:
                     iterator = buffer.get_iter_at_offset(offset + char_index)
                     names = {tag.get_property("name") for tag in iterator.get_tags()}
                     heading = heading or "heading" in names
-                    desired = [name for name in ("bold", "italic", "underline") if name in names]
+                    desired = [
+                        name for name in ("bold", "italic", "underline", *self.html_links)
+                        if name in names
+                    ]
                     common = 0
                     while common < min(len(active), len(desired)) and active[common] == desired[common]:
                         common += 1
                     for name in reversed(active[common:]):
-                        chunks.append({"bold": "</strong>", "italic": "</em>", "underline": "</u>"}[name])
+                        chunks.append(self.inline_tag_close(name))
                     for name in desired[common:]:
-                        chunks.append({"bold": "<strong>", "italic": "<em>", "underline": "<u>"}[name])
+                        chunks.append(self.inline_tag_open(name))
                     chunks.append(html.escape(char))
                     active = desired
                 for name in reversed(active):
-                    chunks.append({"bold": "</strong>", "italic": "</em>", "underline": "</u>"}[name])
+                    chunks.append(self.inline_tag_close(name))
                 tag = "h2" if heading else "p"
                 output.append(f"<{tag}>{''.join(chunks)}</{tag}>")
                 offset += len(line) + 1
             return "".join(output)
+
+        def inline_tag_open(self, name):
+            if name in self.html_links:
+                href = html.escape(self.html_links[name], quote=True)
+                return f'<a href="{href}">'
+            return {"bold": "<strong>", "italic": "<em>", "underline": "<u>"}[name]
+
+        def inline_tag_close(self, name):
+            return "</a>" if name in self.html_links else {
+                "bold": "</strong>", "italic": "</em>", "underline": "</u>"
+            }[name]
 
         def primary_text_value(self, text):
             if not text.strip():
