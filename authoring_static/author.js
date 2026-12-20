@@ -63,6 +63,28 @@
 
   function markDirty() {
     isDirty = true;
+    notifyStreamParent();
+  }
+
+  function notifyStreamParent(saved = false) {
+    if (form.dataset.streamItem !== "true" || window.parent === window) return;
+    let timestamp = "";
+    try {
+      timestamp = postTime.value ? timestampFromLocal(postTime.value) : "";
+    } catch {
+      timestamp = "";
+    }
+    window.parent.postMessage({
+      source: "folio-stream-editor",
+      slug: form.dataset.editSlug || "",
+      title: postTitle.value.trim() || (form.dataset.editSlug ? `Untitled — ${form.dataset.editSlug}` : "New post"),
+      timestamp,
+      status: postStatus.value,
+      summary: form.elements.summary?.value || "",
+      dirty: isDirty,
+      saved,
+      height: Math.ceil(form.offsetTop + form.offsetHeight + 24),
+    }, location.origin);
   }
 
   function updateStatusControls() {
@@ -74,7 +96,11 @@
         : `Drafts appear in local preview only and are excluded from ${outputDisplay}/index.html.`;
     }
     if (saveButton) {
-      if (isEditing) {
+      if (form.dataset.streamItem === "true") {
+        saveButton.textContent = isPublished
+          ? (isEditing ? "Save post" : "Publish post")
+          : "Save draft";
+      } else if (isEditing) {
         saveButton.textContent = isPublished
           ? "Save changes & update index.html"
           : "Save draft & update preview";
@@ -1132,6 +1158,36 @@
   updateGeneratedSlug();
   updateStatusControls();
   isDirty = false;
+  notifyStreamParent();
+
+  document.querySelector(".stream-options-toggle")?.addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    const collapsed = form.classList.toggle("stream-options-collapsed");
+    button.textContent = collapsed ? "Show options" : "Hide options";
+    button.setAttribute("aria-expanded", String(!collapsed));
+    notifyStreamParent();
+  });
+
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.source !== "folio-stream") return;
+    if (event.data.action === "focus") postTitle.focus();
+    notifyStreamParent();
+  });
+
+  if (form.dataset.streamItem === "true") {
+    form.addEventListener("focusin", () => {
+      window.parent.postMessage({
+        source: "folio-stream-editor",
+        focused: true,
+        slug: form.dataset.editSlug || "",
+      }, location.origin);
+    });
+  }
+
+  if (form.dataset.streamItem === "true" && "ResizeObserver" in window) {
+    const streamSizeObserver = new ResizeObserver(() => notifyStreamParent());
+    streamSizeObserver.observe(document.documentElement);
+  }
 
   window.addEventListener("beforeunload", (event) => {
     if (!isDirty) return;
@@ -1339,7 +1395,9 @@
         throw new Error(result.error || result.build_error || "Unable to save post.");
       }
       if (result.revision) form.dataset.revision = result.revision;
+      if (!form.dataset.editSlug && result.slug) form.dataset.editSlug = result.slug;
       isDirty = false;
+      notifyStreamParent(true);
 
       if (result.build_error) {
         setBanner(

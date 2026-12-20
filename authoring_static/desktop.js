@@ -44,7 +44,7 @@
   const makePostRow = (post) => {
     const row = document.createElement("li");
     row.dataset.postSlug = post.slug;
-    row.dataset.postSearch = `${post.title} ${post.slug}`.toLocaleLowerCase();
+    row.dataset.postSearch = `${post.title} ${post.slug} ${post.summary || ""}`.toLocaleLowerCase();
     const link = document.createElement("a");
     link.href = `/edit/${encodeURIComponent(post.slug)}?desktop=1`;
     if (window.location.pathname === `/edit/${post.slug}`) link.setAttribute("aria-current", "page");

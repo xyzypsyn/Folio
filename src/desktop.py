@@ -135,6 +135,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.server = None
             self.webview = None
             self.build_in_progress = False
+            self.close_allowed = False
+            self.close_check_pending = False
             self.state_save_source = 0
             self.window_state = _load_window_state()
 
@@ -337,25 +339,49 @@ def run_desktop(project: Path | None = None) -> int:
             if self.project is not None and selected == self.project:
                 return
             if self.project is not None and selected != self.project:
-                dialog = Gtk.AlertDialog(
-                    message="Open another project?",
-                    detail=(
-                        "Save any unsaved changes in the browser editor first. "
-                        "The current editor window will be replaced."
-                    ),
-                )
-                dialog.set_buttons(["Cancel", "Open project"])
-                dialog.set_cancel_button(0)
-                dialog.set_default_button(0)
-                dialog.choose(
-                    self.window, None,
-                    lambda alert, result: self.switch_project_choice(
-                        alert, result, selected,
-                    ),
+                if self.webview is None:
+                    self.confirm_project_switch(selected)
+                    return
+                self.webview.evaluate_javascript(
+                    "Boolean(window.__folioHasUnsavedStreamPosts)",
+                    -1,
+                    None,
+                    None,
+                    None,
+                    self.project_switch_dirty_check,
+                    selected,
                 )
                 return
             remember_workspace(selected)
             self.load_editor(selected)
+
+        def confirm_project_switch(self, selected, *, discard_unsaved=False):
+            if discard_unsaved:
+                dialog = Gtk.AlertDialog(
+                    message="Discard unsaved post changes and switch project?",
+                    detail="The unsaved changes in the current Posts workspace will be lost.",
+                )
+                dialog.set_buttons(["Keep editing", "Discard and open project"])
+            else:
+                dialog = Gtk.AlertDialog(
+                    message="Open another project?",
+                    detail="The current editor window will be replaced.",
+                )
+                dialog.set_buttons(["Cancel", "Open project"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(0)
+            dialog.choose(
+                self.window, None,
+                lambda alert, result: self.switch_project_choice(alert, result, selected),
+            )
+
+        def project_switch_dirty_check(self, webview, result, selected):
+            try:
+                has_unsaved = webview.evaluate_javascript_finish(result).to_boolean()
+            except GLib.Error as exc:
+                self.show_error("Could not check for unsaved changes", str(exc))
+                return
+            self.confirm_project_switch(selected, discard_unsaved=has_unsaved)
 
         def switch_project_choice(self, dialog, result, selected):
             try:
@@ -566,6 +592,55 @@ def run_desktop(project: Path | None = None) -> int:
                 server.stop()
 
         def close_requested(self, _window):
+            if self.close_allowed:
+                self.finish_close()
+                return False
+            if self.webview is None:
+                self.finish_close()
+                return False
+            if self.close_check_pending:
+                return True
+            self.close_check_pending = True
+            self.webview.evaluate_javascript(
+                "Boolean(window.__folioHasUnsavedStreamPosts)",
+                -1,
+                None,
+                None,
+                None,
+                self.close_dirty_check,
+                None,
+            )
+            return True
+
+        def close_dirty_check(self, webview, result, _data):
+            self.close_check_pending = False
+            try:
+                has_unsaved = webview.evaluate_javascript_finish(result).to_boolean()
+            except GLib.Error as exc:
+                self.show_error("Could not check for unsaved changes", str(exc))
+                return
+            if not has_unsaved:
+                self.close_allowed = True
+                self.window.close()
+                return
+            dialog = Gtk.AlertDialog(
+                message="Unsaved post changes",
+                detail="Close Folio and discard unsaved changes in the Posts workspace?",
+            )
+            dialog.set_buttons(["Keep editing", "Discard and close"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(0)
+            dialog.choose(self.window, None, self.close_choice)
+
+        def close_choice(self, dialog, result):
+            try:
+                if dialog.choose_finish(result) == 1:
+                    self.close_allowed = True
+                    self.window.close()
+            except GLib.Error:
+                return
+
+        def finish_close(self):
             if self.state_save_source:
                 GLib.source_remove(self.state_save_source)
                 self.state_save_source = 0

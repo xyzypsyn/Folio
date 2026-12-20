@@ -186,8 +186,10 @@ analytics or remote fonts are used; YouTube embeds are the only remote media
 and may contact YouTube when loaded or played. `<img>` and `<audio>` behavior
 remains native. Optional `site.email` and
 `site.phone` configuration values add contact links to the header; omit them
-to keep contact details private. Optional HTTPS URLs in `[site.social]` add
-labeled social links below the header on the index and submission pages.
+to keep contact details private. Optional social handles in `[site.social]`
+add labeled social links below the header on the index and submission pages;
+the Website field accepts a full HTTPS URL. Existing full HTTPS profile URLs
+remain supported for compatibility.
 
 ## Folio editor
 

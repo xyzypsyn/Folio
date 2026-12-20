@@ -75,12 +75,16 @@ The desktop post list, revision comparison, and multi-file audio workflow are
 implemented in the current worktree. The remaining next steps are:
 
 1. Finish visual verification in the updated checkout or a rebuilt package.
-   A disposable GTK/WebKit window was exercised at desktop and narrower sizes:
-   sidebar collapse, paging and search, create/save, published build and inline
-   preview, and reopen all worked. The review also removed an unnecessary
-   initial Text block from new posts and fixed a wrapped Project label. Check
-   preview links, keyboard and focus behavior, and shutdown in the full GTK
-   shell. The installed `0.1.0` package does not contain these latest fixes.
+   The desktop now has a chronological multi-post stream, bounded loading,
+   per-post editor state, and a separate Preview & Build destination. A live
+   WebKitGTK view exercised paging, multiple editor frames, new-post creation,
+   and the unsaved-navigation guard. Check narrow-window layout, keyboard and
+   focus behavior, project switching, and shutdown in the full GTK shell. The
+   installed `0.1.0` package does not contain these latest fixes. Stream editor
+   frames now size from the form content instead of the embedded document's
+   viewport scroll height, and reloaded site previews reset to the top. These
+   screenshot-driven layout fixes still need visual recheck in the updated
+   checkout or a rebuilt package.
 2. Verify rich paste with representative office and note-taking content in the
    browser editor and WebKitGTK. Sanitized HTML paste and plain-text fallback
    are implemented. A live WebKitGTK clipboard check preserved bold text and a
@@ -178,8 +182,10 @@ close the app without leaving its local server running.
    revisions remain until post deletion or manual removal.
 4. Check project settings and help around output folder, site identity, theme,
    Pages target, submission link, and D1 database in the browser editor.
-   **Site identity update (2026-12-20):** Settings now accepts optional HTTPS
-   social profile URLs and renders them beneath the generated site's header.
+   **Site identity update (2026-12-20):** Settings accepts @ handles for
+   social platforms, a full HTTPS URL for Website, and renders configured
+   links beneath the generated site's header. Existing profile URLs remain
+   supported for compatibility.
    The editor also reloads the site title after a settings save. The D1 name
    now has its own Settings section, separate from Pages deployment. The new
    layout still needs visual review in the installed desktop application.
@@ -197,19 +203,22 @@ close the app without leaving its local server running.
    the active D1 page; loading older pages remains open.
 8. Accept multiple MP3 files in one selection and create one audio player item
    per file, each with an optional label. **Implemented** in the browser editor.
+   Site pages pause other audio players when a new one starts.
 9. Verify sanitized rich text paste with office and note-taking apps. The
    editor currently accepts HTML paste and falls back to plain text; retain
    supported structure and formatting and fix gaps found in compatibility
    checks.
-10. Explore a linear post workflow where selecting a sidebar entry opens its
-    editor with a nearby post preview. Show draft status in both the list and
-    preview, and make publishing available from that same workflow. Drafts
-    must remain clearly excluded from the published output until the post is
-    marked published.
-11. Clarify labels and grouping for post Publish, published-site Build, and
-    published/draft Preview actions. Keep local post publication distinct from
-    Cloudflare deployment; avoid presenting multiple actions as if they do the
-    same thing.
+10. **Implemented in the current worktree:** the Posts workspace is a
+    chronological editing stream with eight-post batches, on-demand older
+    entries, independent editor instances, and sidebar search/navigation.
+    Preview & Build is a separate destination. Each post shows title, UTC
+    date/time, publication state, and save state; new posts start with an
+    empty composer.
+11. **Implemented in the current worktree:** per-post **Hide options / Show
+    options** keeps status and Save visible while collapsing secondary fields.
+    Site build and confirmed Cloudflare deployment live under Preview & Build;
+    draft preview and published output are labeled separately. Continue the
+    visual review for any remaining unclear labels or actions.
 12. Show save progress for uploads and server-side image normalization/builds.
     Report upload percentage when measurable, then show a concise current
     processing phase for HEIC/large-image conversion and preview rebuilding.

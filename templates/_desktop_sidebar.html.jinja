@@ -8,7 +8,7 @@
   <nav class="desktop-nav" aria-label="Workspace destinations">
     <a href="/?desktop=1"{% if request.path in ['/', '/posts'] or request.path.startswith('/edit/') %} aria-current="page"{% endif %}>Posts</a>
     <a href="/media?desktop=1"{% if request.path == '/media' %} aria-current="page"{% endif %}>Media</a>
-    <a href="/?desktop=1#preview-section">Preview &amp; Build</a>
+    <a href="/preview-build?desktop=1"{% if request.path == '/preview-build' %} aria-current="page"{% endif %}>Preview &amp; Build</a>
     <a href="/settings?desktop=1"{% if request.path == '/settings' %} aria-current="page"{% endif %}>Settings</a>
     <a href="/submissions?desktop=1"{% if request.path == '/submissions' %} aria-current="page"{% endif %}>Submissions</a>
   </nav>
@@ -16,13 +16,13 @@
     {% if request.path in ['/', '/posts'] or request.path.startswith('/edit/') %}
     <div class="desktop-context-heading">
       <h2>Posts</h2>
-      <a class="desktop-new-post" href="/?desktop=1">New post</a>
+      <a class="desktop-new-post" href="/posts?desktop=1&amp;new=1">New post</a>
     </div>
     <label class="sr-only" for="desktop-post-filter">Find a post</label>
     <input id="desktop-post-filter" class="desktop-post-filter" type="search" placeholder="Find a post" autocomplete="off">
     <ul class="desktop-post-list" aria-label="Project posts" data-next-offset="{{ desktop_posts_next if desktop_posts_next is not none else '' }}">
       {% for post in desktop_posts %}
-      <li data-post-slug="{{ post.slug }}" data-post-search="{{ (post.title ~ ' ' ~ post.slug)|lower }}">
+      <li data-post-slug="{{ post.slug }}" data-post-search="{{ (post.title ~ ' ' ~ post.slug ~ ' ' ~ post.get('summary', ''))|lower }}">
       <a href="/edit/{{ post.slug }}?desktop=1"{% if (request.view_args or {}).get('slug') == post.slug %} aria-current="page"{% endif %}>
           <span class="desktop-post-title">{{ post.title }}</span>
           <span class="post-status post-status--{{ post.status }}">{{ post.status }}</span>

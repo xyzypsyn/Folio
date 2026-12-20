@@ -1,4 +1,11 @@
 (() => {
+  document.addEventListener("play", (event) => {
+    if (!(event.target instanceof HTMLAudioElement)) return;
+    document.querySelectorAll("audio").forEach((player) => {
+      if (player !== event.target) player.pause();
+    });
+  }, true);
+
   const postList = document.querySelector("#post-list");
   const loadOlderLink = document.querySelector("#load-older");
   const loadStatus = document.querySelector("#load-status");

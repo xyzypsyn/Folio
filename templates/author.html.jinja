@@ -6,9 +6,9 @@
     <title>{% if editing %}Edit post — {{ site_title }}{% else %}Folio — {{ site_title }}{% endif %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
     <script src="{{ url_for('static', filename='author.js') }}" defer></script>
-    {% if desktop_mode %}<script src="{{ url_for('static', filename='desktop.js') }}" defer></script>{% endif %}
+    {% if desktop_mode and not stream_item %}<script src="{{ url_for('static', filename='desktop.js') }}" defer></script>{% endif %}
   </head>
-  <body{% if desktop_mode %} class="desktop-workspace"{% endif %}>
+  <body{% if desktop_mode %} class="desktop-workspace{% if stream_item %} stream-editor{% endif %}"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     {% if desktop_mode %}{% include "_desktop_sidebar.html.jinja" %}{% endif %}
     <header class="app-header">
@@ -61,6 +61,7 @@
         id="post-form"
         class="composer-layout"
         data-edit-slug="{{ edit_slug }}"
+        data-stream-item="{{ 'true' if stream_item else 'false' }}"
         data-initial-post="{{ initial_post|tojson|forceescape if editing else '' }}"
         data-output-display="{{ output_dir_display }}"
         data-index-exists="{{ 'true' if index_exists else 'false' }}"
@@ -112,18 +113,30 @@
           <fieldset class="panel-card options-card">
             <legend>Post options</legend>
 
+            {% if stream_item %}
+            <div class="stream-options-heading">
+              <h2>Post options</h2>
+              <button type="button" class="stream-options-toggle" aria-expanded="true">Hide options</button>
+            </div>
+            {% endif %}
+
             <div class="field-group">
               <label for="post-status">Status</label>
               <select id="post-status" name="status">
+                {% if stream_item %}
+                <option value="published" selected>Published</option>
+                <option value="draft">Draft</option>
+                {% else %}
                 <option value="published" selected>Published (include in index.html)</option>
                 <option value="draft">Draft (local preview only)</option>
+                {% endif %}
               </select>
               <p id="status-help" class="hint">
                 Published posts are written into <code>{{ output_dir_display }}/index.html</code> and included when Wrangler deploys.
               </p>
             </div>
 
-            <div class="field-group">
+            <div class="field-group stream-advanced-option">
               <label for="post-slug">
                 Post slug
                 <span>({% if editing %}fixed when editing{% else %}lowercase letters, digits, hyphens{% endif %})</span>
@@ -138,13 +151,13 @@
               >
             </div>
 
-            <div class="field-group">
+            <div class="field-group stream-advanced-option">
               <label for="post-time">Date and time <span>(local input, stored as UTC)</span></label>
               <input id="post-time" name="datetime" type="datetime-local" step="1" required>
               <p id="utc-time" class="hint" aria-live="polite"></p>
             </div>
 
-            <div class="field-group">
+            <div class="field-group stream-advanced-option">
               <label for="post-summary">Summary <span>(optional)</span></label>
               <textarea id="post-summary" name="summary" rows="2" placeholder="Optional short summary shown above post blocks"></textarea>
             </div>
@@ -225,6 +238,7 @@
         </aside>
       </form>
 
+      {% if not stream_item %}
       <form id="build-site-form" method="post" action="/build" hidden>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="return_to" value="/">
@@ -300,5 +314,6 @@
         </div>
       </div>
     </dialog>
+      {% endif %}
   </body>
 </html>

@@ -84,6 +84,14 @@ class DesktopShellTests(unittest.TestCase):
         self.assertNotIn('connect("create"', source)
         self.assertNotIn("def create_child_webview", source)
 
+    def test_shell_checks_unsaved_stream_edits_before_project_switch_or_close(self):
+        source = (PROJECT_ROOT / "src/desktop.py").read_text(encoding="utf-8")
+        self.assertIn("window.__folioHasUnsavedStreamPosts", source)
+        self.assertIn("project_switch_dirty_check", source)
+        self.assertIn("close_dirty_check", source)
+        self.assertIn("Discard and open project", source)
+        self.assertIn("Discard and close", source)
+
     def test_header_build_worker_receives_only_the_project_argument(self):
         module = ast.parse(
             (PROJECT_ROOT / "src/desktop.py").read_text(encoding="utf-8")

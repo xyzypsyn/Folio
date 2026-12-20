@@ -2,6 +2,7 @@ import hashlib
 import os
 import shutil
 import tempfile
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -18,6 +19,9 @@ from .parser import (
 )
 from .site_branding import render_logo_assets
 from .site_links import site_social_links
+
+
+_BUILD_LOCK = threading.RLock()
 
 
 MANAGED_SITE_ASSETS = (
@@ -98,6 +102,12 @@ def _sync_program_site_assets(
 
 
 def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int]:
+    """Serialize builds so concurrent desktop editors cannot clobber temp output."""
+    with _BUILD_LOCK:
+        return _build_unlocked(project_root, include_drafts=include_drafts)
+
+
+def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int]:
     config = load_config(project_root)
     site_config = config.get("site")
     if not isinstance(site_config, dict):

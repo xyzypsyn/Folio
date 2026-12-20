@@ -13,7 +13,7 @@ from .config import load_config, output_directory
 from .deployment import create_pages_project, validate_pages_target
 from .frontmatter import SourceError
 from .site_branding import LOGO_SOURCE
-from .site_links import SOCIAL_PLATFORMS, site_social_links
+from .site_links import SOCIAL_PLATFORMS, site_social_links, social_setting_value
 from .submissions import DATABASE_NAME, submission_database
 
 
@@ -92,13 +92,18 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         raise SourceError("config.toml: project requires a [paths] table")
     if not isinstance(deploy, dict):
         deploy = {}
-    social_links = site_social_links(site)
+    site_social_links(site)  # validate stored values, including legacy HTTPS URLs
+    configured_social = site.get("social", {})
+    social_links = {
+        key: social_setting_value(key, configured_social.get(key, ""))
+        for key, _label in SOCIAL_PLATFORMS
+    }
     return {
         "project_dir": str(project_root.resolve()),
         "site_title": site_title,
         "email": email,
         "phone": phone,
-        "social_links": {link["key"]: link["url"] for link in social_links},
+        "social_links": social_links,
         "output": paths.get("output", "build"),
         "pages_enabled": deploy.get("provider") == "cloudflare_pages",
         "project_name": deploy.get("project_name", ""),

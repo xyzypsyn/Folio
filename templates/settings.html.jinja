@@ -80,12 +80,17 @@
 
         <fieldset>
           <legend>Social links</legend>
-          <p>Optional profile links appear below the site header. Enter full HTTPS addresses; leave a field blank to hide it.</p>
+          <p>Optional profile links appear below the site header. Enter an @ handle for each social platform; Website takes a full HTTPS address. Leave a field blank to hide it.</p>
           <input type="hidden" name="social_links_submitted" value="1">
           {% for key, label in social_platforms %}
           <label for="social-{{ key }}">{{ label }}</label>
+          {% if key == "website" %}
           <input id="social-{{ key }}" name="social_{{ key }}" type="url" inputmode="url" maxlength="300"
-                 placeholder="https://" value="{{ settings.social_links.get(key, '') }}">
+                 placeholder="https://example.com" value="{{ settings.social_links.get(key, '') }}">
+          {% else %}
+          <input id="social-{{ key }}" name="social_{{ key }}" type="text" maxlength="300"
+                 placeholder="@handle" autocomplete="off" value="{{ settings.social_links.get(key, '') }}">
+          {% endif %}
           {% endfor %}
         </fieldset>
 

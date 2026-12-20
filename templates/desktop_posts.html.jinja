@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Posts — Folio</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
+    <script src="{{ url_for('static', filename='desktop.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='desktop-stream.js') }}" defer></script>
+  </head>
+  <body class="desktop-workspace desktop-post-stream-page">
+    <a class="skip-link" href="#main-content">Skip to posts</a>
+    {% include "_desktop_sidebar.html.jinja" %}
+    <header class="app-header">
+      <div class="header-top">
+        {% include "_desktop_sidebar_toggle.html.jinja" %}
+        <div>
+          <h1>Posts</h1>
+          <p class="header-subtitle">Edit posts in date order. Older posts load as you scroll.</p>
+        </div>
+        <div class="desktop-header-actions">
+          <a class="button-link primary" href="/preview-build?desktop=1">Preview &amp; Build</a>
+          <button id="desktop-new-post" type="button" class="primary">New post</button>
+        </div>
+      </div>
+    </header>
+    <main id="main-content" class="desktop-stream-main" data-csrf-token="{{ csrf_token }}" data-focus-slug="{{ focus_slug }}" data-create-new="{{ 'true' if create_new else 'false' }}">
+      <p class="stream-navigation-status" role="status" aria-live="polite"></p>
+      <div id="desktop-post-stream" class="desktop-post-stream" aria-label="Chronological editable posts" data-next-offset="{{ desktop_stream_next if desktop_stream_next is not none else '' }}">
+        {% for post in desktop_stream_posts %}
+        <article class="stream-post" data-post-slug="{{ post.slug }}" data-post-timestamp="{{ post.timestamp }}">
+          <header class="stream-post-header">
+            <h2>{{ post.title }}</h2>
+            <time datetime="{{ post.timestamp }}">{{ post.display_timestamp }}</time>
+            <span class="post-status post-status--{{ post.status }}">{{ post.status }}</span>
+            <span class="stream-post-save-state" role="status">Saved</span>
+          </header>
+          <iframe class="stream-post-editor" title="Edit {{ post.title }}" src="/desktop/editor/{{ post.slug }}?desktop=1&amp;stream=1" loading="eager"></iframe>
+        </article>
+        {% endfor %}
+      </div>
+      {% if not desktop_stream_posts %}
+      <section class="desktop-stream-empty">
+        <h2>No posts yet</h2>
+        <p>Create your first post. It will open here without a starter text item.</p>
+        <button type="button" class="primary" data-new-post>Create a post</button>
+      </section>
+      {% endif %}
+      <button id="desktop-stream-load-more" type="button" class="secondary"{% if desktop_stream_next is none %} hidden{% endif %}>Load older posts</button>
+      <p id="desktop-stream-load-status" class="status-banner" role="status" aria-live="polite"></p>
+    </main>
+  </body>
+</html>

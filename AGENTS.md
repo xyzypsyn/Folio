@@ -3,167 +3,218 @@
 ## Start here
 
 Read `ROADMAP.md` and the relevant code before making changes. Inspect
-existing project instructions, documentation, and tests before adding
-new patterns. Treat the roadmap as the source for current priorities and
-release gates; update it when a change materially affects those plans.
+existing project instructions, documentation, tests, the current branch, and
+working-tree state. Treat the roadmap as the source for priorities and
+release gates; update it when evidence materially changes their status.
 
-Work on the smallest coherent change that advances the requested task.
-Preserve existing behavior unless the task explicitly calls for changing
-it. Explain any assumptions and report verification limits.
+Work on one coherent improvement at a time. Preserve existing behavior and
+project data unless the task calls for a change. Distinguish implemented
+behavior, automated verification, and graphical or service checks that still
+need user review.
 
 ## Product direction
 
-Folio is a local-first tool for creating and publishing static sites.
-A user should be able to open a site folder, write and arrange a post,
-preview the result, and build a deployable site from the Ubuntu desktop
-without needing a terminal.
+Folio is a local-first tool for creating and publishing static sites. A user
+should be able to open a site folder, write and arrange posts, preview the
+result, and build a deployable site from the Ubuntu desktop without needing a
+terminal.
 
-The site project is the durable source of truth. Posts, media, settings,
-and history should remain understandable and usable without Folio.
-Preserve project data when upgrading or removing the application.
+The site project is the durable source of truth. Posts, media, settings, and
+history should remain understandable and usable without Folio. Preserve
+project data when upgrading or removing the application.
 
-Local writing, saving, previewing, and building must work without a
-Cloudflare account or Wrangler. Hosted features are optional.
+Local writing, saving, previewing, and building must work without a Cloudflare
+account or Wrangler. Hosted features are optional and have separate
+verification gates.
 
 ## Architecture
 
 Maintain one shared authoring experience:
 
-- The browser editor provides the editing interface.
-- The GTK desktop application provides the window, project selection,
-  and the lifecycle of the local server hosting that interface.
+- The browser editor provides the authoring interface.
+- The GTK desktop application provides the window, project selection, and
+  lifecycle of the local server hosting that interface.
 - The CLI and editor use the same authoring and build core.
 
-The default desktop application hosts the editor in WebKitGTK. Improve
-the hosted experience through the shared editor and its integration with
-the desktop shell. Do not create a second set of native GTK screens for
-posts, media, settings, history, or submissions.
+The default desktop application hosts the editor in WebKitGTK. Improve this
+experience through the shared editor and its desktop integration. Keep the
+experimental native GTK editor separate; change it only when a task
+specifically calls for it.
 
-The experimental native GTK editor is separate from the default desktop
-experience. Change it only when the task specifically calls for it.
+Keep the authoring server bound to loopback. Start and stop it reliably with
+the desktop application, and show understandable startup and port errors.
 
-Keep the authoring server bound to loopback. Start and stop it reliably
-with the desktop application, and surface startup and port errors in a
-way the user can understand.
+## Desktop and authoring experience
 
-## Desktop experience
+Design the WebKit-hosted desktop interface as a cohesive writing and site
+management workspace. Keep navigation clear, give writing room, and preserve
+the existing browser layout for ordinary browser visits.
 
-Design the WebKit-hosted desktop interface as a cohesive workspace.
-Favor clear navigation, readable labels, predictable placement, and
-enough space for writing and editing mixed-media posts.
+The Posts workspace should support editing multiple posts in a chronological
+stream. Users should be able to edit posts in place without opening each one
+as a separate page. Load older posts incrementally as the user scrolls.
+Present each post in a format that relates clearly to the generated-site
+preview. Keep draft or published state, save state, and post actions clear.
+Loading more posts or navigating within the workspace must not discard another
+post's unsaved edits, focus, or scroll position.
 
-Use a left sidebar as the principal place for project navigation and
-context:
+Provide clear project navigation and an obvious New post action. Open the
+Posts workspace by default rather than opening a blank new post. A new post
+starts without a content item; users add the item types they need. Provide a
+clear way to close the selected post or return to the Posts workspace.
 
-- Keep the current project identifiable and provide a clear path to
-  open or switch projects.
-- In the posts context, show the project's posts, the current selection,
-  and draft or published status. Make creating a post easy to find.
-- In other contexts, show navigation or information relevant to the
-  selected task. Keep the route back to posts clear.
-- Support useful empty, loading, and error states.
-- Adapt the layout for smaller windows, with an accessible way to
-  collapse and reopen the sidebar.
+Put generated-site preview on its own destination with a clearly labeled,
+easy-to-find navigation control. Keep draft-inclusive preview distinct from
+the exact published output. Keep local build distinct from post publication
+and Cloudflare deployment.
 
-Organize other destinations around real user tasks, such as media,
-preview and build, and settings. Include revisions and submissions where
-their existing workflows warrant them. Do not add placeholder screens
-that imply unavailable functionality.
+Keep secondary post options from crowding the writing area. Where the
+interface uses a right-side options rail, provide a labeled, keyboard
+accessible minimize and restore control. Preserve entered values when the
+rail is collapsed. Put site-wide build and deployment controls in an
+appropriate Preview or Build destination rather than mixing them with
+per-post controls.
 
-Keep the main area focused on the selected task. Preserve support for
-the existing post item types and their editing behavior.
+Support opening and switching projects, clear empty/loading/error states, and
+small window sizes. Keep sidebar and destination navigation consistent across
+the workspace.
 
-When desktop-specific presentation is necessary, use an explicit,
-reliable desktop context. Reuse shared components and behavior, and
-preserve the browser editor's usability.
+## Keyboard, accessibility, and window behavior
 
-## Authoring and publishing
+Treat keyboard use as a complete workflow. Provide meaningful focus order,
+visible focus, accessible names, and keyboard operation for navigation,
+editing, menus, dialogs, and actions. Add or improve a conventional menubar
+and command structure when the task or roadmap calls for it. Use clear
+labels and document visible keyboard shortcuts; follow Ubuntu conventions
+for menu and shortcut keys.
 
-- Ordinary text items use Markdown.
-- HTML code items render sanitized source markup.
-- Preserve supported formatting when pasting from office editors.
-- New post slugs default to a readable title followed by a UTC date and
-  time, unless the user chooses otherwise.
-- Make save state clear and protect users from losing unsaved work.
-- Treat saving, previewing, building, and publishing as distinct
-  actions. Clearly identify previews that include drafts.
-- Publishing to Cloudflare Pages requires a separate, explicit,
-  confirmed action.
-- Keep credentials out of site projects and logs.
+Check resizing, high-DPI behavior, and screen-reader labels for changed
+interfaces. Preserve and restore the window's maximized state and dimensions
+across sessions. Avoid relying on window-position restoration where the
+display system does not support it reliably.
 
-Do not silently alter published output, project content, or user data.
-Give users clear information and a recovery path before destructive
-operations.
+## Editing and media
+
+Ordinary Text items use Markdown. HTML code items render sanitized source
+markup. Preserve supported formatting when pasting from office and
+note-taking applications, sanitize pasted markup, and retain a reliable
+plain-text fallback.
+
+Support existing text, gallery, audio, document, and YouTube items. New posts
+should not begin with an unnecessary Text item. Audio labels are optional.
+Selecting multiple MP3 files should create one audio item per file, with an
+optional label for each. When one audio player starts, pause any other player
+on that page, including players loaded later.
+
+A user should be able to add more images to an existing gallery through
+successive file selections. Preserve the gallery item and its current images
+when another selection is added.
+
+Use understandable progress and error messages for uploads, image
+normalization, builds, and hosted operations. Report upload percentage when
+measurable and processing phases when it is not.
+
+## Site settings and generated output
+
+Store site settings with the project as intended by the existing format.
+Preserve compatibility with existing projects and settings.
+
+Website fields accept full HTTPS URLs. Social profile fields should accept
+user-friendly `@handle` values and construct platform URLs for supported
+services. Continue to read recognized full profile URLs already stored in
+`config.toml`. Validate values before saving.
+
+Render configured identity and social links consistently in generated pages
+and previews. Keep the site header readable at narrow widths. Do not add
+profile links or other site content when the corresponding setting is empty.
+
+When changing generated output, verify both draft preview and published
+build behavior. Drafts must remain excluded from published output until the
+post is marked published.
+
+## Saving, publishing, and destructive actions
+
+Make save state clear and protect users from losing unsaved work when
+navigating, switching projects, or closing the application. Saving, previewing,
+building, marking a post published, and deploying are distinct actions and
+should be labeled accordingly.
+
+Publishing to Cloudflare Pages requires a separate, explicit, confirmed
+action. Keep credentials out of site projects and logs. Keep submission data
+out of diagnostic output.
+
+Do not silently alter published output, project content, or user data. Explain
+the consequence and offer recovery before destructive operations, including
+revision restore, media repair, and submission deletion.
 
 ## Data and file handling
 
-Store site configuration in the project as intended by the existing
-application. Keep application preferences in the appropriate XDG
-location. Do not depend on a writable installed application directory.
+Keep application preferences in the appropriate XDG location. Do not depend
+on a writable installed application directory.
 
-Handle missing, moved, unreadable, or read-only project folders with
-clear errors and practical recovery options. Support paths containing
-spaces and non-ASCII characters.
+Handle missing, moved, unreadable, or read-only project folders with clear
+errors and practical recovery options. Support paths with spaces and
+non-ASCII characters.
 
-Preserve compatibility with existing projects and revisions. When a
-format change is necessary, provide a deliberate migration or
-compatibility strategy and document its consequences.
-
-## Accessibility and interaction
-
-Support keyboard navigation, visible focus, meaningful accessible names,
-and sensible focus order. Check resizing, high-DPI display behavior, and
-screen-reader labels for changed interfaces.
-
-Use consistent language for actions and states. Prefer visible,
-understandable controls over interactions that require users to discover
-a gesture or memorize an icon. Provide feedback for work in progress,
-success, and failure.
+Preserve compatibility with existing projects and revisions. When a format
+change is necessary, provide a deliberate migration or compatibility strategy
+and document its consequences.
 
 ## Hosted features
 
-Cloudflare Pages publishing and the optional submissions service have
-their own verification gates. Keep them separate from the local
-authoring workflow.
+Cloudflare Pages publishing and the optional submissions service have their
+own verification gates. They must not block local authoring and building.
 
-Do not claim a hosted workflow is verified solely because a mock or
-local test passes. Document when real Pages or D1 verification remains
-outstanding. Require deliberate confirmation for deletion of
-submissions, and make retention and export behavior clear.
+Do not claim a hosted workflow is verified solely because a mock or local test
+passes. Verify Pages and D1 against real, isolated resources before claiming
+those workflows work. Keep credentials out of project content and logs.
+
+Make submissions export and deliberate deletion explicit. Document retention
+behavior and require confirmation before deletion.
 
 ## Packaging and release
 
-The first release target described in the roadmap is an amd64 `.deb`
-for Ubuntu 26.04 LTS. Keep the CLI, browser editor, and desktop shell
-usable in the installed package without a source checkout or a virtual
-environment.
+The first release target described in the roadmap is an amd64 `.deb` for
+Ubuntu 26.04 LTS. Keep the CLI, browser editor, and desktop shell usable in
+the installed package without a source checkout or virtual environment.
 
-Resolve installed templates and assets from their packaged locations.
-Audit runtime dependencies and avoid requiring write access to installed
-application files.
+The desktop launcher uses Ubuntu's GTK 4, libadwaita, WebKitGTK 6, and
+PyGObject system packages. Do not copy `gi` into Folio or install PyGObject
+with pip. Ensure the interpreter used by the desktop launcher can import
+the system bindings. Preserve users' existing virtual environments and site
+projects during setup and evaluation.
 
-Treat graphical installation, real package upgrades, removal and purge,
-and hosted-service workflows as separate checks. Do not imply that
-earlier CLI or server-side package checks verify the current graphical
-shell.
+Resolve installed templates and assets from their packaged locations. Audit
+runtime dependencies and avoid requiring write access to installed
+application files. Treat graphical installation, real package upgrades,
+removal and purge, and hosted-service workflows as separate checks.
+
+Do not treat a source launch or package smoke test as proof that the installed
+graphical application works. State which package and source revision were
+actually checked.
 
 ## Implementation and verification
 
-Before editing, trace the affected workflow from the user interface to
-the shared core. Follow existing conventions where they support the
-project's direction. Avoid unrelated refactors and new dependencies
-without a clear need.
+Trace the affected workflow from the user interface through the server to
+the shared core before editing. Follow existing conventions where they support
+the project direction. Avoid unrelated refactors and dependencies without a
+clear need.
 
-Run checks appropriate to the change, including existing tests where
-relevant. For desktop changes, exercise the actual WebKit-hosted
-interface when a graphical environment is available. For changes to
-saving or building, verify that content can be saved, reopened, and
-built without losing data.
+Run checks appropriate to the change, including relevant existing tests.
+For desktop changes, exercise the actual WebKit-hosted interface when a
+graphical environment is available. Automated tests and successful startup
+do not count as visual verification. For save or build changes, verify that
+content can be saved, reopened, and built without loss.
 
-If a required environment, dependency, or external service is
-unavailable, state what was verified and what remains unverified.
-Do not substitute a simulated check for a real release gate without
-saying so.
+For settings or project-format changes, check compatibility with existing
+configurations. For media changes, check the generated preview and published
+output. For hosted changes, report whether tests used real services or
+isolated substitutes.
 
-In the final report, describe the user-visible change, the reason for
-it, the checks performed, and any material limitations.
+If a required environment, dependency, or external service is unavailable,
+state what was verified and what remains unverified. Do not overstate a
+check's coverage.
+
+In the final report, describe the user-visible change, why it was made,
+checks performed, and material limitations. Keep the report concise and
+identify any action that still needs the user's visual review.

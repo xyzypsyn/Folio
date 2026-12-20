@@ -10,6 +10,7 @@ from PIL import Image
 from src.frontmatter import SourceError
 from src.site_branding import render_logo_assets, save_logo
 from src.site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
+from src.site_links import site_social_links
 
 
 class SiteSettingsTests(unittest.TestCase):
@@ -124,7 +125,7 @@ output = "build"
             self.assertEqual(config["site"]["email"], "hello@example.test")
             self.assertEqual(config["site"]["phone"], "+1 555 010 1234")
             self.assertEqual(config["site"]["social"]["instagram"], "https://instagram.com/example")
-            self.assertEqual(settings["social_links"]["x"], "https://x.com/example")
+            self.assertEqual(settings["social_links"]["x"], "example")
             self.assertEqual(
                 config["deploy"],
                 {
@@ -139,11 +140,45 @@ output = "build"
             self.assertEqual(settings["phone"], "+1 555 010 1234")
             self.assertTrue(settings["pages_enabled"])
 
+    def test_social_handles_expand_to_profile_urls_and_website_stays_a_url(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            handles = {
+                "website": "https://example.test/about",
+                "instagram": "@writer.name",
+                "x": "@writer_name",
+                "bluesky": "@writer.example",
+                "youtube": "@writer_channel",
+                "tiktok": "writer.channel",
+            }
+            saved = save_project_settings(
+                root,
+                output="build",
+                pages_enabled=False,
+                project_name="",
+                branch="",
+                social_links=handles,
+            )
+            links = site_social_links(tomllib.loads((root / "config.toml").read_text())["site"])
+            self.assertEqual(saved["social_links"]["website"], "https://example.test/about")
+            self.assertEqual(saved["social_links"]["instagram"], "@writer.name")
+            self.assertEqual(
+                {link["key"]: link["url"] for link in links},
+                {
+                    "website": "https://example.test/about",
+                    "instagram": "https://www.instagram.com/writer.name/",
+                    "x": "https://x.com/writer_name",
+                    "bluesky": "https://bsky.app/profile/writer.example",
+                    "youtube": "https://www.youtube.com/@writer_channel",
+                    "tiktok": "https://www.tiktok.com/@writer.channel",
+                },
+            )
+
     def test_rejects_unsafe_social_url_without_changing_config(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))
             original = (root / "config.toml").read_bytes()
-            with self.assertRaisesRegex(SourceError, "HTTPS URL"):
+            with self.assertRaisesRegex(SourceError, "@ handle"):
                 save_project_settings(
                     root, output="build", pages_enabled=False, project_name="", branch="",
                     social_links={"instagram": "javascript:alert(1)"},

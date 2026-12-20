@@ -17,6 +17,96 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class WebAuthoringTests(unittest.TestCase):
+    def test_desktop_stream_pages_posts_and_saves_independent_edits(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "content/posts").mkdir(parents=True)
+            (root / "content/media/vv").mkdir(parents=True)
+            for directory in ("templates", "static", "authoring_static"):
+                shutil.copytree(PROJECT_ROOT / directory, root / directory)
+            (root / "content/media/manifest.json").write_text(
+                '{"assets": [], "last_allocated_id": 0}', encoding="utf-8"
+            )
+            (root / "config.toml").write_text(
+                '[site]\ntitle = "Stream test"\nlanguage = "en"\n'
+                '[paths]\nposts = "content/posts"\nmedia = "content/media/vv"\n'
+                'media_manifest = "content/media/manifest.json"\n'
+                'templates = "templates"\nstatic = "static"\noutput = "build"\n',
+                encoding="utf-8",
+            )
+            for index in range(18):
+                slug = f"stream-{index:02d}"
+                status = "draft" if index == 16 else "published"
+                timestamp = f"2026-12-{index + 1:02d}T12:00:00Z"
+                (root / "content/posts" / f"2026-12-{index + 1:02d}-{slug}.txt").write_text(
+                    "---\n"
+                    f"date: 2026-12-{index + 1:02d}\n"
+                    f"timestamp: '{timestamp}'\n"
+                    f"slug: {slug}\n"
+                    f"status: {status}\n"
+                    f"title: Stream post {index:02d}\n"
+                    "summary: ''\n"
+                    "items:\n"
+                    "- type: text\n"
+                    f"  text: Original {index:02d}\n"
+                    "---\n",
+                    encoding="utf-8",
+                )
+
+            app = create_app(root)
+            app.testing = True
+            client = app.test_client()
+            page = client.get("/posts?desktop=1")
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.data.count(b'class="stream-post"'), 8)
+            self.assertIn(b"Stream post 17", page.data)
+            self.assertIn(b"Stream post 10", page.data)
+            self.assertNotIn(b'src="/desktop/editor/stream-09', page.data)
+
+            second = client.get("/api/desktop/posts?offset=8&limit=8").json
+            third = client.get("/api/desktop/posts?offset=16&limit=8").json
+            self.assertEqual(len(second["posts"]), 8)
+            self.assertEqual(len(third["posts"]), 2)
+            self.assertIsNone(third["next_offset"])
+            self.assertEqual(second["posts"][0]["slug"], "stream-09")
+            selected = client.get("/api/desktop/posts/stream-02")
+            self.assertEqual(selected.status_code, 200)
+            self.assertEqual(selected.json["post"]["title"], "Stream post 02")
+
+            with client.session_transaction() as session:
+                csrf = session["csrf_token"]
+            for slug, title, status in (
+                ("stream-17", "Newest edited independently", "published"),
+                ("stream-16", "Draft edited independently", "draft"),
+            ):
+                record = get_post_record(root, slug)
+                payload = {
+                    "title": title,
+                    "slug": slug,
+                    "timestamp": record["timestamp"],
+                    "status": status,
+                    "summary": "",
+                    "revision": record["_revision"],
+                    "items": [{"type": "text", "html": f"<p>Body for {title}</p>"}],
+                }
+                response = client.put(
+                    f"/api/posts/{slug}",
+                    data={"csrf_token": csrf, "payload": json.dumps(payload)},
+                    content_type="multipart/form-data",
+                )
+                self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+                self.assertEqual(response.json["slug"], slug)
+
+            self.assertEqual(get_post_record(root, "stream-17")["title"], "Newest edited independently")
+            self.assertEqual(get_post_record(root, "stream-16")["title"], "Draft edited independently")
+            published = (root / "build/index.html").read_text(encoding="utf-8")
+            draft_preview = (root / ".author-preview/index.html").read_text(encoding="utf-8")
+            self.assertIn("Newest edited independently", published)
+            self.assertNotIn("Draft edited independently", published)
+            self.assertIn("Draft edited independently", draft_preview)
+            reopened = client.get("/desktop/editor/stream-17?desktop=1&stream=1")
+            self.assertIn(b"Newest edited independently", reopened.data)
+
     def test_accessible_author_page_can_create_and_preview_a_post(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -94,17 +184,30 @@ branch = "main"
             empty_posts_page = client.get("/posts")
             self.assertEqual(empty_posts_page.status_code, 200)
             self.assertIn(b"No posts match these filters.", empty_posts_page.data)
-            desktop_page = client.get("/?desktop=1")
+            desktop_redirect = client.get("/?desktop=1")
+            self.assertEqual(desktop_redirect.status_code, 302)
+            desktop_page = client.get("/posts?desktop=1")
             self.assertEqual(desktop_page.status_code, 200)
-            self.assertIn(b'class="desktop-workspace"', desktop_page.data)
+            self.assertIn(b'class="desktop-workspace desktop-post-stream-page"', desktop_page.data)
             self.assertIn(b"Project workspace", desktop_page.data)
             self.assertIn(b"Preview &amp; Build", desktop_page.data)
-            self.assertIn(b"No posts yet. Start with a new post.", desktop_page.data)
-            self.assertIn(b"Build and preview published site", desktop_page.data)
+            self.assertIn(b"No posts yet", desktop_page.data)
+            self.assertIn(b"Older posts load as you scroll", desktop_page.data)
             self.assertIn(b'id="desktop-sidebar-toggle"', desktop_page.data)
             self.assertIn(b'aria-controls="desktop-sidebar"', desktop_page.data)
-            self.assertIn(b'id="open-preview" class="secondary"', desktop_page.data)
-            self.assertNotIn(b'target="_blank"', desktop_page.data)
+            self.assertIn(b'id="desktop-new-post"', desktop_page.data)
+            self.assertNotIn(b'id="dedicated-preview-frame"', desktop_page.data)
+            preview_build_page = client.get("/preview-build?desktop=1")
+            self.assertEqual(preview_build_page.status_code, 200)
+            self.assertIn(b'id="dedicated-preview-frame"', preview_build_page.data)
+            self.assertIn(b"Draft preview", preview_build_page.data)
+            self.assertIn(b"Published output", preview_build_page.data)
+            self.assertIn(b"Confirm &amp; deploy", preview_build_page.data)
+            new_editor = client.get("/desktop/editor/new?desktop=1&stream=1")
+            self.assertEqual(new_editor.status_code, 200)
+            self.assertIn(b'class="desktop-workspace stream-editor"', new_editor.data)
+            self.assertIn(b"Hide options", new_editor.data)
+            self.assertIn(b'data-stream-item="true"', new_editor.data)
             desktop_post_api = client.get("/api/desktop/posts?offset=0")
             self.assertEqual(desktop_post_api.status_code, 200)
             self.assertEqual(desktop_post_api.json["posts"], [])
@@ -406,7 +509,7 @@ branch = "main"
                     "email": "contact@example.test",
                     "phone": "+1 555 010 9876",
                     "social_links_submitted": "1",
-                    "social_instagram": "https://instagram.com/test-journal",
+                    "social_instagram": "@test_journal",
                     "monospace_font_submitted": "1",
                     "monospace_font": "on",
                     "pages_enabled": "on",
@@ -417,7 +520,7 @@ branch = "main"
             self.assertEqual(settings_response.status_code, 200)
             self.assertEqual(settings_response.json["settings"]["output"], "release")
             self.assertTrue(settings_response.json["settings"]["monospace_font"])
-            self.assertEqual(settings_response.json["settings"]["social_links"]["instagram"], "https://instagram.com/test-journal")
+            self.assertEqual(settings_response.json["settings"]["social_links"]["instagram"], "@test_journal")
             self.assertEqual(
                 settings_response.json["settings"]["site_title"],
                 "Test Journal Online",

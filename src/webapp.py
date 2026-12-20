@@ -6,6 +6,7 @@ import tempfile
 import threading
 import webbrowser
 from dataclasses import replace
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -24,6 +25,7 @@ from flask import (
     send_from_directory,
     session,
     stream_with_context,
+    url_for,
 )
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
@@ -57,6 +59,7 @@ from .youtube import extract_youtube_video_id
 
 DOCUMENT_EXTENSIONS = {".html", ".pdf", ".txt"}
 DESKTOP_POST_PAGE_SIZE = 30
+DESKTOP_STREAM_PAGE_SIZE = 8
 
 
 class BuiltSitePreviewServer:
@@ -164,38 +167,32 @@ def create_app(project_root: Path) -> Flask:
         "media", "content/media/vv"
     )
 
-    def desktop_post_page(offset: int = 0, query: str = "") -> tuple[list[dict[str, str]], int]:
-        sources = list(posts_dir.glob("*.txt"))
-        sources.sort(key=lambda source: (source.stat().st_mtime_ns, source.name), reverse=True)
+    def desktop_post_page(
+        offset: int = 0,
+        query: str = "",
+        limit: int = DESKTOP_POST_PAGE_SIZE,
+    ) -> tuple[list[dict[str, str]], int]:
         matching: list[dict[str, str]] = []
         needle = query.strip().casefold()
-        if not needle:
-            total = len(sources)
-            page_sources = sources[offset:offset + DESKTOP_POST_PAGE_SIZE]
-        else:
-            page_sources = sources
-            total = 0
-        for index, source in enumerate(page_sources):
+        for source in posts_dir.glob("*.txt"):
             try:
                 post = parse_post(source)
             except (SourceError, OSError, UnicodeError):
                 continue
             title = post.title or f"Untitled — {post.slug}"
-            if needle and needle not in f"{title} {post.slug}".casefold():
+            if needle and needle not in f"{title} {post.slug} {post.summary}".casefold():
                 continue
-            if needle:
-                total += 1
-                if total <= offset:
-                    continue
-                if len(matching) >= DESKTOP_POST_PAGE_SIZE:
-                    continue
             matching.append({
                 "slug": post.slug,
                 "title": title,
                 "status": post.status,
                 "timestamp": post.timestamp.isoformat(),
+                "display_timestamp": post.timestamp.strftime("%b %d, %Y %H:%M UTC"),
+                "summary": post.summary,
             })
-        return matching, total
+        matching.sort(key=lambda item: (item["timestamp"], item["slug"]), reverse=True)
+        total = len(matching)
+        return matching[offset:offset + limit], total
 
     @app.context_processor
     def desktop_workspace_context():
@@ -214,6 +211,9 @@ def create_app(project_root: Path) -> Flask:
                         "title": selected["title"] or f"Untitled — {selected_slug}",
                         "status": selected["status"],
                         "timestamp": selected["timestamp"],
+                        "display_timestamp": datetime.fromisoformat(
+                            selected["timestamp"].replace("Z", "+00:00")
+                        ).strftime("%b %d, %Y %H:%M UTC"),
                     }
                     desktop_posts = [
                         post for post in desktop_posts if post["slug"] != selected_slug
@@ -238,9 +238,32 @@ def create_app(project_root: Path) -> Flask:
                 raise ValueError
         except ValueError:
             abort(400)
-        posts, total = desktop_post_page(offset, request.args.get("q", ""))
-        next_offset = offset + DESKTOP_POST_PAGE_SIZE if offset + len(posts) < total else None
+        try:
+            limit = int(request.args.get("limit", str(DESKTOP_POST_PAGE_SIZE)))
+            if limit < 1 or limit > DESKTOP_POST_PAGE_SIZE:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        posts, total = desktop_post_page(offset, request.args.get("q", ""), limit)
+        next_offset = offset + len(posts) if offset + len(posts) < total else None
         return jsonify(posts=posts, total=total, next_offset=next_offset)
+
+    @app.get("/api/desktop/posts/<slug>")
+    def desktop_post_metadata_api(slug: str):
+        try:
+            post = get_post_record(project_root, slug)
+        except (SourceError, OSError, UnicodeError) as exc:
+            return jsonify(error=str(exc)), 404
+        return jsonify(post={
+            "slug": slug,
+            "title": post["title"] or f"Untitled — {slug}",
+            "status": post["status"],
+            "timestamp": post["timestamp"],
+            "display_timestamp": datetime.fromisoformat(
+                post["timestamp"].replace("Z", "+00:00")
+            ).strftime("%b %d, %Y %H:%M UTC"),
+            "summary": post.get("summary", ""),
+        })
 
     def author_deployment_context() -> dict[str, object]:
         settings = project_settings(project_root)
@@ -332,6 +355,8 @@ def create_app(project_root: Path) -> Flask:
 
     @app.get("/")
     def authoring_page():
+        if request.args.get("desktop") == "1":
+            return redirect(url_for("posts_page", desktop="1"))
         token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
         try:
             deployment = author_deployment_context()
@@ -351,6 +376,8 @@ def create_app(project_root: Path) -> Flask:
 
     @app.get("/edit/<slug>")
     def edit_post_page(slug: str):
+        if request.args.get("desktop") == "1":
+            return redirect(url_for("posts_page", desktop="1", focus=slug))
         token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
         try:
             initial_post = get_post_editor_record(project_root, slug)
@@ -365,6 +392,65 @@ def create_app(project_root: Path) -> Flask:
             editing=True,
             edit_slug=slug,
             initial_post=initial_post,
+            **deployment,
+            **summary,
+        )
+
+    @app.get("/desktop/editor/new")
+    def desktop_new_post_editor():
+        token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        try:
+            deployment = author_deployment_context()
+            summary = author_output_summary()
+        except SourceError as exc:
+            return render_template("author_error.html.jinja", message=str(exc)), 422
+        return render_template(
+            "author.html.jinja",
+            csrf_token=token,
+            project_root=project_root,
+            editing=False,
+            edit_slug="",
+            initial_post=None,
+            stream_item=True,
+            **deployment,
+            **summary,
+        )
+
+    @app.get("/desktop/editor/<slug>")
+    def desktop_existing_post_editor(slug: str):
+        token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        try:
+            initial_post = get_post_editor_record(project_root, slug)
+            deployment = author_deployment_context()
+            summary = author_output_summary()
+        except SourceError as exc:
+            return render_template("author_error.html.jinja", message=str(exc)), 422
+        return render_template(
+            "author.html.jinja",
+            csrf_token=token,
+            project_root=project_root,
+            editing=True,
+            edit_slug=slug,
+            initial_post=initial_post,
+            stream_item=True,
+            **deployment,
+            **summary,
+        )
+
+    @app.get("/preview-build")
+    def preview_build_page():
+        if request.args.get("desktop") != "1":
+            return redirect(url_for("authoring_page"))
+        token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        try:
+            deployment = author_deployment_context()
+            summary = author_output_summary()
+        except SourceError as exc:
+            return render_template("author_error.html.jinja", message=str(exc)), 422
+        return render_template(
+            "preview_build.html.jinja",
+            csrf_token=token,
+            project_root=project_root,
             **deployment,
             **summary,
         )
@@ -645,6 +731,23 @@ def create_app(project_root: Path) -> Flask:
     @app.get("/posts")
     def posts_page():
         token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        desktop_mode = request.args.get("desktop") == "1"
+        if desktop_mode:
+            desktop_stream_posts, total = desktop_post_page(
+                0, limit=DESKTOP_STREAM_PAGE_SIZE
+            )
+            return render_template(
+                "desktop_posts.html.jinja",
+                csrf_token=token,
+                project_root=project_root,
+                desktop_stream_posts=desktop_stream_posts,
+                desktop_stream_next=(
+                    len(desktop_stream_posts) if len(desktop_stream_posts) < total else None
+                ),
+                desktop_stream_total=total,
+                focus_slug=request.args.get("focus", ""),
+                create_new=request.args.get("new") == "1",
+            )
         query = request.args.get("q", "").strip()
         status_filter = request.args.get("status", "all")
         if status_filter not in {"all", "published", "draft"}:
@@ -985,6 +1088,7 @@ def create_app(project_root: Path) -> Flask:
                 return jsonify(
                     saved=True,
                     post=post_path.relative_to(project_root).as_posix(),
+                    slug=post_slug,
                     revision=revision,
                     build_error=str(exc),
                 ), 422
@@ -995,6 +1099,7 @@ def create_app(project_root: Path) -> Flask:
                 return jsonify(
                     saved=True,
                     post=post_path.relative_to(project_root).as_posix(),
+                    slug=post_slug,
                     revision=revision,
                     published=published,
                     drafts=drafts,
@@ -1005,6 +1110,7 @@ def create_app(project_root: Path) -> Flask:
             return jsonify(
                 saved=True,
                 post=post_path.relative_to(project_root).as_posix(),
+                slug=post_slug,
                 revision=revision,
                 published=published,
                 drafts=drafts,

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Preview &amp; Build — Folio</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='author.css') }}">
+    <script src="{{ url_for('static', filename='desktop.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='preview-build.js') }}" defer></script>
+  </head>
+  <body class="desktop-workspace desktop-preview-page">
+    <a class="skip-link" href="#main-content">Skip to preview</a>
+    {% include "_desktop_sidebar.html.jinja" %}
+    <header class="app-header">
+      <div class="header-top">
+        {% include "_desktop_sidebar_toggle.html.jinja" %}
+        <div>
+          <h1>Preview &amp; Build</h1>
+          <p class="header-subtitle">Inspect local previews, build published output, or deploy it to Cloudflare Pages.</p>
+        </div>
+        <div class="desktop-header-actions">
+          <a class="button-link" href="/posts?desktop=1">Back to Posts</a>
+          <button id="preview-build-published" class="secondary" type="button">Build published site</button>
+        </div>
+      </div>
+    </header>
+    <main id="main-content" class="desktop-preview-main" data-csrf-token="{{ csrf_token }}" data-project-name="{{ pages_project_name }}" data-branch="{{ pages_branch }}" data-output="{{ output_dir_display }}">
+      <p class="preview-output-summary" id="preview-output-summary" role="status" aria-live="polite">
+        {% if index_exists %}{{ output_dir_display }}/index.html is ready — {{ published_count }} published post(s), {{ draft_count }} draft(s).{% else %}{{ output_dir_display }}/index.html has not been built yet.{% endif %}
+      </p>
+      <section class="panel-card dedicated-preview-card" aria-labelledby="site-preview-heading">
+        <div class="preview-header">
+          <div>
+            <h2 id="site-preview-heading">Site preview</h2>
+            <p id="dedicated-preview-description" class="hint">Draft preview includes drafts and published posts. Drafts are excluded from the published site.</p>
+          </div>
+          <div class="preview-controls">
+            <div class="preview-mode-switch" role="group" aria-label="Preview mode">
+              <button type="button" data-preview-mode="draft" class="mode-tab" aria-pressed="true">Draft preview</button>
+              <button type="button" data-preview-mode="published" class="mode-tab" aria-pressed="false">Published output</button>
+            </div>
+            <button id="dedicated-preview-refresh" class="secondary" type="button">Refresh preview</button>
+          </div>
+        </div>
+        <iframe id="dedicated-preview-frame" title="Generated site preview" src="/preview/"></iframe>
+      </section>
+      <section class="panel-card dedicated-deploy-card" aria-labelledby="deploy-heading">
+        <h2 id="deploy-heading">Deploy to Cloudflare Pages</h2>
+        {% if pages_deploy_configured %}
+        <p>Deploys the published output in <code>{{ output_dir_display }}/</code> to <strong>{{ pages_project_name }}</strong> on branch <strong>{{ pages_branch }}</strong>. Drafts are excluded.</p>
+        <button id="dedicated-deploy-button" type="button" class="primary">Deploy published site…</button>
+        {% else %}
+        <p>Cloudflare deployment is optional. Configure the Pages project and branch in <a href="/settings?desktop=1">Settings</a>.</p>
+        {% endif %}
+        <p id="dedicated-build-status" class="status-banner" role="status" aria-live="polite"></p>
+        <p id="dedicated-deploy-status" class="status-banner" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <dialog id="dedicated-deploy-dialog" class="confirm-dialog" aria-labelledby="dedicated-deploy-dialog-title">
+      <div class="dialog-body">
+        <h2 id="dedicated-deploy-dialog-title">Deploy published site?</h2>
+        <p>Folio will rebuild the published output and upload it to Cloudflare Pages. Drafts are excluded.</p>
+        <dl class="dialog-details">
+          <div><dt>Project</dt><dd>{{ pages_project_name or 'Not configured' }}</dd></div>
+          <div><dt>Branch</dt><dd>{{ pages_branch or 'Not configured' }}</dd></div>
+          <div><dt>Output</dt><dd><code>{{ output_dir_display }}/</code></dd></div>
+        </dl>
+        <div class="dialog-actions">
+          <button id="dedicated-deploy-cancel" type="button">Cancel</button>
+          <button id="dedicated-deploy-confirm" class="primary" type="button">Confirm &amp; deploy</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

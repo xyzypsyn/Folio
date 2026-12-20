@@ -225,11 +225,12 @@ Build or deploy afterward to update the published files.
 
 ### Social links
 
-In **Settings → Social links**, enter full HTTPS profile URLs for the links
-you want to show. Folio stores them in the site's `config.toml` under
-`[site.social]`. The generated index and submission pages show configured
-links in a row below the site header; empty fields stay hidden. Build the site
-to update its output. These links do not require Cloudflare or Wrangler.
+In **Settings → Social links**, enter an @ handle for Instagram, X, Bluesky,
+YouTube, or TikTok. Enter a full HTTPS address for Website. Folio builds the
+platform profile links and validates each value before saving. Values are
+stored in the site's `config.toml` under `[site.social]`; older projects with
+full profile URLs remain supported. Build the site to update its output. These
+links do not require Cloudflare or Wrangler.
 
 ### Receive visitor submissions
 
