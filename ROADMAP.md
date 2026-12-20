@@ -134,10 +134,12 @@ append, revision list/restore, and searchable post list. These checks do not
 include a graphical-session install test or upgrade from an actually released
 older package.
 
-Current implementation slice: media import and item addition for galleries,
-audio, documents, and YouTube in new or existing posts. Next: provide readable
-item-level editing, reordering, alt text and descriptions, and removal while
-preserving unmodified media references. After each slice,
+Current implementation slice: media import and item management for galleries,
+audio, documents, and YouTube in new or existing posts. GTK can reorder and
+remove items, edit item titles, gallery alt text, and document descriptions;
+the main editor still edits text only for single-text posts. Next: support
+editing text items within mixed posts, editing YouTube IDs, and improve import
+feedback/thumbnail previews. After each slice,
 rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
 installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
 the laptop as changes land. Estimated release readiness is roughly 45–50%:

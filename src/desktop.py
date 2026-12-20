@@ -132,6 +132,9 @@ def run_desktop(project: Path | None = None) -> int:
                 item_menu.append(choice)
             self.add_item_button.set_popover(Gtk.Popover(child=item_menu))
             content_header.append(self.add_item_button)
+            self.manage_items_button = Gtk.Button(label="Manage items…")
+            self.manage_items_button.connect("clicked", self.manage_items)
+            content_header.append(self.manage_items_button)
             editor.append(content_header)
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
             self.body = Gtk.TextView(
@@ -375,6 +378,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_button.set_sensitive(editable)
             self.history_button.set_sensitive(self.record is not None)
             self.add_item_button.set_sensitive(self.project is not None)
+            self.manage_items_button.set_sensitive(self.project is not None)
 
         def set_post_editable(self, text_editable):
             self.title_entry.set_editable(True)
@@ -385,6 +389,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_button.set_sensitive(True)
             self.history_button.set_sensitive(True)
             self.add_item_button.set_sensitive(self.project is not None)
+            self.manage_items_button.set_sensitive(self.record is not None)
 
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
@@ -478,9 +483,144 @@ def run_desktop(project: Path | None = None) -> int:
 
         def queue_item(self, item):
             self.pending_items.append(item)
+            self.mark_items_dirty()
+            self.report("Item added. Save the post to import and keep it.")
+
+        def mark_items_dirty(self):
             self.clean_values = (*self.editor_values()[:-1], "pending")
             self.save_button.set_sensitive(True)
-            self.report("Item added. Save the post to import and keep it.")
+
+        def manage_items(self, _button):
+            if not self.pending_items:
+                self.report("This post has no items yet")
+                return
+            self.items_window = Gtk.Window(
+                title="Manage post items", transient_for=self, modal=True,
+                default_width=620, default_height=560,
+            )
+            self.items_root = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                margin_top=14, margin_bottom=14,
+                margin_start=14, margin_end=14,
+            )
+            self.items_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            self.items_root.append(self.items_scroll)
+            done = Gtk.Button(label="Done")
+            done.connect("clicked", lambda _button: self.items_window.close())
+            self.items_root.append(done)
+            self.items_window.set_child(self.items_root)
+            self.render_item_rows()
+            self.items_window.present()
+
+        def render_item_rows(self):
+            rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            for index, item in enumerate(self.pending_items):
+                card = Gtk.Frame()
+                content = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                    margin_top=10, margin_bottom=10,
+                    margin_start=10, margin_end=10,
+                )
+                card.set_child(content)
+                kind = item.get("type", "unknown").title()
+                if kind == "Youtube":
+                    kind = "YouTube"
+                heading = Gtk.Box(spacing=8)
+                heading.append(Gtk.Label(label=f"{index + 1}. {kind}", xalign=0, hexpand=True))
+                up = Gtk.Button(label="Move up", sensitive=index > 0)
+                up.connect("clicked", self.move_item, index, -1)
+                heading.append(up)
+                down = Gtk.Button(label="Move down", sensitive=index < len(self.pending_items) - 1)
+                down.connect("clicked", self.move_item, index, 1)
+                heading.append(down)
+                remove = Gtk.Button(label="Remove", sensitive=len(self.pending_items) > 1)
+                remove.connect("clicked", self.remove_item, index)
+                heading.append(remove)
+                content.append(heading)
+
+                if item.get("title") or item.get("type") in {"gallery", "audio", "document", "youtube"}:
+                    title = Gtk.Entry(
+                        placeholder_text="Item title (optional)",
+                        text=item.get("title", ""), hexpand=True,
+                    )
+                    title.connect("changed", self.item_title_changed, index)
+                    content.append(title)
+
+                kind_value = item.get("type")
+                if kind_value == "gallery":
+                    for image_index, image in enumerate(item.get("media", [])):
+                        alt = Gtk.Entry(
+                            placeholder_text="Image alt text",
+                            text=image.get("alt", ""), hexpand=True,
+                        )
+                        alt.connect("changed", self.image_alt_changed, index, image_index)
+                        content.append(alt)
+                elif kind_value == "document":
+                    description = Gtk.Entry(
+                        placeholder_text="Document description (optional)",
+                        text=item.get("description", ""), hexpand=True,
+                    )
+                    description.connect("changed", self.document_description_changed, index)
+                    content.append(description)
+                elif kind_value == "text":
+                    text = item.get("text", "")
+                    preview = Gtk.Label(
+                        label=text[:260] + ("…" if len(text) > 260 else ""),
+                        xalign=0, wrap=True,
+                    )
+                    content.append(preview)
+                elif kind_value in {"gallery", "audio", "document"}:
+                    content.append(Gtk.Label(
+                        label=f"Imported file: {item.get('file') or item.get('path', '')}",
+                        xalign=0,
+                    ))
+                rows.append(card)
+            self.items_scroll.set_child(rows)
+
+        def item_title_changed(self, entry, index):
+            if index >= len(self.pending_items):
+                return
+            value = entry.get_text().strip()
+            if value:
+                self.pending_items[index]["title"] = value
+            else:
+                self.pending_items[index].pop("title", None)
+            self.mark_items_dirty()
+
+        def image_alt_changed(self, entry, item_index, image_index):
+            try:
+                self.pending_items[item_index]["media"][image_index]["alt"] = entry.get_text().strip()
+                self.mark_items_dirty()
+            except (IndexError, KeyError, TypeError):
+                return
+
+        def document_description_changed(self, entry, index):
+            if index >= len(self.pending_items):
+                return
+            value = entry.get_text().strip()
+            if value:
+                self.pending_items[index]["description"] = value
+            else:
+                self.pending_items[index].pop("description", None)
+            self.mark_items_dirty()
+
+        def move_item(self, _button, index, direction):
+            destination = index + direction
+            if destination < 0 or destination >= len(self.pending_items):
+                return
+            self.pending_items[index], self.pending_items[destination] = (
+                self.pending_items[destination], self.pending_items[index]
+            )
+            self.mark_items_dirty()
+            self.render_item_rows()
+
+        def remove_item(self, _button, index):
+            if len(self.pending_items) <= 1:
+                self.report("A post must contain at least one item")
+                return
+            del self.pending_items[index]
+            self.mark_items_dirty()
+            self.render_item_rows()
 
         def choose_gallery(self, _button):
             dialog = Gtk.FileDialog(title="Choose gallery images")
@@ -648,6 +788,7 @@ def run_desktop(project: Path | None = None) -> int:
                 slug = self.slug_entry.get_text().strip()
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)
+                self.pending_items = deepcopy(self.record["items"])
                 self.slug_entry.set_editable(False)
                 self.slug_auto = False
                 self.mark_clean()
