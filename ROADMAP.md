@@ -99,17 +99,19 @@ and avoid requiring a single-page-app framework.
 - Exercise interrupted saves, invalid manifests, duplicate slugs, moved or
   missing project folders, and preview/build failures.
 
-## Deferred: Ubuntu package
+## In progress: Ubuntu package
 
-Defer the `.deb` until next month, targeting **amd64 Ubuntu 26.04.1 LTS** only.
+The native GTK editor and prototype `.deb` are being developed on
+`dev/ubuntu-deb`, targeting **amd64 Ubuntu 26.04.1 LTS** first.
 Package the application and launcher, not a user's site content. The package
 depends on Priority 1: it must open a writable project folder rather than
 trying to write into system-installed application files. Test installation,
 upgrade, removal, and a clean first launch on the target Ubuntu release.
 
 The public app name and future desktop launcher label are **Folio**; the CLI command is `folio`.
-The current editor runs in a browser. A native desktop GUI and its launcher
-belong to the later Ubuntu package work.
+The browser editor remains available on `main`. The development branch has a
+GTK text editor, desktop launcher, and package builder; the installed package
+and full native workflow have not been verified yet.
 `generator.py` remains a compatibility entry point. The Python distribution
 uses the name `folio-flat-file`. The GitHub repository name remains unchanged.
 
@@ -119,3 +121,32 @@ The opt-in Wrangler flow is implemented. Verify it against a real Direct Upload
 Pages project, including production-branch configuration, missing credentials,
 failed uploads, and successful deployment. Keep local-only authoring fully
 usable without Cloudflare credentials or Wrangler installed.
+
+## Release blockers and checks
+
+These checks are ordered by what would block a usable Ubuntu release:
+
+1. **Native workflow:** finish the GTK editor for galleries, audio, documents,
+   YouTube items, post revisions, media inspection, site settings, and the
+   submissions inbox. Preserve unsaved edits when switching posts or projects.
+   Keep deployment confirmed and show its progress and failure clearly.
+2. **Real package installation:** install the `.deb` on a clean Ubuntu 26.04
+   machine using apt. Verify the launcher, CLI, first site creation, editing,
+   preview, and system Python imports without the source checkout or a virtual
+   environment. Then test upgrade and removal with an existing user project;
+   its posts, media, config, and history must remain untouched.
+3. **Package maintenance:** choose a private Python package name, add copyright
+   and license metadata, define package versioning and upgrade rules, and
+   check that the archive contains no site content, credentials, or build
+   caches. Record a repeatable release build and checksum. Keep HEIC support
+   tested through Ubuntu's decoder packages; decide whether DNG remains an
+   optional format or gains a packaged decoder.
+4. **Cloudflare operations:** test Pages creation and deployment with a real
+   account, including an assigned `pages.dev` address and a failed upload.
+   Test D1 schema setup, Pages binding, secret configuration, a real visitor
+   submission, throttling, and reading it in the local inbox. Add a deliberate
+   way to export and delete submissions, with a documented retention choice.
+5. **Recovery and accessibility:** test interrupted saves and builds, stale
+   edits, missing folders, and restore from a copy of a site project. Exercise
+   the native editor with keyboard navigation and a screen reader before
+   describing it as accessible.
