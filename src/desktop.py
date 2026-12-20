@@ -22,6 +22,7 @@ from .preview_server import LocalPreviewServer
 from .submissions import list_submissions
 from .site_settings import project_settings, save_project_settings
 from .youtube import extract_youtube_video_id
+from .workspaces import load_workspace_state
 
 
 class _BufferHTMLParser(HTMLParser):
@@ -155,6 +156,13 @@ def run_desktop(project: Path | None = None) -> int:
             if project:
                 self.path_entry.set_text(str(project))
             header.pack_start(self.path_entry)
+            self.recent_projects_menu = Gtk.MenuButton(label="Recent projects", sensitive=False)
+            self.recent_projects_box = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                margin_top=8, margin_bottom=8, margin_start=8, margin_end=8,
+            )
+            self.recent_projects_menu.set_popover(Gtk.Popover(child=self.recent_projects_box))
+            header.pack_start(self.recent_projects_menu)
             choose_button = Gtk.Button(label="Choose folder")
             choose_button.connect("clicked", self.choose_folder)
             header.pack_start(choose_button)
@@ -300,6 +308,7 @@ def run_desktop(project: Path | None = None) -> int:
             site_actions.append(self.settings_button)
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
+            self.refresh_recent_projects()
             self.set_editable(False)
             self.connect("close-request", self.close_requested)
 
@@ -317,6 +326,31 @@ def run_desktop(project: Path | None = None) -> int:
 
         def report(self, message):
             self.status.set_text(message)
+
+        def refresh_recent_projects(self):
+            while child := self.recent_projects_box.get_first_child():
+                self.recent_projects_box.remove(child)
+            try:
+                recent = load_workspace_state().get("recent_projects", [])
+            except SourceError as exc:
+                self.recent_projects_menu.set_sensitive(False)
+                self.report(str(exc))
+                return
+            valid_recent = [path for path in recent if isinstance(path, str)]
+            self.recent_projects_menu.set_sensitive(bool(valid_recent))
+            if not valid_recent:
+                self.recent_projects_box.append(Gtk.Label(label="No recent projects", xalign=0))
+                return
+            for project_path in valid_recent:
+                path = Path(project_path)
+                button = Gtk.Button(label=path.name or str(path), halign=Gtk.Align.FILL)
+                button.set_tooltip_text(project_path)
+                button.connect("clicked", self.open_recent_project, project_path)
+                self.recent_projects_box.append(button)
+
+        def open_recent_project(self, _button, project_path):
+            self.path_entry.set_text(project_path)
+            self.open_project()
 
         def filter_posts(self, _entry):
             self.post_list.invalidate_filter()
@@ -609,6 +643,7 @@ def run_desktop(project: Path | None = None) -> int:
 
         def activate_project(self, project_path):
             self.project = project_path
+            self.refresh_recent_projects()
             self.record = None
             self.pending_items = []
             self.primary_text_item = None

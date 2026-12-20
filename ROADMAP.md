@@ -71,7 +71,9 @@ ordered or unordered HTML lists; confirm the complete GTK save/reopen/build
 round trip during the desktop walkthrough.
 An inline audio player with a seek timeline is present. GTK published builds
 and preview builds now run in a worker thread; saves, deployment, project
-switching, and close are held until the build completes.
+switching, and close are held until the build completes. The GTK header now
+lists recent projects from the existing XDG state file and routes switches
+through the unsaved-change prompt.
 
 A prototype `.deb` builds and passes an extracted-package smoke check. An
 Ubuntu 26.04.1 Server Multipass instance has passed apt installation, CLI
@@ -146,7 +148,7 @@ database for test submissions rather than production site data.
 
 ### 2. Complete the everyday site workflow
 
-1. Add an accessible recent-project switcher and clear recovery for missing,
+1. The GTK recent-project switcher is present. Add clear recovery for missing,
    moved, or read-only site folders. Keep site configuration in `config.toml`
    and application preferences in XDG state. Ensure paths with spaces and
    non-ASCII names work.
