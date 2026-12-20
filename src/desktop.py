@@ -108,7 +108,6 @@ def run_desktop(project: Path | None = None) -> int:
             self.slug_auto = False
             self.slug_time = None
             self.updating_slug = False
-            self.items_window = None
             self.overview_audio_players = []
             self.primary_text_item = None
             self.submissions_window = None
@@ -206,9 +205,6 @@ def run_desktop(project: Path | None = None) -> int:
                 item_menu.append(choice)
             self.add_item_button.set_popover(Gtk.Popover(child=item_menu))
             content_header.append(self.add_item_button)
-            self.manage_items_button = Gtk.Button(label="Manage items…")
-            self.manage_items_button.connect("clicked", self.manage_items)
-            content_header.append(self.manage_items_button)
             editor.append(content_header)
             self.items_overview = Gtk.Box(
                 orientation=Gtk.Orientation.VERTICAL, spacing=10, visible=False,
@@ -797,7 +793,6 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_button.set_sensitive(editable)
             self.history_button.set_sensitive(self.record is not None)
             self.add_item_button.set_sensitive(self.project is not None)
-            self.manage_items_button.set_sensitive(self.project is not None)
 
         def set_post_editable(self, text_editable):
             self.title_entry.set_editable(True)
@@ -808,7 +803,6 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_button.set_sensitive(True)
             self.history_button.set_sensitive(True)
             self.add_item_button.set_sensitive(self.project is not None)
-            self.manage_items_button.set_sensitive(self.record is not None)
 
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
@@ -967,137 +961,6 @@ def run_desktop(project: Path | None = None) -> int:
             self.clean_values = (*self.editor_values()[:-1], "pending")
             self.save_button.set_sensitive(True)
 
-        def manage_items(self, _button):
-            if not self.pending_items:
-                self.report("This post has no items yet")
-                return
-            self.items_window = Gtk.Window(
-                title="Manage post items", transient_for=self, modal=True,
-                default_width=620, default_height=560,
-            )
-            self.audio_players = []
-            self.items_window.connect("close-request", self.stop_item_audio)
-            self.items_root = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL, spacing=10,
-                margin_top=14, margin_bottom=14,
-                margin_start=14, margin_end=14,
-            )
-            self.items_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
-            self.items_root.append(self.items_scroll)
-            done = Gtk.Button(label="Done")
-            done.connect("clicked", lambda _button: self.items_window.close())
-            self.items_root.append(done)
-            self.items_window.set_child(self.items_root)
-            self.render_item_rows()
-            self.items_window.present()
-
-        def render_item_rows(self):
-            rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            for index, item in enumerate(self.pending_items):
-                card = Gtk.Frame()
-                content = Gtk.Box(
-                    orientation=Gtk.Orientation.VERTICAL, spacing=8,
-                    margin_top=10, margin_bottom=10,
-                    margin_start=10, margin_end=10,
-                )
-                card.set_child(content)
-                kind = item.get("type", "unknown").title()
-                if kind == "Youtube":
-                    kind = "YouTube"
-                heading = Gtk.Box(spacing=8)
-                heading.append(Gtk.Label(label=f"{index + 1}. {kind}", xalign=0, hexpand=True))
-                up = Gtk.Button(label="Move up", sensitive=index > 0)
-                up.connect("clicked", self.move_item, index, -1)
-                heading.append(up)
-                down = Gtk.Button(label="Move down", sensitive=index < len(self.pending_items) - 1)
-                down.connect("clicked", self.move_item, index, 1)
-                heading.append(down)
-                remove = Gtk.Button(
-                    label="Remove",
-                    sensitive=len(self.pending_items) > 1 and item is not self.primary_text_item,
-                )
-                remove.connect("clicked", self.remove_item, index)
-                heading.append(remove)
-                content.append(heading)
-
-                if item.get("title") or item.get("type") in {"gallery", "audio", "document", "youtube"}:
-                    title = Gtk.Entry(
-                        placeholder_text="Item title (optional)",
-                        text=item.get("title", ""), hexpand=True,
-                    )
-                    title.connect("changed", self.item_title_changed, index)
-                    content.append(title)
-
-                kind_value = item.get("type")
-                if kind_value == "gallery":
-                    for image_index, image in enumerate(item.get("media", [])):
-                        image_row = Gtk.Box(spacing=10)
-                        image_path = image.get("path")
-                        if not image_path and image.get("file") and self.project:
-                            image_path = str(project_media_path(self.project, image["file"]))
-                        if image_path and Path(image_path).is_file():
-                            picture = Gtk.Picture()
-                            picture.set_file(Gio.File.new_for_path(image_path))
-                            picture.set_size_request(120, 90)
-                            picture.set_can_shrink(True)
-                            image_row.append(picture)
-                        else:
-                            image_row.append(Gtk.Label(label="Image preview unavailable"))
-                        alt = Gtk.Entry(
-                            placeholder_text="Image alt text",
-                            text=image.get("alt", ""), hexpand=True,
-                        )
-                        alt.connect("changed", self.image_alt_changed, index, image_index)
-                        image_row.append(alt)
-                        content.append(image_row)
-                elif kind_value == "document":
-                    path = self.item_local_path(item)
-                    open_button = Gtk.Button(label="Open document")
-                    open_button.set_sensitive(path is not None and Path(path).is_file())
-                    open_button.connect("clicked", self.open_item_file, path)
-                    content.append(open_button)
-                    description = Gtk.Entry(
-                        placeholder_text="Document description (optional)",
-                        text=item.get("description", ""), hexpand=True,
-                    )
-                    description.connect("changed", self.document_description_changed, index)
-                    content.append(description)
-                elif kind_value == "text":
-                    text = item.get("text", "") or html_to_plain_text(item.get("html", ""))
-                    preview = Gtk.Label(
-                        label=text[:260] + ("…" if len(text) > 260 else ""),
-                        xalign=0, wrap=True,
-                    )
-                    content.append(preview)
-                elif kind_value == "audio":
-                    path = self.item_local_path(item)
-                    if path is not None and Path(path).is_file():
-                        media = Gtk.MediaFile.new_for_file(Gio.File.new_for_path(path))
-                        controls = Gtk.MediaControls.new(media)
-                        controls.set_hexpand(True)
-                        content.append(controls)
-                        self.audio_players.append(media)
-                    else:
-                        content.append(Gtk.Label(
-                            label=f"Audio will be available after save: {item.get('path', 'missing file')}",
-                            xalign=0,
-                        ))
-                elif kind_value == "youtube":
-                    video_id = item.get("video_id", "")
-                    link = Gtk.Button(label="Open video in browser")
-                    link.set_sensitive(bool(video_id))
-                    link.connect("clicked", self.open_youtube, video_id)
-                    content.append(link)
-                rows.append(card)
-            self.items_scroll.set_child(rows)
-
-        def stop_item_audio(self, _window):
-            for player in getattr(self, "audio_players", []):
-                player.pause()
-            self.audio_players = []
-            self.items_window = None
-            return False
-
         def stop_overview_audio(self):
             for player in self.overview_audio_players:
                 player.pause()
@@ -1157,6 +1020,12 @@ def run_desktop(project: Path | None = None) -> int:
                 remove.connect("clicked", self.remove_item, index)
                 heading.append(remove)
                 content.append(heading)
+                title_entry = Gtk.Entry(
+                    placeholder_text="Item title (optional)",
+                    text=item.get("title", ""), hexpand=True,
+                )
+                title_entry.connect("changed", self.item_title_changed, index)
+                content.append(title_entry)
                 if kind == "text":
                     if primary_text:
                         content.append(Gtk.Label(
@@ -1172,7 +1041,7 @@ def run_desktop(project: Path | None = None) -> int:
                         edit.connect("clicked", self.edit_text_item, index)
                         content.append(edit)
                 if kind == "gallery":
-                    for image in item.get("media", []):
+                    for image_index, image in enumerate(item.get("media", [])):
                         image_path = image.get("path")
                         if not image_path and image.get("file") and self.project:
                             image_path = str(project_media_path(self.project, image["file"]))
@@ -1183,10 +1052,12 @@ def run_desktop(project: Path | None = None) -> int:
                             picture.set_size_request(120, 90)
                             picture.set_can_shrink(True)
                             row.append(picture)
-                        row.append(Gtk.Label(
-                            label=image.get("alt") or Path(image_path or "image").name,
-                            xalign=0, wrap=True,
-                        ))
+                        alt = Gtk.Entry(
+                            placeholder_text="Image alt text",
+                            text=image.get("alt", ""), hexpand=True,
+                        )
+                        alt.connect("changed", self.image_alt_changed, index, image_index)
+                        row.append(alt)
                         content.append(row)
                 elif kind in {"audio", "document"}:
                     path = self.item_local_path(item)
@@ -1201,10 +1072,12 @@ def run_desktop(project: Path | None = None) -> int:
                         content.append(controls)
                         self.overview_audio_players.append(player)
                     if kind == "document":
-                        if item.get("description"):
-                            content.append(Gtk.Label(
-                                label=item["description"], xalign=0, wrap=True,
-                            ))
+                        description = Gtk.Entry(
+                            placeholder_text="Document description (optional)",
+                            text=item.get("description", ""), hexpand=True,
+                        )
+                        description.connect("changed", self.document_description_changed, index)
+                        content.append(description)
                         open_button = Gtk.Button(label="Open document")
                         open_button.set_sensitive(bool(path and Path(path).is_file()))
                         open_button.connect("clicked", self.open_item_file, path)
@@ -1380,8 +1253,6 @@ def run_desktop(project: Path | None = None) -> int:
                 self.pending_items[destination], self.pending_items[index]
             )
             self.mark_items_dirty()
-            if self.items_window is not None:
-                self.render_item_rows()
             self.render_item_overview()
 
         def remove_item(self, _button, index):
@@ -1390,8 +1261,6 @@ def run_desktop(project: Path | None = None) -> int:
                 return
             del self.pending_items[index]
             self.mark_items_dirty()
-            if self.items_window is not None:
-                self.render_item_rows()
             self.render_item_overview()
 
         def choose_gallery(self, _button):
