@@ -142,8 +142,9 @@ now accepts sanitized `text/html` clipboard paste and falls back to plain text;
 the Add item menu also accepts a titled HTML content block for pasted or typed
 source, and text rows in mixed posts now have an edit action. HTML is sanitized
 before rendering without a large formatting toolbar. Next: preserve existing
-inline formatting when loading a post, edit YouTube IDs, and improve import
-feedback/thumbnail previews. After each slice,
+inline formatting when loading a post and improve import feedback/thumbnail
+previews. Loopback preview playback of a YouTube video was manually confirmed
+on the laptop after changing from a `file://` preview to local HTTP. After each slice,
 rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
 installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
 the laptop as changes land. Estimated release readiness is roughly 45–50%:
