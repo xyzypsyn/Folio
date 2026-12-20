@@ -3,6 +3,7 @@
 import json
 import html
 import re
+from io import BytesIO
 from html.parser import HTMLParser
 import threading
 from copy import deepcopy
@@ -211,9 +212,18 @@ def run_desktop(project: Path | None = None) -> int:
             sidebar_content.append(self.load_more_posts_button)
             sidebar.set_child(sidebar_content)
 
+            editor_column = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=0, hexpand=True, vexpand=True,
+            )
+            main.set_end_child(editor_column)
+            self.fixed_actions = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=3,
+                margin_top=6, margin_bottom=6, margin_start=16, margin_end=16,
+            )
+            editor_column.append(self.fixed_actions)
             editor_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
             editor_scroll.set_min_content_width(0)
-            main.set_end_child(editor_scroll)
+            editor_column.append(editor_scroll)
             editor = Gtk.Box(
                 orientation=Gtk.Orientation.VERTICAL,
                 spacing=12,
@@ -281,10 +291,9 @@ def run_desktop(project: Path | None = None) -> int:
             body_scroll.set_child(self.body)
             editor.append(body_scroll)
 
-            editor.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-            editor.append(Gtk.Label(label="Post actions", xalign=0))
+            self.fixed_actions.append(Gtk.Label(label="Post actions", xalign=0))
             post_actions = Gtk.Box(spacing=10)
-            editor.append(post_actions)
+            self.fixed_actions.append(post_actions)
             self.published = Gtk.CheckButton(label="Published")
             post_actions.append(self.published)
             self.save_button = Gtk.Button(label="Save post", sensitive=False)
@@ -294,10 +303,10 @@ def run_desktop(project: Path | None = None) -> int:
             self.history_button = Gtk.Button(label="Revision history", sensitive=False)
             self.history_button.connect("clicked", self.show_history)
             post_actions.append(self.history_button)
-            editor.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-            editor.append(Gtk.Label(label="Site actions", xalign=0))
+            self.fixed_actions.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+            self.fixed_actions.append(Gtk.Label(label="Site actions", xalign=0))
             site_actions = Gtk.Box(spacing=10)
-            editor.append(site_actions)
+            self.fixed_actions.append(site_actions)
             self.build_button = Gtk.Button(label="Build site", sensitive=False)
             self.build_button.connect("clicked", self.build_site)
             site_actions.append(self.build_button)
@@ -1172,10 +1181,13 @@ def run_desktop(project: Path | None = None) -> int:
                     "HTML code" if kind == "text" and item.get("html") else
                     "YouTube" if kind == "youtube" else kind.title()
                 )
-                title = item.get("title") or (
-                    Path(item.get("path") or item.get("file") or type_label).name
-                    if kind in {"audio", "document"} else type_label
-                )
+                title = item.get("title") or {
+                    "text": "HTML code" if item.get("html") else "Text block",
+                    "gallery": f"Gallery ({len(item.get('media', []))} images)",
+                    "audio": Path(item.get("path") or item.get("file") or "Audio").name,
+                    "document": Path(item.get("path") or item.get("file") or "Document").name,
+                    "youtube": item.get("video_id") or "Video",
+                }.get(kind, type_label)
                 card = Gtk.Frame()
                 content = Gtk.Box(
                     orientation=Gtk.Orientation.VERTICAL, spacing=6,
@@ -1244,6 +1256,7 @@ def run_desktop(project: Path | None = None) -> int:
                     gallery.set_column_spacing(8)
                     gallery.set_row_spacing(8)
                     gallery.set_homogeneous(False)
+                    gallery_index = 0
                     for image in item.get("media", []):
                         image_path = image.get("path")
                         if not image_path and image.get("file") and self.project:
@@ -1251,14 +1264,22 @@ def run_desktop(project: Path | None = None) -> int:
                         tile = Gtk.Box(
                             orientation=Gtk.Orientation.VERTICAL,
                             spacing=4, width_request=132,
+                            hexpand=False, halign=Gtk.Align.START,
                         )
                         if image_path and Path(image_path).is_file():
                             picture = Gtk.Picture()
-                            picture.set_file(Gio.File.new_for_path(image_path))
                             picture.set_size_request(120, 90)
                             picture.set_can_shrink(True)
                             picture.set_content_fit(Gtk.ContentFit.CONTAIN)
-                            tile.append(picture)
+                            picture.set_halign(Gtk.Align.CENTER)
+                            if self.load_gallery_thumbnail(picture, image_path):
+                                tile.append(picture)
+                            else:
+                                tile.append(Gtk.Label(
+                                    label="Preview unavailable",
+                                    width_request=120, height_request=90,
+                                    wrap=True, xalign=0.5, yalign=0.5,
+                                ))
                         else:
                             tile.append(Gtk.Label(
                                 label="Preview unavailable",
@@ -1270,6 +1291,9 @@ def run_desktop(project: Path | None = None) -> int:
                             xalign=0, wrap=True,
                         ))
                         gallery.insert(tile, -1)
+                        child = gallery.get_child_at_index(gallery_index)
+                        child.set_halign(Gtk.Align.START)
+                        gallery_index += 1
                     content.append(gallery)
                 elif kind in {"audio", "document"}:
                     path = self.item_local_path(item)
@@ -1306,6 +1330,21 @@ def run_desktop(project: Path | None = None) -> int:
                     content.append(actions)
                 self.items_overview.append(card)
             self.items_overview.set_visible(True)
+
+        @staticmethod
+        def load_gallery_thumbnail(picture, image_path):
+            try:
+                from PIL import Image, ImageOps
+                with Image.open(image_path) as source:
+                    image = ImageOps.exif_transpose(source)
+                    image.thumbnail((240, 160), Image.Resampling.LANCZOS)
+                    output = BytesIO()
+                    image.save(output, format="PNG")
+                texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(output.getvalue()))
+                picture.set_paintable(texture)
+                return True
+            except (OSError, ValueError, SourceError):
+                return False
 
         def inline_text_changed(self, buffer, item, is_html):
             if not any(current is item for current in self.pending_items):

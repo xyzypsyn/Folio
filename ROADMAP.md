@@ -71,7 +71,9 @@ ordered or unordered HTML lists; confirm the complete GTK save/reopen/build
 round trip during the desktop walkthrough.
 An inline audio player with a seek timeline is present. GTK published builds
 and preview builds now run in a worker thread; saves, deployment, project
-switching, and close are held until the build completes. The GTK header now
+switching, and close are held until the build completes. Post and Site actions
+are pinned above the scrolling editor. Gallery previews decode through Pillow,
+including WebP files that GTK's direct loader may not display. The GTK header now
 lists recent projects from the existing XDG state file and routes switches
 through the unsaved-change prompt. The post sidebar now displays 100 rows at
 a time, searches across all posts, and can reveal later matches on demand.
