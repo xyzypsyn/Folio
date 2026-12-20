@@ -109,8 +109,9 @@ trying to write into system-installed application files. Test installation,
 upgrade, removal, and a clean first launch on the target Ubuntu release.
 
 The public app name and future desktop launcher label are **Folio**; the CLI command is `folio`.
-The current editor runs in a browser. A native desktop GUI and its launcher
-belong to the later Ubuntu package work.
+The current editor runs in a browser. The Ubuntu package will launch a fully
+native GTK 4 and libadwaita editor using the shared Python core. It will not
+embed the browser editor.
 `generator.py` remains a compatibility entry point. The Python distribution
 uses the name `folio-flat-file`. The GitHub repository name remains unchanged.
 

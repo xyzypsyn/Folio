@@ -1,38 +1,43 @@
 # Folio Ubuntu package preparation
 
-This branch prepares a Debian package for Ubuntu 26.04 LTS. The first package
-should install the current Python CLI and browser editor. A later GTK editor
-can use the same site model and builder. Package installation must not copy
-or alter a user's site project.
+This branch prepares a Debian package for Ubuntu 26.04 LTS. The first desktop
+release will use a native GTK 4 and libadwaita editor written with PyGObject.
+It will use the existing Python site model and builder. It will not embed the
+browser editor in a WebKit view. Package installation must not copy or alter
+a user's site project.
 
 ## Intended installed layout
 
 - `/usr/bin/folio` provides the terminal command.
-- Application code and bundled templates, JavaScript, and CSS live under
-  system-managed directories. The exact Python package layout will be chosen
-  after a clean install test.
-- `/usr/share/applications/folio.desktop` provides the Folio launcher. The
-  initial launcher may open the existing browser editor. A GTK launcher will
-  replace that entry when the native editor is ready.
+- Application code and resources live under system-managed directories. The
+  exact Python package layout will be chosen after a clean install test.
+- `/usr/share/applications/folio.desktop` launches the native GTK editor.
+- The CLI keeps the existing browser editor available as a separate option
+  during the transition. The application launcher opens GTK.
 - Project content, builds, history, and user settings remain in writable user
   directories. The package must never install a project under `/usr`.
 
 ## Work needed before a usable package
 
-1. Separate program resources from the checkout path. Today
+1. Build the native GTK 4 and libadwaita application using the system
+   `python3-gi` bindings. Begin with project selection, post list, text
+   editing, save, build, and preview controls. Add media authoring, settings,
+   deployment, history, and submissions before claiming full editor parity.
+   Keep all site operations in the shared Python core.
+2. Separate program resources from the checkout path. Today
    `src/workspaces.py`, `src/webapp.py`, and `src/builder.py` derive template
    and static-file paths from `__file__`. The package must resolve installed
    resources without treating the program directory as a writable project.
-2. Choose a private Python module name or package layout. The current
+3. Choose a private Python module name or package layout. The current
    top-level `src` name is too generic for installation into a shared Python
    module directory. Preserve or migrate the existing
    `~/.config/author/state.json` recent-project list.
-3. Audit runtime dependencies on Ubuntu 26.04. In particular, verify
+4. Audit runtime dependencies on Ubuntu 26.04. In particular, verify
    `pillow-heif` and `rawpy` availability and Python 3.14 compatibility.
    Keep image formats with unavailable dependencies explicit in the UI.
-4. Add Debian metadata, launcher, icon, and package build rules. Keep the
+5. Add Debian metadata, launcher, icon, and package build rules. Keep the
    existing `folio` command as the CLI entry point.
-5. Build the package in an Ubuntu 26.04 environment and test installation,
+6. Build the package in an Ubuntu 26.04 environment and test installation,
    first launch, site creation, editing, preview, deployment, upgrade, and
    removal. Test that uninstalling Folio leaves site projects intact.
 
@@ -40,12 +45,14 @@ or alter a user's site project.
 
 - `folio --help` works from a fresh terminal after installation.
 - Folio appears in the application launcher and starts without using the
-  source checkout.
+  source checkout or a browser window.
+- The native editor can complete the core writing and publishing workflow
+  before it becomes the default launcher.
 - Creating and editing a site uses a directory owned by the current user.
 - The full test suite passes against the package's Python environment.
 - `dpkg-deb --contents` contains no project content or user credentials.
 - Upgrade and removal leave existing site projects untouched.
 
-The GTK interface will be developed on this branch after the current package
-layout is proven. Both editors should call the shared Python core. The browser
-editor can remain available from the CLI during the transition.
+The native GTK editor and package layout will be developed together on this
+branch. The browser editor can remain available from the CLI during the
+transition.
