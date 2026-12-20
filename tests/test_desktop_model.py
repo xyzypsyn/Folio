@@ -4,10 +4,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.desktop_model import (
-    build_published, create_project, list_posts, load_text_post, open_project,
-    save_text_post,
+    build_published, create_project, deploy_published, deployment_target,
+    list_posts, load_text_post, open_project, save_text_post,
 )
 from src.frontmatter import SourceError
+from src.site_settings import save_project_settings
 from src.workspaces import initialize_author_project
 
 
@@ -65,3 +66,21 @@ class DesktopModelTests(unittest.TestCase):
                     project, slug="empty", title="", summary="",
                     text="  ", published=False,
                 )
+
+    def test_native_deploy_uses_configured_pages_target(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = initialize_author_project(Path(temporary) / "site")
+            self.assertIsNone(deployment_target(project))
+            with self.assertRaisesRegex(SourceError, "Configure a Cloudflare Pages project"):
+                deploy_published(project)
+            save_project_settings(
+                project,
+                output="build",
+                pages_enabled=True,
+                project_name="new-site",
+                branch="main",
+            )
+            self.assertEqual(deployment_target(project), ("new-site", "main"))
+            with patch("src.desktop_model.deploy_pages", return_value="Published") as deploy:
+                self.assertEqual(deploy_published(project), "Published")
+            deploy.assert_called_once_with(project)

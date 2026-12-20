@@ -1,10 +1,11 @@
 """Native GTK editor for Folio. GTK is imported only when this command runs."""
 
+import threading
 from pathlib import Path
 
 from .desktop_model import (
-    build_published, create_project, list_posts, load_text_post, open_project,
-    save_text_post,
+    build_published, create_project, deploy_published, deployment_target,
+    list_posts, load_text_post, open_project, save_text_post,
 )
 from .frontmatter import SourceError
 
@@ -14,7 +15,7 @@ def run_desktop(project: Path | None = None) -> int:
         import gi
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gio, Gtk
+        from gi.repository import Adw, Gio, GLib, Gtk
     except (ImportError, ValueError) as exc:
         raise SourceError(
             "The native editor needs GTK 4, libadwaita, and python3-gi"
@@ -26,6 +27,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.set_default_size(1040, 720)
             self.project = None
             self.record = None
+            self.deployment_in_progress = False
 
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.set_content(root)
@@ -99,6 +101,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.preview_button = Gtk.Button(label="Open preview", sensitive=False)
             self.preview_button.connect("clicked", self.open_preview)
             actions.append(self.preview_button)
+            self.deploy_button = Gtk.Button(label="Deploy to Pages", sensitive=False)
+            self.deploy_button.connect("clicked", self.confirm_deploy)
+            actions.append(self.deploy_button)
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
             self.set_editable(False)
@@ -162,6 +167,15 @@ def run_desktop(project: Path | None = None) -> int:
             self.new_button.set_sensitive(True)
             self.build_button.set_sensitive(True)
             self.preview_button.set_sensitive(True)
+            try:
+                target = deployment_target(project_path)
+            except SourceError:
+                target = None
+            self.deploy_button.set_sensitive(target is not None and not self.deployment_in_progress)
+            self.deploy_button.set_tooltip_text(
+                "Build and deploy with Wrangler" if target else
+                "Configure a Pages project in Folio Settings or with folio pages-create"
+            )
 
         def refresh_posts(self):
             self.post_list.unselect_all()
@@ -247,6 +261,59 @@ def run_desktop(project: Path | None = None) -> int:
                 self.report(f"Opened {destination}")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
+
+        def confirm_deploy(self, _button):
+            if self.project is None or self.deployment_in_progress:
+                return
+            try:
+                target = deployment_target(self.project)
+            except (OSError, SourceError, ValueError) as exc:
+                self.report(str(exc))
+                return
+            if target is None:
+                self.report("Configure a Cloudflare Pages project before deploying")
+                return
+            name, branch = target
+            dialog = Gtk.AlertDialog(
+                message="Deploy to Cloudflare Pages?",
+                detail=f"Folio will build the published site and upload it to {name} on {branch}. Drafts are excluded.",
+            )
+            dialog.set_buttons(["Cancel", "Deploy"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(0)
+            project_path = self.project
+            dialog.choose(self, None, lambda alert, result: self.deploy_choice(alert, result, project_path))
+
+        def deploy_choice(self, dialog, result, project_path):
+            try:
+                choice = dialog.choose_finish(result)
+            except GLib.Error:
+                return
+            if choice != 1 or self.project != project_path or self.deployment_in_progress:
+                return
+            self.deployment_in_progress = True
+            self.deploy_button.set_sensitive(False)
+            self.report(f"Deploying {project_path.name}…")
+            threading.Thread(target=self.deploy_worker, args=(project_path,), daemon=True).start()
+
+        def deploy_worker(self, project_path):
+            try:
+                result = deploy_published(project_path)
+                error = None
+            except (OSError, SourceError, ValueError) as exc:
+                result, error = "", str(exc)
+            GLib.idle_add(self.deploy_finished, project_path, result, error)
+
+        def deploy_finished(self, project_path, result, error):
+            self.deployment_in_progress = False
+            if self.project == project_path:
+                try:
+                    target = deployment_target(project_path)
+                except SourceError:
+                    target = None
+                self.deploy_button.set_sensitive(target is not None)
+                self.report(error or f"Deployment complete. {result[-600:]}")
+            return False
 
     class FolioApplication(Adw.Application):
         def __init__(self):

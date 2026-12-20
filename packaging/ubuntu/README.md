@@ -74,7 +74,9 @@ single-text-item posts, and builds
 the published site. Posts with multiple or media items are visible but
 read-only in this first slice. The **Open preview** action opens the generated
 site in the system browser. This preview action does not make the editor a
-web view. The desktop launcher now uses the Folio icon.
+web view. A configured Pages target enables **Deploy to Pages**, which asks
+for confirmation before building and uploading with Wrangler. The desktop
+launcher uses the Folio icon.
 
 ## Prototype Debian package
 

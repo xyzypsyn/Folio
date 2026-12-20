@@ -3,8 +3,10 @@ from pathlib import Path
 from .authoring import create_post, get_post_record, update_post
 from .builder import build
 from .config import load_config, output_directory
+from .deployment import deploy_pages, validate_pages_target
 from .frontmatter import SourceError
 from .parser import parse_post
+from .site_settings import project_settings
 from .workspaces import initialize_author_project, remember_workspace, validate_author_project
 
 
@@ -77,3 +79,17 @@ def build_published(project: Path) -> Path:
     if not destination.is_file():
         raise SourceError("Build did not create index.html")
     return destination
+
+
+def deployment_target(project: Path) -> tuple[str, str] | None:
+    settings = project_settings(project)
+    if not settings["pages_enabled"]:
+        return None
+    return validate_pages_target(settings["project_name"], settings["branch"])
+
+
+def deploy_published(project: Path) -> str:
+    """Build and deploy the selected site after the GUI confirms the action."""
+    if deployment_target(project) is None:
+        raise SourceError("Configure a Cloudflare Pages project before deploying")
+    return deploy_pages(project)
