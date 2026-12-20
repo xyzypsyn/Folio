@@ -6,7 +6,8 @@ from unittest.mock import patch
 from src.desktop_model import (
     build_published, create_post_items, create_project, default_post_slug,
     deploy_published, deployment_target,
-    list_posts, load_text_post, open_project, save_post_metadata, save_text_post,
+    list_posts, load_text_post, open_project, save_post_metadata,
+    save_rich_text_post, save_text_post,
 )
 from src.frontmatter import SourceError
 from src.site_settings import save_project_settings
@@ -14,6 +15,21 @@ from src.workspaces import initialize_author_project
 
 
 class DesktopModelTests(unittest.TestCase):
+    def test_rich_text_html_is_sanitized_and_rendered(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = initialize_author_project(Path(temporary) / "site")
+            save_rich_text_post(
+                project, slug="rich-post", title="Rich", summary="",
+                html="<p><strong>Bold</strong><script>alert(1)</script></p>",
+                published=False,
+            )
+            from src.parser import parse_post
+
+            post = parse_post(next((project / "content/posts").glob("*.txt")))
+            self.assertIn("<strong>Bold</strong>", post.subitems[0].text_html)
+            self.assertNotIn("<script", post.subitems[0].text_html)
+            self.assertIn("Bold", load_text_post(project, "rich-post")["desktop_text"])
+
     def test_new_post_can_start_with_text_and_youtube_items(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = initialize_author_project(Path(temporary) / "site")

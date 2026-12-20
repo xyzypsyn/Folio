@@ -1,6 +1,7 @@
 """Native GTK editor for Folio. GTK is imported only when this command runs."""
 
 import json
+import html
 import threading
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -9,7 +10,8 @@ from pathlib import Path
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
     create_post_items, default_post_slug, list_posts, load_text_post, open_project,
-    post_history, project_media_path, restore_post, save_post_metadata, save_text_post,
+    post_history, project_media_path, restore_post, save_post_metadata,
+    save_rich_text_post,
 )
 from .frontmatter import SourceError
 from .youtube import extract_youtube_video_id
@@ -20,7 +22,7 @@ def run_desktop(project: Path | None = None) -> int:
         import gi
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gio, GLib, Gtk
+        from gi.repository import Adw, Gio, GLib, Gtk, Pango
     except (ImportError, ValueError) as exc:
         raise SourceError(
             "The native editor needs GTK 4, libadwaita, and python3-gi"
@@ -150,6 +152,17 @@ def run_desktop(project: Path | None = None) -> int:
             self.body.set_bottom_margin(8)
             self.body.set_left_margin(8)
             self.body.set_right_margin(8)
+            self.body_buffer = self.body.get_buffer()
+            self.body_buffer.create_tag("bold", weight=Pango.Weight.BOLD)
+            self.body_buffer.create_tag("italic", style=Pango.Style.ITALIC)
+            self.body_buffer.create_tag("underline", underline=Pango.Underline.SINGLE)
+            self.body_buffer.create_tag("heading", weight=Pango.Weight.BOLD, size_points=20)
+            toolbar = Gtk.Box(spacing=6)
+            editor.append(toolbar)
+            for label, tag in (("Bold", "bold"), ("Italic", "italic"), ("Underline", "underline"), ("Heading", "heading")):
+                button = Gtk.Button(label=label)
+                button.connect("clicked", self.apply_text_style, tag)
+                toolbar.append(button)
             body_scroll.set_child(self.body)
             editor.append(body_scroll)
 
@@ -226,10 +239,59 @@ def run_desktop(project: Path | None = None) -> int:
             return (
                 self.title_entry.get_text(), self.slug_entry.get_text(),
                 self.summary_entry.get_text(),
-                buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False),
+                self.buffer_html(),
                 self.published.get_active(),
                 json.dumps(self.pending_items, sort_keys=True, ensure_ascii=False),
             )
+
+        def apply_text_style(self, _button, tag_name):
+            buffer = self.body.get_buffer()
+            selected, start, end = buffer.get_selection_bounds()
+            if not selected:
+                self.report("Select text before applying formatting")
+                return
+            tag = buffer.get_tag_table().lookup(tag_name)
+            if tag_name == "heading":
+                line_start = start.copy()
+                line_start.set_line_offset(0)
+                line_end = end.copy()
+                line_end.forward_to_line_end()
+                buffer.apply_tag(tag, line_start, line_end)
+            else:
+                buffer.apply_tag(tag, start, end)
+
+        def buffer_html(self):
+            buffer = self.body.get_buffer()
+            start = buffer.get_start_iter()
+            end = buffer.get_end_iter()
+            raw = buffer.get_text(start, end, False)
+            lines = raw.split("\n")
+            output = []
+            offset = 0
+            for line in lines:
+                active = []
+                chunks = []
+                heading = False
+                for char_index, char in enumerate(line):
+                    iterator = buffer.get_iter_at_offset(offset + char_index)
+                    names = {tag.get_property("name") for tag in iterator.get_tags()}
+                    heading = heading or "heading" in names
+                    desired = [name for name in ("bold", "italic", "underline") if name in names]
+                    common = 0
+                    while common < min(len(active), len(desired)) and active[common] == desired[common]:
+                        common += 1
+                    for name in reversed(active[common:]):
+                        chunks.append({"bold": "</strong>", "italic": "</em>", "underline": "</u>"}[name])
+                    for name in desired[common:]:
+                        chunks.append({"bold": "<strong>", "italic": "<em>", "underline": "<u>"}[name])
+                    chunks.append(html.escape(char))
+                    active = desired
+                for name in reversed(active):
+                    chunks.append({"bold": "</strong>", "italic": "</em>", "underline": "</u>"}[name])
+                tag = "h2" if heading else "p"
+                output.append(f"<{tag}>{''.join(chunks)}</{tag}>")
+                offset += len(line) + 1
+            return "".join(output)
 
         def mark_clean(self):
             self.clean_values = self.editor_values()
@@ -863,9 +925,10 @@ def run_desktop(project: Path | None = None) -> int:
                     if self.record["desktop_editable"]:
                         text_items = [item for item in items if item.get("type") == "text"]
                         if text_items:
-                            text_items[0]["text"] = text
+                            text_items[0].pop("text", None)
+                            text_items[0]["html"] = self.buffer_html()
                         elif text.strip():
-                            items.insert(0, {"type": "text", "text": text})
+                            items.insert(0, {"type": "text", "html": self.buffer_html()})
                     save_post_metadata(
                         self.project, title=title, summary=summary,
                         published=self.published.get_active(), existing=self.record,
@@ -874,7 +937,7 @@ def run_desktop(project: Path | None = None) -> int:
                 elif self.record is None and self.pending_items:
                     items = deepcopy(self.pending_items)
                     if text.strip():
-                        items.insert(0, {"type": "text", "text": text})
+                        items.insert(0, {"type": "text", "html": self.buffer_html()})
                     create_post_items(
                         self.project,
                         slug=self.slug_entry.get_text().strip(),
@@ -884,12 +947,12 @@ def run_desktop(project: Path | None = None) -> int:
                         items=items,
                     )
                 else:
-                    save_text_post(
+                    save_rich_text_post(
                         self.project,
                         slug=self.slug_entry.get_text().strip(),
                         title=title,
                         summary=summary,
-                        text=text,
+                        html=self.buffer_html(),
                         published=self.published.get_active(),
                         existing=self.record,
                     )

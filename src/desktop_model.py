@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 
 from .authoring import (
     create_post, get_post_history, get_post_record, restore_post_revision,
@@ -61,10 +62,33 @@ def load_text_post(project: Path, slug: str) -> dict:
     items = record["items"]
     record["desktop_editable"] = len(items) == 1 and items[0].get("type") == "text"
     if record["desktop_editable"]:
-        record["desktop_text"] = items[0].get("text", "")
+        record["desktop_text"] = items[0].get("text", "") or _plain_html(items[0].get("html", ""))
     else:
         record["desktop_text"] = "\n\n".join(_describe_item(item, index) for index, item in enumerate(items, 1))
     return record
+
+
+class _PlainText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"br", "p", "div", "li", "h1", "h2", "h3"}:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in {"p", "div", "li", "h1", "h2", "h3"}:
+            self.parts.append("\n")
+
+
+def _plain_html(value: str) -> str:
+    parser = _PlainText()
+    parser.feed(value)
+    return "".join(parser.parts).strip()
 
 
 def _describe_item(item: dict, index: int) -> str:
@@ -115,6 +139,26 @@ def save_text_post(
         item["title"] = existing["items"][0]["title"]
     return update_post(
         project, slug=slug, title=title, summary=summary, status=status,
+        timestamp=existing["timestamp"], items=[item],
+        expected_revision=existing["_revision"],
+    )
+
+
+def save_rich_text_post(
+    project: Path, *, slug: str, title: str, summary: str, html: str,
+    published: bool, existing: dict | None = None,
+) -> Path:
+    item = {"type": "text", "html": html}
+    if existing and existing.get("items") and existing["items"][0].get("title"):
+        item["title"] = existing["items"][0]["title"]
+    if existing is None:
+        return create_post(
+            project, title=title, slug=slug, summary=summary,
+            status="published" if published else "draft", items=[item],
+        )
+    return update_post(
+        project, slug=slug, title=title, summary=summary,
+        status="published" if published else "draft",
         timestamp=existing["timestamp"], items=[item],
         expected_revision=existing["_revision"],
     )
