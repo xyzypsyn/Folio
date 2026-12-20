@@ -28,7 +28,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.project = None
             self.record = None
             self.clean_values = None
-            self.pending_post_slug = None
+            self.selected_slug = None
+            self.restoring_selection = False
             self.allow_close = False
             self.deployment_in_progress = False
 
@@ -220,6 +221,7 @@ def run_desktop(project: Path | None = None) -> int:
         def activate_project(self, project_path):
             self.project = project_path
             self.record = None
+            self.selected_slug = None
             self.path_entry.set_text(str(project_path))
             self.title_entry.set_text("")
             self.slug_entry.set_text("")
@@ -263,6 +265,7 @@ def run_desktop(project: Path | None = None) -> int:
         def _new_post(self):
             self.post_list.unselect_all()
             self.record = None
+            self.selected_slug = None
             self.title_entry.set_text("")
             self.slug_entry.set_text("")
             self.summary_entry.set_text("")
@@ -279,13 +282,14 @@ def run_desktop(project: Path | None = None) -> int:
             self.save_button.set_sensitive(editable)
 
         def select_post(self, _list, row):
-            if row is None or self.project is None:
+            if self.restoring_selection or row is None or self.project is None:
                 return
             if self.is_dirty():
                 requested_slug = row.post_slug
 
                 def continue_selection(choice):
                     if choice == "cancel":
+                        self.restore_selected_row()
                         self.report("Kept unsaved changes")
                         return
                     self.load_selected_post(requested_slug)
@@ -294,9 +298,23 @@ def run_desktop(project: Path | None = None) -> int:
                 return
             self.load_selected_post(row.post_slug)
 
+        def restore_selected_row(self):
+            index = 0
+            while row := self.post_list.get_row_at_index(index):
+                if row.post_slug == self.selected_slug:
+                    self.restoring_selection = True
+                    self.post_list.select_row(row)
+                    self.restoring_selection = False
+                    return
+                index += 1
+            self.restoring_selection = True
+            self.post_list.unselect_all()
+            self.restoring_selection = False
+
         def load_selected_post(self, slug):
             try:
                 self.record = load_text_post(self.project, slug)
+                self.selected_slug = slug
                 self.title_entry.set_text(self.record["title"])
                 self.slug_entry.set_text(self.record["slug"])
                 self.summary_entry.set_text(self.record["summary"])
