@@ -29,7 +29,7 @@ def run_desktop(project: Path | None = None) -> int:
     class FolioWindow(Adw.ApplicationWindow):
         def __init__(self, application):
             super().__init__(application=application, title="Folio")
-            self.set_default_size(1120, 760)
+            self.set_default_size(1480, 900)
             self.project = None
             self.record = None
             self.pending_items = []
