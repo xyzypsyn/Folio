@@ -17,6 +17,7 @@ from .desktop_model import (
 from .frontmatter import SourceError
 from .parser import sanitize_document_html
 from .preview_server import LocalPreviewServer
+from .submissions import list_submissions
 from .youtube import extract_youtube_video_id
 
 
@@ -106,6 +107,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.slug_auto = False
             self.slug_time = None
             self.updating_slug = False
+            self.submissions_window = None
+            self.submissions_page = 1
+            self.submissions_request = 0
 
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.set_content(root)
@@ -255,6 +259,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.deploy_button = Gtk.Button(label="Deploy to Pages", sensitive=False)
             self.deploy_button.connect("clicked", self.confirm_deploy)
             site_actions.append(self.deploy_button)
+            self.submissions_button = Gtk.Button(label="Submissions", sensitive=False)
+            self.submissions_button.connect("clicked", self.open_submissions)
+            site_actions.append(self.submissions_button)
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
             self.set_editable(False)
@@ -511,6 +518,7 @@ def run_desktop(project: Path | None = None) -> int:
             except SourceError:
                 target = None
             self.deploy_button.set_sensitive(target is not None and not self.deployment_in_progress)
+            self.submissions_button.set_sensitive(True)
             self.deploy_button.set_tooltip_text(
                 "Build and deploy with Wrangler" if target else
                 "Configure a Pages project in Folio Settings or with folio pages-create"
@@ -531,6 +539,121 @@ def run_desktop(project: Path | None = None) -> int:
                 row.search_text = f"{post['title']} {post['slug']} {post['status']}".casefold()
                 row.set_child(label)
                 self.post_list.append(row)
+
+        def open_submissions(self, _button=None):
+            if not self.project:
+                return
+            if self.submissions_window is None:
+                window = Gtk.Window(
+                    title="Site submissions", transient_for=self, modal=True
+                )
+                window.set_default_size(680, 560)
+                layout = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                    margin_top=16, margin_bottom=16, margin_start=16, margin_end=16,
+                )
+                window.set_child(layout)
+                self.submissions_status = Gtk.Label(xalign=0, wrap=True)
+                layout.append(self.submissions_status)
+                self.submissions_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+                self.submissions_list = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL, spacing=10
+                )
+                self.submissions_scroll.set_child(self.submissions_list)
+                layout.append(self.submissions_scroll)
+                controls = Gtk.Box(spacing=8)
+                layout.append(controls)
+                self.submissions_previous = Gtk.Button(label="Newer", sensitive=False)
+                self.submissions_previous.connect("clicked", self.submissions_newer)
+                controls.append(self.submissions_previous)
+                self.submissions_page_label = Gtk.Label(label="Page 1", hexpand=True)
+                controls.append(self.submissions_page_label)
+                self.submissions_next = Gtk.Button(label="Older", sensitive=False)
+                self.submissions_next.connect("clicked", self.submissions_older)
+                controls.append(self.submissions_next)
+                refresh = Gtk.Button(label="Refresh")
+                refresh.connect("clicked", lambda _button: self.load_submissions(1))
+                controls.append(refresh)
+                window.connect("close-request", self.close_submissions)
+                self.submissions_window = window
+            self.submissions_window.present()
+            self.load_submissions(1)
+
+        def close_submissions(self, _window):
+            self.submissions_window = None
+            self.submissions_request += 1
+            return False
+
+        def submissions_newer(self, _button):
+            self.load_submissions(max(1, self.submissions_page - 1))
+
+        def submissions_older(self, _button):
+            self.load_submissions(self.submissions_page + 1)
+
+        def load_submissions(self, page):
+            if not self.project or not self.submissions_window:
+                return
+            project = self.project
+            self.submissions_page = page
+            self.submissions_request += 1
+            request_id = self.submissions_request
+            self.submissions_status.set_text("Loading submissions from Cloudflare…")
+            self.submissions_previous.set_sensitive(False)
+            self.submissions_next.set_sensitive(False)
+            while child := self.submissions_list.get_first_child():
+                self.submissions_list.remove(child)
+            self.submissions_page_label.set_text(f"Page {page}")
+
+            def worker():
+                try:
+                    records, has_next = list_submissions(project, page)
+                    error = None
+                except (OSError, SourceError, ValueError) as exc:
+                    records, has_next, error = [], False, str(exc)
+                GLib.idle_add(self.show_submissions_result, request_id, project,
+                              page, records, has_next, error)
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def show_submissions_result(self, request_id, project, page, records, has_next, error):
+            if (request_id != self.submissions_request or project != self.project
+                    or not self.submissions_window):
+                return GLib.SOURCE_REMOVE
+            if error:
+                self.submissions_status.set_text(error)
+                self.submissions_previous.set_sensitive(page > 1)
+                self.submissions_next.set_sensitive(False)
+                return GLib.SOURCE_REMOVE
+            self.submissions_status.set_text(
+                f"{len(records)} submission{'s' if len(records) != 1 else ''} on this page"
+                if records else "No submissions found on this page."
+            )
+            for record in records:
+                card = Gtk.Frame(margin_start=2, margin_end=2)
+                contents = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                    margin_top=10, margin_bottom=10, margin_start=12, margin_end=12,
+                )
+                card.set_child(contents)
+                timestamp = Gtk.Label(label=str(record.get("created_at", "")), xalign=0)
+                timestamp.add_css_class("heading")
+                contents.append(timestamp)
+                fields = record.get("fields", {})
+                for key, value in fields.items():
+                    if isinstance(value, (dict, list)):
+                        value = json.dumps(value, ensure_ascii=False, indent=2)
+                    row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                    name = Gtk.Label(label=str(key), xalign=0)
+                    name.add_css_class("dim-label")
+                    text = Gtk.Label(label=str(value), xalign=0, wrap=True, selectable=True)
+                    text.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                    row.append(name)
+                    row.append(text)
+                    contents.append(row)
+                self.submissions_list.append(card)
+            self.submissions_previous.set_sensitive(page > 1)
+            self.submissions_next.set_sensitive(has_next)
+            return GLib.SOURCE_REMOVE
 
         def new_post(self, _button):
             self.ask_to_leave(lambda _choice: self._new_post())

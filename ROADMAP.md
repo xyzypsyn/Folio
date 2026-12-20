@@ -137,15 +137,19 @@ older package.
 Current implementation slice: media import and item management for galleries,
 audio, documents, and YouTube in new or existing posts. GTK can reorder and
 remove items, edit item titles, gallery alt text, and document descriptions;
-the main editor still edits text only for single-text posts. The GTK text field
-now accepts sanitized `text/html` clipboard paste and falls back to plain text;
+the main editor handles single-text posts and text rows in mixed posts. The GTK
+text field now accepts sanitized `text/html` clipboard paste and falls back to plain text;
 the Add item menu also accepts a titled HTML content block for pasted or typed
 source, and text rows in mixed posts now have an edit action. HTML is sanitized
 before rendering without a large formatting toolbar. Next: preserve existing
 inline formatting when loading a post and improve import feedback/thumbnail
 previews. Loopback preview playback of a YouTube video was manually confirmed
-on the laptop after changing from a `file://` preview to local HTTP. After each slice,
-rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
+on the laptop after changing from a `file://` preview to local HTTP. The GTK app
+now has a read-only Submissions inbox backed by the existing remote D1/Wrangler
+reader; it loads asynchronously, supports newer/older pages, and displays setup
+or authentication errors. Export, deletion, retention controls, and a real
+authenticated D1 session remain to be implemented and verified. After each
+slice, rerun the core suite and package smoke test, rebuild the `.deb`, and verify the
 installed launcher/runtime in the Multipass Ubuntu VM. Revisit GUI layout on
 the laptop as changes land. Estimated release readiness is roughly 45–50%:
 package/lifecycle checks are substantially further along than native feature
@@ -179,9 +183,11 @@ or packaging issue from an earlier one.
    output/site settings, and Pages configuration. Acceptance: restore is
    previewable/confirmed, stale revisions cannot overwrite current work, and
    settings persist in the project config.
-6. **Add submissions workflow.** Expose inbox, export, and deliberate delete
-   with a documented retention policy. Acceptance: setup and credential errors
-   are clear, and no secret appears in logs or project content.
+6. **Finish submissions workflow.** The GTK inbox is in place for paged,
+   read-only viewing through Wrangler and the project's configured D1 database.
+   Add export and deliberate deletion with a documented retention policy.
+   Acceptance: setup and credential errors are clear, and no secret appears in
+   logs or project content; verify against a real authenticated D1 project.
 7. **Harden and inspect the package.** Resolve resource paths and module
    identity, add metadata, audit dependencies and archive contents, then
    produce a repeatable build and checksum. Acceptance: package runs from its
