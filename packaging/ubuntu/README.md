@@ -109,6 +109,11 @@ still needs `rawpy`; other supported formats work without it. Before
 a release, add project copyright/license metadata and test installation,
 upgrade, removal, and a clean desktop launch.
 
+The native item manager uses GTK's inline media controls for audio preview,
+including the scrub timeline. GStreamer good plugins are a package dependency
+so MP3 decoding is available on a clean installation. Closing the item manager
+pauses its audio players.
+
 ### Ubuntu Server package check
 
 On 2026-12-19, `folio_0.1.0_all.deb` was installed with apt in the Multipass

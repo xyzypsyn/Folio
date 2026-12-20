@@ -507,6 +507,8 @@ def run_desktop(project: Path | None = None) -> int:
                 title="Manage post items", transient_for=self, modal=True,
                 default_width=620, default_height=560,
             )
+            self.audio_players = []
+            self.items_window.connect("close-request", self.stop_item_audio)
             self.items_root = Gtk.Box(
                 orientation=Gtk.Orientation.VERTICAL, spacing=10,
                 margin_top=14, margin_bottom=14,
@@ -598,13 +600,17 @@ def run_desktop(project: Path | None = None) -> int:
                     content.append(preview)
                 elif kind_value == "audio":
                     path = self.item_local_path(item)
-                    row = Gtk.Box(spacing=8)
-                    row.append(Gtk.Label(label=f"Audio: {Path(path).name if path else item.get('file', 'not imported yet')}", xalign=0, hexpand=True))
-                    open_button = Gtk.Button(label="Play audio")
-                    open_button.set_sensitive(path is not None and Path(path).is_file())
-                    open_button.connect("clicked", self.open_item_file, path)
-                    row.append(open_button)
-                    content.append(row)
+                    if path is not None and Path(path).is_file():
+                        media = Gtk.MediaFile.new_for_file(Gio.File.new_for_path(path))
+                        controls = Gtk.MediaControls.new(media)
+                        controls.set_hexpand(True)
+                        content.append(controls)
+                        self.audio_players.append(media)
+                    else:
+                        content.append(Gtk.Label(
+                            label=f"Audio will be available after save: {item.get('path', 'missing file')}",
+                            xalign=0,
+                        ))
                 elif kind_value == "youtube":
                     video_id = item.get("video_id", "")
                     link = Gtk.Button(label="Open video in browser")
@@ -613,6 +619,12 @@ def run_desktop(project: Path | None = None) -> int:
                     content.append(link)
                 rows.append(card)
             self.items_scroll.set_child(rows)
+
+        def stop_item_audio(self, _window):
+            for player in getattr(self, "audio_players", []):
+                player.pause()
+            self.audio_players = []
+            return False
 
         def render_item_overview(self):
             while child := self.items_overview.get_first_child():
