@@ -10,7 +10,7 @@ from pathlib import Path
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
     create_post_items, default_post_slug, list_posts, load_text_post, open_project,
-    post_history, project_media_path, restore_post, save_post_metadata,
+    html_to_plain_text, post_history, project_media_path, restore_post, save_post_metadata,
     save_rich_text_post,
 )
 from .frontmatter import SourceError
@@ -129,6 +129,7 @@ def run_desktop(project: Path | None = None) -> int:
                 ("Gallery images…", self.choose_gallery),
                 ("Audio file…", self.choose_audio),
                 ("Document…", self.choose_document),
+                ("HTML content…", self.add_html_dialog),
             ):
                 choice = Gtk.Button(label=label)
                 choice.connect("clicked", callback)
@@ -584,6 +585,55 @@ def run_desktop(project: Path | None = None) -> int:
             self.mark_items_dirty()
             self.report("Item added. Save the post to import and keep it.")
 
+        def add_html_dialog(self, _button):
+            window = Gtk.Window(
+                title="Add HTML content", transient_for=self,
+                modal=True, default_width=760, default_height=620,
+            )
+            layout = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                margin_top=16, margin_bottom=16,
+                margin_start=16, margin_end=16,
+            )
+            layout.append(Gtk.Label(
+                label="Paste or write HTML. Folio removes unsafe elements when saving.",
+                xalign=0, wrap=True,
+            ))
+            title_entry = self.field(layout, "Item title (optional)")
+            scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            source = Gtk.TextView(
+                monospace=True, wrap_mode=Gtk.WrapMode.NONE,
+                hexpand=True, vexpand=True,
+            )
+            source.get_buffer().set_text("<p></p>")
+            scroll.set_child(source)
+            layout.append(scroll)
+            actions = Gtk.Box(spacing=8)
+            cancel = Gtk.Button(label="Cancel")
+            cancel.connect("clicked", lambda _button: window.close())
+            actions.append(cancel)
+            add = Gtk.Button(label="Add HTML content")
+            add.add_css_class("suggested-action")
+            add.connect("clicked", self.queue_html_item, window, source, title_entry)
+            actions.append(add)
+            layout.append(actions)
+            window.set_child(layout)
+            window.present()
+
+        def queue_html_item(self, _button, window, source, title_entry):
+            buffer = source.get_buffer()
+            markup = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+            safe_markup = sanitize_document_html(markup)
+            if not html_to_plain_text(safe_markup).strip():
+                self.report("HTML content must contain visible text")
+                return
+            item = {"type": "text", "html": markup}
+            title = title_entry.get_text().strip()
+            if title:
+                item["title"] = title
+            self.queue_item(item)
+            window.close()
+
         def mark_items_dirty(self):
             self.clean_values = (*self.editor_values()[:-1], "pending")
             self.save_button.set_sensitive(True)
@@ -681,7 +731,7 @@ def run_desktop(project: Path | None = None) -> int:
                     description.connect("changed", self.document_description_changed, index)
                     content.append(description)
                 elif kind_value == "text":
-                    text = item.get("text", "")
+                    text = item.get("text", "") or html_to_plain_text(item.get("html", ""))
                     preview = Gtk.Label(
                         label=text[:260] + ("…" if len(text) > 260 else ""),
                         xalign=0, wrap=True,
@@ -728,7 +778,10 @@ def run_desktop(project: Path | None = None) -> int:
             grid.attach(Gtk.Label(label="Details", xalign=0), 2, 0, 1, 1)
             for index, item in enumerate(self.pending_items, 1):
                 kind = item.get("type", "unknown")
-                type_label = "YouTube" if kind == "youtube" else kind.title()
+                type_label = (
+                    "HTML" if kind == "text" and item.get("html") else
+                    "YouTube" if kind == "youtube" else kind.title()
+                )
                 title = item.get("title", "")
                 if not title:
                     if kind == "text":
