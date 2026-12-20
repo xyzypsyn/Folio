@@ -109,10 +109,13 @@ submissions UI: it is the path the user needs to build a real site.
    ordered/unordered lists. Keep pasted formatting where supported and keep
    HTML source available for HTML code items.
 3. Complete import feedback: show progress and useful errors for unsupported,
-   oversized, missing, or conversion-failed media. GTK now checks selected
-   formats and source sizes before queueing, and reports totals and skipped
-   files. Verify HEIC/HEIF and optional DNG conversion on the release system;
-   add progress during the actual import conversion if it takes noticeable time.
+   oversized, missing, or conversion-failed media. GTK checks selected formats
+   and source sizes before queueing, and reports totals and skipped files.
+   HEIC/HEIF photos are converted to temporary WebP files when selected, then
+   imported into the site on save. Verify this path with both `pillow-heif` and
+   the Ubuntu `heif-convert` fallback; add visible progress during conversion
+   if it takes noticeable time. Verify optional DNG conversion on the release
+   system.
 4. Finish the usability pass: confirm item order, IDs, and metadata survive
    edits; handle save failures, stale revisions and duplicate slugs clearly;
    revisit window scaling and focus on the laptop. Most navigation paths

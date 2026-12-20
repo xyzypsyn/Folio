@@ -160,6 +160,11 @@ imports may be up to 150 MiB so large camera originals can be converted, while
 each published file must still fit the 25 MiB deployment limit. Folio assigns
 media filenames and IDs.
 
+In the GTK app, HEIC/HEIF photos are converted to a temporary WebP when added
+to a post, then copied into the site when the post is saved. The selected
+original is left untouched. HEIC/HEIF import needs `pillow-heif` or Ubuntu's
+`heif-convert` packages, which the Folio `.deb` declares as dependencies.
+
 The Media audit page and `folio media-audit` report missing, unregistered,
 unreferenced, or misowned media. The audit is non-destructive; it does not
 delete local media.

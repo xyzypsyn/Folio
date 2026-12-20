@@ -4,6 +4,7 @@ import json
 import html
 import re
 from io import BytesIO
+import tempfile
 from html.parser import HTMLParser
 import threading
 from copy import deepcopy
@@ -17,6 +18,7 @@ from .desktop_model import (
     save_rich_text_post, save_text_post,
 )
 from .frontmatter import SourceError
+from .image_import import normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES, MAX_IMAGE_IMPORT_BYTES
 from .parser import sanitize_document_html
 from .preview_server import LocalPreviewServer
@@ -142,6 +144,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.overview_audio_players = []
             self.primary_text_item = None
             self.rich_text_mode = False
+            self.import_tempdir = tempfile.TemporaryDirectory(prefix="folio-image-import-")
+            self.import_index = 0
             self.submissions_window = None
             self.submissions_page = 1
             self.submissions_request = 0
@@ -602,6 +606,7 @@ def run_desktop(project: Path | None = None) -> int:
             if self.allow_close or not self.is_dirty():
                 self.stop_preview_server()
                 self.stop_overview_audio()
+                self.import_tempdir.cleanup()
                 return False
             self.ask_to_leave(self.finish_close)
             return True
@@ -1525,8 +1530,18 @@ def run_desktop(project: Path | None = None) -> int:
                         f"the {self.format_bytes(limit)} import limit"
                     )
                 else:
-                    accepted.append(str(path))
-                    total_bytes += size
+                    accepted_path = path
+                    if kind == "gallery" and path.suffix.lower() in {".heic", ".heif"}:
+                        self.report(f"Converting {path.name} for the site…")
+                        destination = Path(self.import_tempdir.name) / str(self.import_index)
+                        self.import_index += 1
+                        try:
+                            accepted_path = normalize_image(path, destination)
+                        except SourceError as exc:
+                            rejected.append(str(exc))
+                            continue
+                    accepted.append(str(accepted_path))
+                    total_bytes += accepted_path.stat().st_size
             if accepted:
                 if kind == "gallery":
                     self.queue_item({
