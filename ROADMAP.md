@@ -66,7 +66,9 @@ submissions inbox. Plain GTK text posts are saved as text; the explicit HTML
 code item stays editable as source in GTK and the browser editor. Rich HTML
 paste inserts at the cursor or replaces the selection without clearing
 surrounding text; emphasis and safe link destinations survive editing. List
-structure still needs a round-trip pass.
+structure now has an editable marker representation and serializes back to
+ordered or unordered HTML lists; confirm the complete GTK save/reopen/build
+round trip during the desktop walkthrough.
 An inline audio player with a seek timeline is present.
 
 A prototype `.deb` builds and passes an extracted-package smoke check. An

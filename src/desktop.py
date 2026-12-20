@@ -2,6 +2,7 @@
 
 import json
 import html
+import re
 from html.parser import HTMLParser
 import threading
 from copy import deepcopy
@@ -33,6 +34,7 @@ class _BufferHTMLParser(HTMLParser):
         self.active = []
         self.starts = []
         self.link_index = len(self.links)
+        self.list_stack = []
 
     def _insert(self, text):
         if not text:
@@ -53,9 +55,17 @@ class _BufferHTMLParser(HTMLParser):
             self._insert("\n")
             return
         if tag in {"p", "div", "h1", "h2", "h3", "blockquote", "li"} and self.insert_offset:
-            self._insert("\n")
+            previous = self.buffer.get_iter_at_offset(self.insert_offset - 1).get_char()
+            if previous != "\n":
+                self._insert("\n")
         if tag == "li":
-            self._insert("• ")
+            if self.list_stack and self.list_stack[-1][0] == "ol":
+                self.list_stack[-1][1] += 1
+                self._insert(f"{self.list_stack[-1][1]}. ")
+            else:
+                self._insert("• ")
+        elif tag in {"ul", "ol"}:
+            self.list_stack.append([tag, 0])
         style = {"b": "bold", "strong": "bold", "i": "italic", "em": "italic", "u": "underline"}.get(tag)
         if tag == "a":
             href = dict(attrs).get("href", "")
@@ -74,6 +84,9 @@ class _BufferHTMLParser(HTMLParser):
 
     def handle_endtag(self, tag):
         tag = tag.lower()
+        if tag in {"ul", "ol"}:
+            if self.list_stack:
+                self.list_stack.pop()
         for index in range(len(self.starts) - 1, -1, -1):
             if self.starts[index][0] == tag:
                 _, style, start = self.starts.pop(index)
@@ -426,7 +439,13 @@ def run_desktop(project: Path | None = None) -> int:
                 active = []
                 chunks = []
                 heading = False
-                for char_index, char in enumerate(line):
+                marker = ""
+                if line.startswith("• "):
+                    marker = "• "
+                elif re.match(r"^[0-9]+\. ", line):
+                    marker = line[:line.index(" ") + 1]
+                content_line = line[len(marker):] if marker else line
+                for char_index, char in enumerate(content_line, start=len(marker)):
                     iterator = buffer.get_iter_at_offset(offset + char_index)
                     names = {tag.get_property("name") for tag in iterator.get_tags()}
                     heading = heading or "heading" in names
@@ -445,9 +464,25 @@ def run_desktop(project: Path | None = None) -> int:
                     active = desired
                 for name in reversed(active):
                     chunks.append(self.inline_tag_close(name))
-                tag = "h2" if heading else "p"
-                output.append(f"<{tag}>{''.join(chunks)}</{tag}>")
+                if marker:
+                    list_tag = "ol" if marker[0].isdigit() else "ul"
+                    if output and output[-1].startswith("<li data-list=\""):
+                        previous = output[-1].split("\"", 2)[1]
+                        if previous != list_tag:
+                            output.append(f"</{previous}>")
+                    if not output or not output[-1].startswith("<li data-list=\""):
+                        output.append(f"<{list_tag}>")
+                    output.append(f'<li data-list="{list_tag}">{"".join(chunks)}</li>')
+                else:
+                    if output and output[-1].startswith("<li data-list=\""):
+                        previous = output[-1].split("\"", 2)[1]
+                        output.append(f"</{previous}>")
+                    tag = "h2" if heading else "p"
+                    output.append(f"<{tag}>{''.join(chunks)}</{tag}>")
                 offset += len(line) + 1
+            if output and output[-1].startswith("<li data-list=\""):
+                previous = output[-1].split("\"", 2)[1]
+                output.append(f"</{previous}>")
             return "".join(output)
 
         def inline_tag_open(self, name):
