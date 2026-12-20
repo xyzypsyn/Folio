@@ -162,6 +162,12 @@ def restore_post(project: Path, slug: str, revision: str) -> Path:
     return path
 
 
+def project_media_path(project: Path, filename: str) -> Path:
+    config = load_config(project)
+    media_dir = project / config.get("paths", {}).get("media", "content/media")
+    return media_dir / filename
+
+
 def build_published(project: Path) -> Path:
     build(project)
     destination = output_directory(project, load_config(project)) / "index.html"

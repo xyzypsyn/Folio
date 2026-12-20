@@ -9,7 +9,7 @@ from pathlib import Path
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
     create_post_items, default_post_slug, list_posts, load_text_post, open_project,
-    post_history, restore_post, save_post_metadata, save_text_post,
+    post_history, project_media_path, restore_post, save_post_metadata, save_text_post,
 )
 from .frontmatter import SourceError
 from .youtube import extract_youtube_video_id
@@ -549,13 +549,31 @@ def run_desktop(project: Path | None = None) -> int:
                 kind_value = item.get("type")
                 if kind_value == "gallery":
                     for image_index, image in enumerate(item.get("media", [])):
+                        image_row = Gtk.Box(spacing=10)
+                        image_path = image.get("path")
+                        if not image_path and image.get("file") and self.project:
+                            image_path = str(project_media_path(self.project, image["file"]))
+                        if image_path and Path(image_path).is_file():
+                            picture = Gtk.Picture()
+                            picture.set_file(Gio.File.new_for_path(image_path))
+                            picture.set_size_request(120, 90)
+                            picture.set_can_shrink(True)
+                            image_row.append(picture)
+                        else:
+                            image_row.append(Gtk.Label(label="Image preview unavailable"))
                         alt = Gtk.Entry(
                             placeholder_text="Image alt text",
                             text=image.get("alt", ""), hexpand=True,
                         )
                         alt.connect("changed", self.image_alt_changed, index, image_index)
-                        content.append(alt)
+                        image_row.append(alt)
+                        content.append(image_row)
                 elif kind_value == "document":
+                    path = self.item_local_path(item)
+                    open_button = Gtk.Button(label="Open document")
+                    open_button.set_sensitive(path is not None and Path(path).is_file())
+                    open_button.connect("clicked", self.open_item_file, path)
+                    content.append(open_button)
                     description = Gtk.Entry(
                         placeholder_text="Document description (optional)",
                         text=item.get("description", ""), hexpand=True,
@@ -569,13 +587,39 @@ def run_desktop(project: Path | None = None) -> int:
                         xalign=0, wrap=True,
                     )
                     content.append(preview)
-                elif kind_value in {"gallery", "audio", "document"}:
-                    content.append(Gtk.Label(
-                        label=f"Imported file: {item.get('file') or item.get('path', '')}",
-                        xalign=0,
-                    ))
+                elif kind_value == "audio":
+                    path = self.item_local_path(item)
+                    row = Gtk.Box(spacing=8)
+                    row.append(Gtk.Label(label=f"Audio: {Path(path).name if path else item.get('file', 'not imported yet')}", xalign=0, hexpand=True))
+                    open_button = Gtk.Button(label="Play audio")
+                    open_button.set_sensitive(path is not None and Path(path).is_file())
+                    open_button.connect("clicked", self.open_item_file, path)
+                    row.append(open_button)
+                    content.append(row)
+                elif kind_value == "youtube":
+                    video_id = item.get("video_id", "")
+                    link = Gtk.Button(label="Open video in browser")
+                    link.set_sensitive(bool(video_id))
+                    link.connect("clicked", self.open_youtube, video_id)
+                    content.append(link)
                 rows.append(card)
             self.items_scroll.set_child(rows)
+
+        def item_local_path(self, item):
+            if item.get("path"):
+                return item["path"]
+            if item.get("file") and self.project:
+                return str(project_media_path(self.project, item["file"]))
+            return None
+
+        def open_item_file(self, _button, path):
+            if path and Path(path).is_file():
+                Gio.AppInfo.launch_default_for_uri(Path(path).as_uri(), None)
+
+        def open_youtube(self, _button, video_id):
+            Gio.AppInfo.launch_default_for_uri(
+                f"https://www.youtube.com/watch?v={video_id}", None
+            )
 
         def item_title_changed(self, entry, index):
             if index >= len(self.pending_items):
