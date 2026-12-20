@@ -108,3 +108,20 @@ declared apt dependencies and should be installed with the `.deb`. DNG import
 still needs `rawpy`; other supported formats work without it. Before
 a release, add project copyright/license metadata and test installation,
 upgrade, removal, and a clean desktop launch.
+
+### Ubuntu Server package check
+
+On 2026-12-19, `folio_0.1.0_all.deb` was installed with apt in the Multipass
+Ubuntu 26.04.1 LTS amd64 instance `unknown2`. Apt resolved and installed the
+declared dependencies. The installed launcher passed `folio --help`; GTK 4
+and libadwaita introspection imports succeeded. As the instance is Ubuntu
+Server without a display, the graphical window and desktop-menu launch were
+not exercised.
+
+The installed CLI initialized `/home/ubuntu/folio-site` as the ordinary
+`ubuntu` user and built `build/index.html`. An upgrade check used a temporary
+0.0.9 package made from the 0.1.0 archive, then upgraded it to 0.1.0 with apt.
+A test post and the project config survived. Package removal and purge also
+left the test post, config, and generated build intact. This checks the
+package lifecycle and project preservation, but the synthetic 0.0.9 artifact
+does not replace an upgrade test from a genuinely released older package.
