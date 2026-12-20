@@ -96,25 +96,46 @@ submissions UI: it is the path the user needs to build a real site.
    paste and editing so it feels like one post editor. Keep reordering and
    removal clear and reversible before save. Revisit image alt-text controls
    only after deciding how they should fit the authoring flow.
-2. Check the full text round trip: type, paste HTML from LibreOffice, add an
-   HTML content item, save, reopen, edit, save again, build, and inspect the
-   rendered page. Preserve supported bold, italic, underline, headings,
-   paragraphs, links, and lists where the sanitizer allows them. Keep source
-   HTML available when the author deliberately chose an HTML item. Resolve
-   remaining cases where editing after a paste loses links or list structure.
-3. Complete item feedback: image thumbnails, document identity and open
-   action, YouTube title/link or thumbnail, and inline MP3 play/pause/seek.
-   Show import progress and useful errors for unsupported, oversized, missing,
-   or conversion-failed media. Make HEIC/HEIF support explicit; decide whether
-   DNG stays optional for the first package.
-4. Preserve edits through navigation and failure: Save/Discard/Cancel for
-   post/project/window changes, failed-save retention, stale-edit recovery,
-   duplicate-slug handling, and no silent changes to item order or media IDs.
-   Make the main fields and item area resize cleanly on the laptop.
+2. Finish the text round trip: type literal HTML into Text, paste formatted
+   content from LibreOffice, add HTML code, save, reopen, edit, save again,
+   build, and inspect output. Check paragraphs, emphasis, headings, links, and
+   ordered/unordered lists. Keep pasted formatting where supported and keep
+   HTML source available for HTML code items.
+3. Complete import feedback: show progress and useful errors for unsupported,
+   oversized, missing, or conversion-failed media. Make HEIC/HEIF support
+   explicit; decide whether DNG stays optional for the first package.
+4. Finish the usability pass: confirm item order, IDs, and metadata survive
+   edits; handle save failures, stale revisions and duplicate slugs clearly;
+   revisit window scaling and focus on the laptop. Most navigation paths
+   already have Save/Discard/Cancel prompts; verify each path and close flow.
 
 **Done when:** a user can create and revise a mixed-media post entirely in
 GTK, reopen it with the same text, formatting, order, IDs, and metadata, and
 build a correct published page. A draft stays out of the published build.
+
+### Completion estimate and calendar shape
+
+These are planning ranges, not measured completion scores. They assume roughly
+8–12 focused development hours per week and timely access to a graphical Ubuntu
+26.04 machine. Cloudflare verification also requires a working Pages/D1 account
+and test credentials.
+
+- **Local authoring and build `.deb`: about 60% complete.** Core features are
+  broad, and server-side package lifecycle checks pass. The largest remaining
+  risks are the integrated GTK content round trip, failure recovery, package
+  metadata/runtime audit, and clean graphical install.
+- **First usable local release: about 3–6 weeks.** Finish the GTK walkthrough
+  and fixes (roughly 1–2 weeks), package hardening and clean graphical install
+  (1–2 weeks), then recovery/accessibility and release documentation (1–2
+  weeks). Work can overlap where it does not hide content or packaging bugs.
+- **Pages and submissions service claims: about 1–3 additional weeks.** This
+  includes real Pages deployment, real visitor submissions and inbox reading,
+  then safe export/deletion and a documented retention choice. Account setup or
+  service issues can extend this independently of local release readiness.
+- **Overall product toward the full stated destination: about 50–55%.** This
+  weights the local release as the main goal and includes Cloudflare,
+  accessibility, recovery, and post-release maintainability. Re-estimate after
+  the end-to-end GTK workflow and clean graphical install pass.
 
 ### 2. Complete the everyday site workflow
 
