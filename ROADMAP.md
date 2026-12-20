@@ -28,6 +28,13 @@ and building must work without a Cloudflare account or Wrangler installation.
 - Ordinary Text items use Markdown. A separate HTML code item renders
   sanitized source markup. Preserve supported formatting when pasting from
   office editors.
+- Start new posts with no content item selected. Images-only, audio-only, and
+  other non-text posts should not begin with an unnecessary Text item.
+- The desktop sidebar should keep post browsing beside the composer and load
+  older post headers incrementally as the user scrolls, so large projects do
+  not require rendering every entry at once. Keep the active or newly created
+  post visible at the top. Use the same progressive list pattern for visitor
+  submissions when that service is available.
 - New post slugs default to a readable title followed by a UTC date and time.
 - Saving and previewing are local operations. Publishing to Pages requires a
   separate, confirmed action. Draft-inclusive previews must be clearly
@@ -76,7 +83,10 @@ the complete desktop authoring experience.
    application close and handle startup or port errors in the window.
 4. Check keyboard use, focus, resizing, high DPI, and screen-reader labels in
    the shell. Keep editor usability fixes in the browser editor.
-5. Verify text and mixed-media save/reopen/build inside the shell, including
+5. Make build and preview actions show immediate progress and actionable
+   failures. Investigate reports of the desktop closing or appearing
+   unresponsive during a build; verify the window and server lifecycle.
+6. Verify text and mixed-media save/reopen/build inside the shell, including
    formatting and draft exclusion.
 
 **Done when:** a user can open a project from the desktop app, complete the
@@ -95,6 +105,16 @@ close the app without leaving its local server running.
    Pages target, submission link, and D1 database in the browser editor.
 5. Extend media audit with ownership, missing files, and unreferenced files;
    require confirmation and recovery for destructive repairs.
+6. Keep post browsing integrated with the composer using incremental loading
+   for large projects. Show the active/new post first and fetch older headers
+   on scroll rather than rendering the entire post archive.
+7. Apply the same incremental list behavior to submissions, with clear loading,
+   empty, unavailable, and error states.
+8. Accept multiple MP3 files in one selection and create one audio player item
+   per file, each with an optional label.
+9. Improve rich text paste as a current authoring goal: preserve useful
+   formatting and structure from office and note-taking apps, sanitize pasted
+   markup, and retain a reliable plain-text fallback.
 
 **Done when:** an ordinary user can move between projects, understand build
 and draft state, recover a mistaken edit, and diagnose a missing asset without
@@ -143,6 +163,10 @@ checkout or virtual environment and preserves user data across removal.
 ## After the first release
 
 Use real author feedback to prioritize improvements: templates and site
-appearance, office-document paste, media inspection, project portability and
-backups, and submissions management. Maintain the browser editor and CLI; keep
-the GTK layer focused on the application shell.
+appearance, media inspection, project portability and backups, and submissions
+management. Explore a conventional document toolbar and selection-aware
+right-click menu after paste handling is reliable. Remove or replace the
+current formatting strip and cursor link control as part of that editor work;
+their selection state and insertion behavior need to be dependable before
+they return. Maintain the browser editor and CLI; keep the GTK layer focused
+on the application shell.
