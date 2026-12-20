@@ -1129,7 +1129,7 @@ def run_desktop(project: Path | None = None) -> int:
             for index, item in enumerate(self.pending_items):
                 kind = item.get("type", "unknown")
                 type_label = (
-                    "HTML" if kind == "text" and item.get("html") else
+                    "HTML code" if kind == "text" and item.get("html") else
                     "YouTube" if kind == "youtube" else kind.title()
                 )
                 title = item.get("title") or (
@@ -1186,7 +1186,7 @@ def run_desktop(project: Path | None = None) -> int:
                         ))
                         source = Gtk.TextView(
                             monospace=is_html,
-                            wrap_mode=Gtk.WrapMode.NONE if is_html else Gtk.WrapMode.WORD_CHAR,
+                            wrap_mode=Gtk.WrapMode.WORD_CHAR,
                             hexpand=True,
                         )
                         buffer = source.get_buffer()
