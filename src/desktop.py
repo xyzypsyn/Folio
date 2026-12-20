@@ -6,7 +6,8 @@ from pathlib import Path
 
 from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
-    default_post_slug, list_posts, load_text_post, open_project, save_text_post,
+    default_post_slug, list_posts, load_text_post, open_project,
+    save_post_metadata, save_text_post,
 )
 from .frontmatter import SourceError
 
@@ -318,6 +319,14 @@ def run_desktop(project: Path | None = None) -> int:
             self.published.set_sensitive(editable)
             self.save_button.set_sensitive(editable)
 
+        def set_post_editable(self, text_editable):
+            self.title_entry.set_editable(True)
+            self.slug_entry.set_editable(False)
+            self.summary_entry.set_editable(True)
+            self.body.set_editable(text_editable)
+            self.published.set_sensitive(True)
+            self.save_button.set_sensitive(True)
+
         def select_post(self, _list, row):
             if self.restoring_selection or row is None or self.project is None:
                 return
@@ -359,13 +368,13 @@ def run_desktop(project: Path | None = None) -> int:
                 self.body.get_buffer().set_text(self.record["desktop_text"])
                 self.published.set_active(self.record["status"] == "published")
                 editable = self.record["desktop_editable"]
-                self.set_editable(editable)
+                self.set_post_editable(editable)
                 self.slug_entry.set_editable(False)
                 self.body_label.set_text(
                     "Text" if editable else "Post content (read only)"
                 )
                 self.mark_clean()
-                self.report("" if editable else "This post has multiple or media items. Their content and media references are shown below; editing them in GTK is not supported yet.")
+                self.report("" if editable else "Item editing is not supported yet. Title, summary, and status can be changed while the items are preserved.")
             except (OSError, SourceError, ValueError) as exc:
                 self.report(str(exc))
 
@@ -379,15 +388,23 @@ def run_desktop(project: Path | None = None) -> int:
             buffer = self.body.get_buffer()
             text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
             try:
-                save_text_post(
-                    self.project,
-                    slug=self.slug_entry.get_text().strip(),
-                    title=self.title_entry.get_text().strip(),
-                    summary=self.summary_entry.get_text().strip(),
-                    text=text,
-                    published=self.published.get_active(),
-                    existing=self.record,
-                )
+                title = self.title_entry.get_text().strip()
+                summary = self.summary_entry.get_text().strip()
+                if self.record is not None and not self.record["desktop_editable"]:
+                    save_post_metadata(
+                        self.project, title=title, summary=summary,
+                        published=self.published.get_active(), existing=self.record,
+                    )
+                else:
+                    save_text_post(
+                        self.project,
+                        slug=self.slug_entry.get_text().strip(),
+                        title=title,
+                        summary=summary,
+                        text=text,
+                        published=self.published.get_active(),
+                        existing=self.record,
+                    )
                 slug = self.slug_entry.get_text().strip()
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)

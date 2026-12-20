@@ -117,6 +117,25 @@ def save_text_post(
     )
 
 
+def save_post_metadata(
+    project: Path, *, title: str, summary: str, published: bool,
+    existing: dict,
+) -> Path:
+    """Update post metadata without rewriting ordered text/media items."""
+    if not existing.get("slug") or not isinstance(existing.get("items"), list):
+        raise SourceError("Post data is incomplete; reload it before saving")
+    return update_post(
+        project,
+        slug=existing["slug"],
+        title=title,
+        summary=summary,
+        status="published" if published else "draft",
+        timestamp=existing["timestamp"],
+        items=existing["items"],
+        expected_revision=existing["_revision"],
+    )
+
+
 def build_published(project: Path) -> Path:
     build(project)
     destination = output_directory(project, load_config(project)) / "index.html"

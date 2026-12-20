@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from src.desktop_model import (
     build_published, create_project, default_post_slug, deploy_published, deployment_target,
-    list_posts, load_text_post, open_project, save_text_post,
+    list_posts, load_text_post, open_project, save_post_metadata, save_text_post,
 )
 from src.frontmatter import SourceError
 from src.site_settings import save_project_settings
@@ -89,6 +89,16 @@ class DesktopModelTests(unittest.TestCase):
             self.assertIn("Opening text", shown["desktop_text"])
             self.assertIn("YouTube: Talk", shown["desktop_text"])
             self.assertIn("abcdefghijk", shown["desktop_text"])
+            original_items = shown["items"]
+            save_post_metadata(
+                project, title="Renamed mixed post", summary="Updated summary",
+                published=True, existing=shown,
+            )
+            updated = load_text_post(project, "mixed-post")
+            self.assertEqual(updated["title"], "Renamed mixed post")
+            self.assertEqual(updated["summary"], "Updated summary")
+            self.assertEqual(updated["status"], "published")
+            self.assertEqual(updated["items"], original_items)
 
     def test_empty_text_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
