@@ -77,10 +77,22 @@ def run_desktop(project: Path | None = None) -> int:
             main.set_vexpand(True)
             sidebar = Gtk.ScrolledWindow(min_content_width=230)
             main.set_start_child(sidebar)
+            sidebar_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            sidebar_content.set_margin_top(10)
+            sidebar_content.set_margin_bottom(10)
+            sidebar_content.set_margin_start(10)
+            sidebar_content.set_margin_end(10)
+            self.post_search = Gtk.SearchEntry(placeholder_text="Search posts")
+            self.post_search.connect("search-changed", self.filter_posts)
+            sidebar_content.append(self.post_search)
             self.post_list = Gtk.ListBox()
             self.post_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
             self.post_list.connect("row-selected", self.select_post)
-            sidebar.set_child(self.post_list)
+            self.post_list.set_filter_func(self.post_matches)
+            post_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+            post_scroll.set_child(self.post_list)
+            sidebar_content.append(post_scroll)
+            sidebar.set_child(sidebar_content)
 
             editor_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
             editor_scroll.set_min_content_width(0)
@@ -99,8 +111,14 @@ def run_desktop(project: Path | None = None) -> int:
             self.summary_entry = self.field(editor, "Summary")
             self.title_entry.connect("changed", self.title_changed)
             self.slug_entry.connect("changed", self.slug_changed)
-            self.body_label = Gtk.Label(label="Post content", xalign=0)
-            editor.append(self.body_label)
+            content_header = Gtk.Box(spacing=12)
+            self.body_label = Gtk.Label(label="Post content", xalign=0, hexpand=True)
+            content_header.append(self.body_label)
+            self.add_video_button = Gtk.Button(label="Add YouTube video")
+            self.add_video_button.set_tooltip_text("Append a YouTube video to this post")
+            self.add_video_button.connect("clicked", self.add_youtube_dialog)
+            content_header.append(self.add_video_button)
+            editor.append(content_header)
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
             self.body = Gtk.TextView(
                 wrap_mode=Gtk.WrapMode.WORD_CHAR,
@@ -114,29 +132,32 @@ def run_desktop(project: Path | None = None) -> int:
             body_scroll.set_child(self.body)
             editor.append(body_scroll)
 
-            actions = Gtk.Box(spacing=10)
-            editor.append(actions)
+            editor.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+            editor.append(Gtk.Label(label="Post actions", xalign=0))
+            post_actions = Gtk.Box(spacing=10)
+            editor.append(post_actions)
             self.published = Gtk.CheckButton(label="Published")
-            actions.append(self.published)
-            self.save_button = Gtk.Button(label="Save", sensitive=False)
+            post_actions.append(self.published)
+            self.save_button = Gtk.Button(label="Save post", sensitive=False)
             self.save_button.add_css_class("suggested-action")
             self.save_button.connect("clicked", self.save_post)
-            actions.append(self.save_button)
-            self.history_button = Gtk.Button(label="History", sensitive=False)
+            post_actions.append(self.save_button)
+            self.history_button = Gtk.Button(label="Revision history", sensitive=False)
             self.history_button.connect("clicked", self.show_history)
-            actions.append(self.history_button)
-            self.add_video_button = Gtk.Button(label="Add YouTube video")
-            self.add_video_button.connect("clicked", self.add_youtube_dialog)
-            actions.append(self.add_video_button)
+            post_actions.append(self.history_button)
+            editor.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+            editor.append(Gtk.Label(label="Site actions", xalign=0))
+            site_actions = Gtk.Box(spacing=10)
+            editor.append(site_actions)
             self.build_button = Gtk.Button(label="Build site", sensitive=False)
             self.build_button.connect("clicked", self.build_site)
-            actions.append(self.build_button)
+            site_actions.append(self.build_button)
             self.preview_button = Gtk.Button(label="Open preview", sensitive=False)
             self.preview_button.connect("clicked", self.open_preview)
-            actions.append(self.preview_button)
+            site_actions.append(self.preview_button)
             self.deploy_button = Gtk.Button(label="Deploy to Pages", sensitive=False)
             self.deploy_button.connect("clicked", self.confirm_deploy)
-            actions.append(self.deploy_button)
+            site_actions.append(self.deploy_button)
             self.status = Gtk.Label(xalign=0, wrap=True)
             editor.append(self.status)
             self.set_editable(False)
@@ -156,6 +177,13 @@ def run_desktop(project: Path | None = None) -> int:
 
         def report(self, message):
             self.status.set_text(message)
+
+        def filter_posts(self, _entry):
+            self.post_list.invalidate_filter()
+
+        def post_matches(self, row):
+            query = self.post_search.get_text().strip().casefold()
+            return not query or query in row.search_text
 
         def title_changed(self, _entry):
             if self.slug_auto:
@@ -304,6 +332,7 @@ def run_desktop(project: Path | None = None) -> int:
                 )
                 row = Gtk.ListBoxRow()
                 row.post_slug = post["slug"]
+                row.search_text = f"{post['title']} {post['slug']} {post['status']}".casefold()
                 row.set_child(label)
                 self.post_list.append(row)
 
