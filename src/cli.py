@@ -179,9 +179,17 @@ def author_main(argv: list[str] | None = None) -> int:
     desktop_parser = subparsers.add_parser(
         "desktop",
         help="open the browser editor in a Folio desktop window",
-        description="Open the browser editor in Folio's GTK application shell.",
+        description=(
+            "Open the browser editor in Folio's GTK application shell. "
+            "Pass --experimental-gtk to open the legacy GTK editor."
+        ),
     )
     add_project_dir_option(desktop_parser)
+    desktop_parser.add_argument(
+        "--experimental-gtk",
+        action="store_true",
+        help="open the legacy GTK editor (experimental)",
+    )
 
     setup_parser = subparsers.add_parser(
         "setup",
@@ -321,7 +329,10 @@ def author_main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
     if command == "desktop" and args.project_dir is None:
-        from .desktop import run_desktop
+        if args.experimental_gtk:
+            from .desktop_gtk_experimental import run_desktop
+        else:
+            from .desktop import run_desktop
         try:
             return run_desktop()
         except (OSError, SourceError, ValueError) as exc:
@@ -343,7 +354,10 @@ def author_main(argv: list[str] | None = None) -> int:
         print(f"Using Folio project: {project_root}")
         return 0
     if command == "desktop":
-        from .desktop import run_desktop
+        if args.experimental_gtk:
+            from .desktop_gtk_experimental import run_desktop
+        else:
+            from .desktop import run_desktop
         try:
             return run_desktop(project_root)
         except (OSError, SourceError, ValueError) as exc:

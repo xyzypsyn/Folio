@@ -34,6 +34,10 @@ Choose **Open browser editor** from the menu. The browser app opens at
 **Ctrl+C** there to stop the app. You can also start the browser editor
 directly with `.venv/bin/folio --gui`.
 
+On Ubuntu, `.venv/bin/folio desktop` opens the same editor in Folio's own
+desktop window. The older native GTK editor is available for evaluation with
+`.venv/bin/folio desktop --experimental-gtk`.
+
 ## Set up your site
 
 Use **Settings** in Folio to set the site title shown in the generated page

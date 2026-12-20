@@ -23,7 +23,11 @@ Package installation must not copy or alter a user's site project.
 project path, it starts the browser editor server on an available loopback
 port and loads it in WebKitGTK. Without a path, the shell offers project open,
 creation, and recent-project choices. Closing the app stops its authoring
-server. It does not start a second editor implementation.
+server. The header provides project open, open-folder, and published-build
+actions; window size and maximized state are saved in the user's application
+configuration. The previous GTK editor remains in
+`src/desktop_gtk_experimental.py`, available only through
+`folio desktop --experimental-gtk`.
 
 The package needs GTK 4, libadwaita, WebKitGTK 6 introspection, Flask, and the
 shared Python dependencies. The Ubuntu WebKitGTK introspection package is

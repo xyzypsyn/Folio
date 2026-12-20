@@ -34,6 +34,9 @@ the desktop app directly with:
 .venv/bin/folio desktop
 ```
 
+The former native GTK editor remains available as an experimental option with
+`.venv/bin/folio desktop --experimental-gtk`.
+
 In the editor, create posts, add text or media, and save. Keep posts as drafts
 while working; publish them when they should appear on the public site. Use
 **Build published site** to generate the site. See [QUICKSTART.md](QUICKSTART.md)

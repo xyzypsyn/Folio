@@ -45,6 +45,11 @@ selection plus a WebKitGTK view of that editor. A loopback server API has been
 added for the shell to start and stop with its window. The shell and its Ubuntu
 WebKitGTK dependency still need graphical verification.
 
+The previous native GTK post editor is preserved in
+`src/desktop_gtk_experimental.py` and is available with
+`folio desktop --experimental-gtk`. The default desktop command opens the
+browser editor inside the GTK shell.
+
 The prototype `.deb` previously passed server-side install, CLI site
 creation/build, synthetic-version upgrade, and removal/purge checks that
 preserved the project. Those results predate the WebKitGTK shell and do not

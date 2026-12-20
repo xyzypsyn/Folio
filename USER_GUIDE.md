@@ -143,8 +143,10 @@ site is rebuilt after deletion. The CLI equivalent is
 Deleted media IDs remain reserved and are not reused.
 
 Text items support Markdown and show typed HTML tags literally on the site.
-The GTK **HTML code** item renders sanitized markup; formatted clipboard paste
-can also create rich content. Gallery image
+The browser editor's **HTML code** item renders sanitized markup; formatted
+clipboard paste can also create rich content. The Ubuntu desktop shell hosts
+this same browser editor. The former GTK editor remains available only as an
+experimental option through `folio desktop --experimental-gtk`. Gallery image
 description controls are paused; existing saved descriptions are preserved.
 Audio must be MP3. TXT documents
 are rendered as post content; PDFs are linked. HTML documents open from a link
@@ -160,10 +162,11 @@ imports may be up to 150 MiB so large camera originals can be converted, while
 each published file must still fit the 25 MiB deployment limit. Folio assigns
 media filenames and IDs.
 
-In the GTK app, HEIC/HEIF photos are converted to a temporary WebP when added
-to a post, then copied into the site when the post is saved. The selected
-original is left untouched. HEIC/HEIF import needs `pillow-heif` or Ubuntu's
-`heif-convert` packages, which the Folio `.deb` declares as dependencies.
+In the experimental GTK editor, HEIC/HEIF photos are converted to a temporary
+WebP when added to a post, then copied into the site when the post is saved.
+The selected original is left untouched. HEIC/HEIF import needs `pillow-heif`
+or Ubuntu's `heif-convert` packages, which the Folio `.deb` declares as
+dependencies.
 
 The Media audit page and `folio media-audit` report missing, unregistered,
 unreferenced, or misowned media. The audit is non-destructive; it does not

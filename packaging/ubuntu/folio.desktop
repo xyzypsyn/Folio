@@ -4,5 +4,6 @@ Name=Folio
 Comment=Write and publish a static site
 Exec=folio desktop
 Icon=folio
+StartupWMClass=org.folio.Folio
 Terminal=false
 Categories=Office;Publishing;

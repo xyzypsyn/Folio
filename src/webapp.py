@@ -83,6 +83,7 @@ class BuiltSitePreviewServer:
             server.shutdown()
             server.server_close()
 
+
     def _start(self) -> None:
         preview = self
 
@@ -122,6 +123,13 @@ class BuiltSitePreviewServer:
             raise
         self._server = server
         self._thread = thread
+
+
+def build_published_site(project_root: Path) -> tuple[int, int, Path]:
+    """Build a published site and return counts plus its output directory."""
+    published, drafts = build(project_root)
+    output_dir = output_directory(project_root, load_config(project_root))
+    return published, drafts, output_dir
 
 
 def create_app(project_root: Path) -> Flask:
@@ -538,8 +546,7 @@ def create_app(project_root: Path) -> Flask:
         return_to = request.form.get("return_to")
         destination = return_to if return_to in {"/", "/posts"} else "/"
         try:
-            published, drafts = build(project_root)
-            output_dir = output_directory(project_root, load_config(project_root))
+            published, drafts, output_dir = build_published_site(project_root)
         except (SourceError, OSError, UnicodeError, ValueError) as exc:
             flash(f"Build failed: {exc}", "error")
         else:
@@ -554,7 +561,7 @@ def create_app(project_root: Path) -> Flask:
     def build_site_api():
         require_local_csrf()
         try:
-            published, drafts = build(project_root)
+            published, drafts, _output_dir = build_published_site(project_root)
             summary = author_output_summary()
         except (SourceError, OSError, UnicodeError, ValueError) as exc:
             return jsonify(error=f"Build failed: {exc}"), 400
