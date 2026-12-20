@@ -12,7 +12,7 @@ from .desktop_model import (
     build_published, create_project, deploy_published, deployment_target,
     create_post_items, default_post_slug, list_posts, load_text_post, open_project,
     html_to_plain_text, post_history, project_media_path, restore_post, save_post_metadata,
-    save_rich_text_post,
+    save_rich_text_post, save_text_post,
 )
 from .frontmatter import SourceError
 from .parser import sanitize_document_html
@@ -112,6 +112,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.updating_slug = False
             self.overview_audio_players = []
             self.primary_text_item = None
+            self.rich_text_mode = False
             self.submissions_window = None
             self.submissions_page = 1
             self.submissions_request = 0
@@ -201,7 +202,7 @@ def run_desktop(project: Path | None = None) -> int:
                 ("Audio file…", self.choose_audio),
                 ("Document…", self.choose_document),
                 ("Text block", self.add_text_item),
-                ("HTML content…", self.add_html_dialog),
+                ("HTML code…", self.add_html_dialog),
             ):
                 choice = Gtk.Button(label=label)
                 choice.connect("clicked", callback)
@@ -374,6 +375,7 @@ def run_desktop(project: Path | None = None) -> int:
                     parser.feed(safe_html)
                     parser.close()
                     buffer.place_cursor(buffer.get_iter_at_offset(parser.insert_offset))
+                    self.rich_text_mode = True
                 else:
                     buffer.insert_at_cursor(data if safe_html is None else "")
                 self.pasted_html = safe_html if replacing_all else None
@@ -392,8 +394,10 @@ def run_desktop(project: Path | None = None) -> int:
             if item.get("html"):
                 self.populate_buffer_from_html(sanitize_document_html(item["html"]))
                 self.pasted_html = sanitize_document_html(item["html"])
+                self.rich_text_mode = True
             else:
                 self.pasted_html = None
+                self.rich_text_mode = False
                 self.body.get_buffer().set_text(item.get("text", ""))
 
         def buffer_html(self):
@@ -428,6 +432,23 @@ def run_desktop(project: Path | None = None) -> int:
                 output.append(f"<{tag}>{''.join(chunks)}</{tag}>")
                 offset += len(line) + 1
             return "".join(output)
+
+        def primary_text_value(self, text):
+            if not text.strip():
+                raise SourceError("Post text cannot be empty")
+            buffer = self.body.get_buffer()
+            formatted = any(
+                tag.get_property("name") in {"bold", "italic", "underline", "heading"}
+                for offset in range(buffer.get_char_count())
+                for tag in buffer.get_iter_at_offset(offset).get_tags()
+            )
+            existing_html = bool(
+                self.record and self.record.get("desktop_editable")
+                and "html" in self.record["items"][0]
+            )
+            if self.pasted_html or self.rich_text_mode or formatted or existing_html:
+                return {"type": "text", "html": self.pasted_html or self.buffer_html()}
+            return {"type": "text", "text": text}
 
         def mark_clean(self):
             self.clean_values = self.editor_values()
@@ -519,6 +540,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.record = None
             self.pending_items = []
             self.primary_text_item = None
+            self.rich_text_mode = False
             self.render_item_overview()
             self.selected_slug = None
             self.path_entry.set_text(str(project_path))
@@ -786,6 +808,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.record = None
             self.pending_items = []
             self.primary_text_item = None
+            self.rich_text_mode = False
             self.render_item_overview()
             self.selected_slug = None
             self.title_entry.set_text("")
@@ -927,7 +950,7 @@ def run_desktop(project: Path | None = None) -> int:
 
         def add_html_dialog(self, _button):
             window = Gtk.Window(
-                title="Add HTML content", transient_for=self,
+                title="Add HTML code", transient_for=self,
                 modal=True, default_width=760, default_height=620,
             )
             layout = Gtk.Box(
@@ -936,7 +959,7 @@ def run_desktop(project: Path | None = None) -> int:
                 margin_start=16, margin_end=16,
             )
             layout.append(Gtk.Label(
-                label="Paste or write HTML. Folio removes unsafe elements when saving.",
+                label="Paste or write HTML source. Folio removes unsafe elements when saving.",
                 xalign=0, wrap=True,
             ))
             title_entry = self.field(layout, "Item title (optional)")
@@ -952,7 +975,7 @@ def run_desktop(project: Path | None = None) -> int:
             cancel = Gtk.Button(label="Cancel")
             cancel.connect("clicked", lambda _button: window.close())
             actions.append(cancel)
-            add = Gtk.Button(label="Add HTML content")
+            add = Gtk.Button(label="Add HTML code")
             add.add_css_class("suggested-action")
             add.connect("clicked", self.queue_html_item, window, source, title_entry)
             actions.append(add)
@@ -1350,12 +1373,16 @@ def run_desktop(project: Path | None = None) -> int:
                 ):
                     items = deepcopy(self.pending_items)
                     if self.record["desktop_editable"]:
-                        text_items = [item for item in items if item.get("type") == "text"]
-                        if text_items:
-                            text_items[0].pop("text", None)
-                            text_items[0]["html"] = self.pasted_html or self.buffer_html()
-                        elif text.strip():
-                            items.insert(0, {"type": "text", "html": self.pasted_html or self.buffer_html()})
+                        primary_index = next(
+                            (index for index, item in enumerate(self.pending_items)
+                             if item is self.primary_text_item), None,
+                        )
+                        if primary_index is None:
+                            raise SourceError("The primary text item is missing; reload the post")
+                        primary = self.primary_text_value(text)
+                        if items[primary_index].get("title"):
+                            primary["title"] = items[primary_index]["title"]
+                        items[primary_index] = primary
                     save_post_metadata(
                         self.project, title=title, summary=summary,
                         published=self.published.get_active(), existing=self.record,
@@ -1364,7 +1391,7 @@ def run_desktop(project: Path | None = None) -> int:
                 elif self.record is None and self.pending_items:
                     items = deepcopy(self.pending_items)
                     if text.strip():
-                        items.insert(0, {"type": "text", "html": self.pasted_html or self.buffer_html()})
+                        items.insert(0, self.primary_text_value(text))
                     create_post_items(
                         self.project,
                         slug=self.slug_entry.get_text().strip(),
@@ -1374,15 +1401,16 @@ def run_desktop(project: Path | None = None) -> int:
                         items=items,
                     )
                 else:
-                    save_rich_text_post(
-                        self.project,
+                    primary = self.primary_text_value(text)
+                    common = dict(
                         slug=self.slug_entry.get_text().strip(),
-                        title=title,
-                        summary=summary,
-                        html=self.pasted_html or self.buffer_html(),
-                        published=self.published.get_active(),
-                        existing=self.record,
+                        title=title, summary=summary,
+                        published=self.published.get_active(), existing=self.record,
                     )
+                    if "html" in primary:
+                        save_rich_text_post(self.project, html=primary["html"], **common)
+                    else:
+                        save_text_post(self.project, text=primary["text"], **common)
                 slug = self.slug_entry.get_text().strip()
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)

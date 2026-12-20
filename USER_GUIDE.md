@@ -142,7 +142,9 @@ site is rebuilt after deletion. The CLI equivalent is
 `.venv/bin/folio --project-dir "$HOME/blogs/f21p" delete my-post --yes`.
 Deleted media IDs remain reserved and are not reused.
 
-Text supports Markdown and sanitized formatted clipboard content. Gallery image
+Text items support Markdown and show typed HTML tags literally on the site.
+The GTK **HTML code** item renders sanitized markup; formatted clipboard paste
+can also create rich content. Gallery image
 description controls are paused; existing saved descriptions are preserved.
 Audio must be MP3. TXT documents
 are rendered as post content; PDFs are linked. HTML documents open from a link

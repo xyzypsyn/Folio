@@ -25,10 +25,11 @@ Wrangler installation.
   editable text, image previews, YouTube previews or links, audio controls,
   and document names and actions. Fold the useful parts of **Manage items**
   into this view; keep a separate dialog only for tasks that need more space.
-- Make writing simple and spacious. Pasting formatted text from LibreOffice
-  should preserve the supported formatting in saved HTML. Provide an explicit
-  HTML content item for code or markup. A large formatting toolbar is not the
-  primary writing flow.
+- Make writing simple and spacious. Ordinary Text items use Markdown and show
+  typed HTML tags literally on the site. A separate **HTML code** item renders
+  sanitized source markup. Pasting formatted text from LibreOffice should
+  preserve supported formatting without requiring an author to write HTML.
+  A large formatting toolbar is not the primary writing flow.
 - Keep post and site actions grouped by purpose. Fields must resize with the
   window and remain visible at its right edge. A clean, restrained GTK layout
   is preferable to adding controls merely because they exist.
@@ -60,7 +61,9 @@ descriptions are edited on those cards; the separate **Manage items** dialog
 has been removed. Image alt-text editing is paused by request; existing saved
 alt values remain in post data and rendering.
 It has a site settings dialog and a read-only, paged D1
-submissions inbox. Rich HTML paste now inserts at the cursor or replaces the
+submissions inbox. New plain GTK text posts are saved as Markdown text; the
+explicit HTML code item stays editable as source. Rich HTML paste inserts at
+the cursor or replaces the
 selection without clearing surrounding text; basic styled text displays in
 GTK. Full link/list preservation after further edits still needs work.
 An inline audio player with a seek timeline is present.
