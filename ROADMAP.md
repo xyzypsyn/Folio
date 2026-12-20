@@ -27,7 +27,8 @@ Wrangler installation.
   into this view; keep a separate dialog only for tasks that need more space.
 - Make writing simple and spacious. Ordinary Text items use Markdown and show
   typed HTML tags literally on the site. A separate **HTML code** item renders
-  sanitized source markup. Pasting formatted text from LibreOffice should
+  sanitized source markup. This choice is now available in both GTK and the
+  browser editor. Pasting formatted text from LibreOffice should
   preserve supported formatting without requiring an author to write HTML.
   A large formatting toolbar is not the primary writing flow.
 - Keep post and site actions grouped by purpose. Fields must resize with the
@@ -61,8 +62,8 @@ descriptions are edited on those cards; the separate **Manage items** dialog
 has been removed. Image alt-text editing is paused by request; existing saved
 alt values remain in post data and rendering.
 It has a site settings dialog and a read-only, paged D1
-submissions inbox. New plain GTK text posts are saved as Markdown text; the
-explicit HTML code item stays editable as source. Rich HTML paste inserts at
+submissions inbox. Plain GTK text posts are saved as text; the explicit HTML
+code item stays editable as source in GTK and the browser editor. Rich HTML paste inserts at
 the cursor or replaces the
 selection without clearing surrounding text; basic styled text displays in
 GTK. Full link/list preservation after further edits still needs work.

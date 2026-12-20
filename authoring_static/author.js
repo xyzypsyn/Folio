@@ -28,6 +28,7 @@
 
   const itemLabels = {
     text: "Text",
+    html: "HTML code",
     gallery: "Image gallery",
     audio: "Audio",
     document: "Document",
@@ -628,6 +629,16 @@
       const editor = addTextEditor(block, id);
       if (initialItem) editor.innerHTML = initialItem.editor_html || "";
       primaryFocusTarget = editor;
+    } else if (kind === "html") {
+      const source = document.createElement("textarea");
+      source.dataset.role = "html-source";
+      source.setAttribute("aria-label", "HTML source code");
+      source.rows = 12;
+      source.spellcheck = false;
+      source.value = initialItem?.html || "";
+      source.addEventListener("input", markDirty);
+      block.append(source);
+      primaryFocusTarget = source;
     } else if (kind === "youtube") {
       const videoUrl = makeTextControl(
         block,
@@ -1054,7 +1065,9 @@
     form.elements.summary.value = initialPost.summary || "";
     slugWasEdited = true;
     itemList.replaceChildren();
-    initialPost.items.forEach((item) => addItem(item.type, item, false));
+        initialPost.items.forEach((item) => {
+          addItem(item.type === "text" && Object.hasOwn(item, "html") ? "html" : item.type, item, false);
+        });
   } else {
     postTime.value = localDateTimeValue();
   }
@@ -1101,6 +1114,17 @@
         if (!html.trim()) {
           setBanner(statusMessage, "error", "Text items cannot be empty.");
           block.querySelector(".rich-editor").focus();
+          return;
+        }
+        items.push({ type: "text", title, html });
+        continue;
+      }
+
+      if (kind === "html") {
+        const html = block.querySelector('[data-role="html-source"]').value;
+        if (!html.trim()) {
+          setBanner(statusMessage, "error", "HTML code cannot be empty.");
+          block.querySelector('[data-role="html-source"]').focus();
           return;
         }
         items.push({ type: "text", title, html });

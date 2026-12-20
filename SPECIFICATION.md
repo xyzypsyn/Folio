@@ -77,9 +77,13 @@ items:
 Supported item types:
 
 - `text`: Markdown source rendered with raw HTML escaped. Item titles are
-  optional. The authoring API can
-  also accept clipboard HTML, which is sanitized to an allowlist of semantic
-  formatting tags.
+  optional. The authoring API can also accept clipboard HTML, which is
+  sanitized to an allowlist of semantic formatting tags. In the editor this
+  is the **Text** item.
+- **HTML code** is stored as a text item with an `html` source field and
+  rendered after sanitization. It is a separate selectable item type in the
+  browser and GTK editors. Literal HTML typed into a Text item's source is
+  escaped and shown as text.
 - `gallery`: ordered list of images with per-image alt text.
 - `audio`: one `.mp3` rendered using native browser controls.
 - `document`: a `.txt`, `.pdf`, or `.html` file. TXT is Markdown-rendered as
