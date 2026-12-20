@@ -26,11 +26,12 @@ python3 -m venv .venv
 
 Setup lets you choose or create a site project. The `folio` command opens a
 terminal menu; choose **Open browser editor** to start the local editor at
-<http://127.0.0.1:8765/>. Keep the terminal running while editing. You can
-start the editor directly with:
+<http://127.0.0.1:8765/>. Keep the terminal running while editing. The Ubuntu
+desktop app opens that same editor in its own WebKitGTK window. You can start
+the desktop app directly with:
 
 ```bash
-.venv/bin/folio --gui
+.venv/bin/folio desktop
 ```
 
 In the editor, create posts, add text or media, and save. Keep posts as drafts

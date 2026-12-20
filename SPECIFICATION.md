@@ -82,7 +82,8 @@ Supported item types:
   is the **Text** item.
 - **HTML code** is stored as a text item with an `html` source field and
   rendered after sanitization. It is a separate selectable item type in the
-  browser and GTK editors. Literal HTML typed into a Text item's source is
+  browser editor, including when hosted in the GTK desktop shell. Literal
+  HTML typed into a Text item's source is
   escaped and shown as text.
 - `gallery`: ordered list of images with per-image alt text.
 - `audio`: one `.mp3` rendered using native browser controls.

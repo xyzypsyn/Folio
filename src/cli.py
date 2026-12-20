@@ -48,7 +48,7 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
         print("  4. Deploy with Wrangler")
         print("  5. Switch or create site project")
         print("  6. Delete a post")
-        print("  7. Open native GTK editor")
+        print("  7. Open Folio desktop app")
         print("  q. Quit")
         try:
             choice = input_fn("Select an action: ").strip().lower()
@@ -124,7 +124,7 @@ def author_main(argv: list[str] | None = None) -> int:
         epilog=(
             "Most common folio commands:\n"
             "  serve      Open the browser-based authoring app\n"
-            "  desktop    Open the native GTK editor\n"
+            "  desktop    Open the Folio desktop app\n"
             "  build      Build the static site\n"
             "  deploy     Deploy to Cloudflare Pages with Wrangler\n"
             "  pages-create  Create a Cloudflare Pages project\n"
@@ -178,8 +178,8 @@ def author_main(argv: list[str] | None = None) -> int:
 
     desktop_parser = subparsers.add_parser(
         "desktop",
-        help="open the native GTK editor",
-        description="Open Folio's native GTK editor.",
+        help="open the browser editor in a Folio desktop window",
+        description="Open the browser editor in Folio's GTK application shell.",
     )
     add_project_dir_option(desktop_parser)
 

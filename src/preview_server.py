@@ -1,4 +1,4 @@
-"""Loopback HTTP server for the native editor's local site preview."""
+"""Loopback HTTP server for local site previews."""
 
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer

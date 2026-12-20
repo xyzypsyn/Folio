@@ -31,11 +31,11 @@ Section: editors
 Priority: optional
 Architecture: all
 Maintainer: Folio project <noreply@github.com>
-Depends: python3 (>= 3.12), python3-flask, python3-jinja2, python3-markdown, python3-pil, python3-yaml, python3-tomlkit, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, gstreamer1.0-plugins-good, libheif-examples, libheif-plugin-libde265
-Description: Native editor and CLI for flat-file static sites
- Folio provides a GTK editor and a command-line interface for building and
- publishing static sites from text files. Site projects live in user-owned
- folders, separate from the installed application.
+Depends: python3 (>= 3.12), python3-flask, python3-jinja2, python3-markdown, python3-pil, python3-yaml, python3-tomlkit, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-webkit-6.0, gstreamer1.0-plugins-good, libheif-examples, libheif-plugin-libde265
+Description: Desktop shell and CLI for flat-file static sites
+ Folio provides a desktop window for its local browser editor and a command-
+ line interface for building and publishing static sites from text files.
+ Site projects live in user-owned folders, separate from the installed app.
 EOF
 
 dpkg-deb --root-owner-group --build "$stage" "$output_dir/folio_${version}_all.deb"

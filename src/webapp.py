@@ -7,6 +7,7 @@ import webbrowser
 from dataclasses import replace
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.parse import urlsplit
 
 from jinja2 import select_autoescape
@@ -22,6 +23,7 @@ from flask import (
     session,
 )
 from werkzeug.exceptions import HTTPException
+from werkzeug.serving import make_server
 
 from .authoring import (
     RevisionConflict,
@@ -966,3 +968,32 @@ def run_authoring_app(project_root: Path, port: int = 8765) -> None:
         debug=False,
         use_reloader=False,
     )
+
+
+class AuthoringServer:
+    """Own a loopback authoring server for a desktop webview shell."""
+
+    def __init__(self, project_root: Path, port: int = 0) -> None:
+        if not 0 <= port <= 65_535:
+            raise ValueError("port must be between 0 and 65535")
+        self._server = make_server(
+            "127.0.0.1", port, create_app(project_root), threaded=True,
+        )
+        self._thread = Thread(
+            target=self._server.serve_forever,
+            name="folio-authoring-server",
+            daemon=True,
+        )
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self._server.server_port}/"
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        if self._thread.is_alive():
+            self._server.shutdown()
+            self._thread.join(timeout=5)
+        self._server.server_close()
