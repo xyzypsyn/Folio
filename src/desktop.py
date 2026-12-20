@@ -136,6 +136,10 @@ def run_desktop(project: Path | None = None) -> int:
             self.manage_items_button.connect("clicked", self.manage_items)
             content_header.append(self.manage_items_button)
             editor.append(content_header)
+            self.items_overview = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=2, visible=False,
+            )
+            editor.append(self.items_overview)
             body_scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=250)
             self.body = Gtk.TextView(
                 wrap_mode=Gtk.WrapMode.WORD_CHAR,
@@ -314,6 +318,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.project = project_path
             self.record = None
             self.pending_items = []
+            self.render_item_overview()
             self.selected_slug = None
             self.path_entry.set_text(str(project_path))
             self.title_entry.set_text("")
@@ -359,6 +364,8 @@ def run_desktop(project: Path | None = None) -> int:
         def _new_post(self):
             self.post_list.unselect_all()
             self.record = None
+            self.pending_items = []
+            self.render_item_overview()
             self.selected_slug = None
             self.title_entry.set_text("")
             self.slug_time = datetime.now(timezone.utc).replace(microsecond=0)
@@ -426,6 +433,7 @@ def run_desktop(project: Path | None = None) -> int:
                 self.slug_auto = False
                 self.record = load_text_post(self.project, slug)
                 self.pending_items = deepcopy(self.record["items"])
+                self.render_item_overview()
                 self.selected_slug = slug
                 self.title_entry.set_text(self.record["title"])
                 self.slug_entry.set_text(self.record["slug"])
@@ -483,6 +491,7 @@ def run_desktop(project: Path | None = None) -> int:
 
         def queue_item(self, item):
             self.pending_items.append(item)
+            self.render_item_overview()
             self.mark_items_dirty()
             self.report("Item added. Save the post to import and keep it.")
 
@@ -605,6 +614,47 @@ def run_desktop(project: Path | None = None) -> int:
                 rows.append(card)
             self.items_scroll.set_child(rows)
 
+        def render_item_overview(self):
+            while child := self.items_overview.get_first_child():
+                self.items_overview.remove(child)
+            if not self.pending_items:
+                self.items_overview.set_visible(False)
+                return
+            self.items_overview.append(Gtk.Label(label="Post items", xalign=0))
+            grid = Gtk.Grid(column_spacing=12, row_spacing=3)
+            grid.attach(Gtk.Label(label="Type", xalign=0), 0, 0, 1, 1)
+            grid.attach(Gtk.Label(label="Name", xalign=0), 1, 0, 1, 1)
+            grid.attach(Gtk.Label(label="Details", xalign=0), 2, 0, 1, 1)
+            for index, item in enumerate(self.pending_items, 1):
+                kind = item.get("type", "unknown")
+                type_label = "YouTube" if kind == "youtube" else kind.title()
+                title = item.get("title", "")
+                if not title:
+                    if kind == "text":
+                        title = "Text"
+                    elif kind == "gallery":
+                        title = f"Gallery ({len(item.get('media', []))} images)"
+                    elif kind in {"audio", "document"}:
+                        path = item.get("path")
+                        title = Path(path).name if path else item.get("file", type_label)
+                    elif kind == "youtube":
+                        title = item.get("video_id", "Video")
+                details = ""
+                if kind == "gallery":
+                    details = ", ".join(
+                        entry.get("file") or Path(entry.get("path", "image")).name
+                        for entry in item.get("media", [])
+                    )
+                elif kind in {"audio", "document"}:
+                    details = item.get("file", "Import on save" if item.get("path") else "")
+                elif kind == "youtube":
+                    details = item.get("video_id", "")
+                grid.attach(Gtk.Label(label=type_label, xalign=0), 0, index, 1, 1)
+                grid.attach(Gtk.Label(label=title, xalign=0), 1, index, 1, 1)
+                grid.attach(Gtk.Label(label=details, xalign=0, hexpand=True), 2, index, 1, 1)
+            self.items_overview.append(grid)
+            self.items_overview.set_visible(True)
+
         def item_local_path(self, item):
             if item.get("path"):
                 return item["path"]
@@ -657,6 +707,7 @@ def run_desktop(project: Path | None = None) -> int:
             )
             self.mark_items_dirty()
             self.render_item_rows()
+            self.render_item_overview()
 
         def remove_item(self, _button, index):
             if len(self.pending_items) <= 1:
@@ -665,6 +716,7 @@ def run_desktop(project: Path | None = None) -> int:
             del self.pending_items[index]
             self.mark_items_dirty()
             self.render_item_rows()
+            self.render_item_overview()
 
         def choose_gallery(self, _button):
             dialog = Gtk.FileDialog(title="Choose gallery images")
@@ -833,6 +885,7 @@ def run_desktop(project: Path | None = None) -> int:
                 self.refresh_posts()
                 self.record = load_text_post(self.project, slug)
                 self.pending_items = deepcopy(self.record["items"])
+                self.render_item_overview()
                 self.slug_entry.set_editable(False)
                 self.slug_auto = False
                 self.mark_clean()
