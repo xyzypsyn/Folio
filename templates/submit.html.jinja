@@ -17,10 +17,7 @@
       <a class="site-submit-link" href="./submit.html" aria-current="page">Submit</a>
       {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
       {% if social_links %}
-      <nav class="site-social" aria-label="Social links">
-        <span>Follow</span>
-        {% for link in social_links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
-      </nav>
+      {% include "_social_links.html.jinja" %}
       {% endif %}
     </header>
     <main class="submit-page">
@@ -29,7 +26,6 @@
         <div class="submit-field">
           <label for="submit-name">Name</label>
           <input id="submit-name" name="name" autocomplete="name" maxlength="100" required>
-          <label class="submit-check"><input id="submit-anonymous" name="anonymous" type="checkbox"> Anonymous</label>
         </div>
         <div class="submit-field">
           <label for="submit-email">Email</label>
@@ -38,27 +34,6 @@
         <div class="submit-field">
           <label for="submit-phone">Phone</label>
           <input id="submit-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
-        </div>
-        <div class="submit-links">
-          <div class="submit-field"><label for="submit-instagram">Instagram</label><input id="submit-instagram" name="instagram" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-tiktok">TikTok</label><input id="submit-tiktok" name="tiktok" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-youtube">YouTube</label><input id="submit-youtube" name="youtube" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-facebook">Facebook</label><input id="submit-facebook" name="facebook" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-x">X</label><input id="submit-x" name="x" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-bluesky">Bluesky</label><input id="submit-bluesky" name="bluesky" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-website">Website</label><input id="submit-website" name="website" type="url" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-substack">Substack</label><input id="submit-substack" name="substack" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-discord">Discord</label><input id="submit-discord" name="discord" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-discord-invite">Discord invite code</label><input id="submit-discord-invite" name="discord_invite" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-telegram">Telegram</label><input id="submit-telegram" name="telegram" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-whatsapp">WhatsApp</label><input id="submit-whatsapp" name="whatsapp" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-reddit">Reddit</label><input id="submit-reddit" name="reddit" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-signal">Signal</label><input id="submit-signal" name="signal" type="text" maxlength="300"></div>
-          <div class="submit-field"><label for="submit-spotify">Spotify</label><input id="submit-spotify" name="spotify" type="text" maxlength="300"></div>
-        </div>
-        <div class="submit-field">
-          <label for="submit-other-links">Other links</label>
-          <textarea id="submit-other-links" name="other_links" rows="3" maxlength="1200"></textarea>
         </div>
         <div class="submit-field">
           <label for="submit-message">Message</label>

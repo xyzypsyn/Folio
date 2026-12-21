@@ -150,6 +150,8 @@ Draft details.
             self.assertLess(newest_position, earlier_position)
             self.assertIn('class="post-header"', output)
             self.assertIn('class="post-header"', output[earlier_position:])
+            site_styles = (root / "build/z.css").read_text(encoding="utf-8")
+            self.assertIn("grid-template-columns: minmax(0, 1fr) auto", site_styles)
             titled_entry_start = output.index('id="2026-12-15-earlier-entry"')
             post_header_start = output.index('<header class="post-header">', titled_entry_start)
             post_header = output[post_header_start:].split("</header>", 1)[0]
@@ -157,13 +159,14 @@ Draft details.
             self.assertNotIn("<details", output)
             self.assertIn('data-theme="light"', output)
             self.assertIn('aria-label="Social links"', output)
-            self.assertIn('href="https://www.instagram.com/example/">Instagram</a>', output)
-            self.assertIn('href="https://x.com/example">X</a>', output)
+            self.assertIn('href="https://www.instagram.com/example/"', output)
+            self.assertIn('<span class="site-social-text">@example</span>', output)
+            self.assertIn('href="https://x.com/example"', output)
             self.assertIn(
-                'href="mailto:hello@example.test">hello@example.test</a>', output
+                'href="mailto:hello@example.test" target="_blank"', output
             )
             self.assertIn(
-                'href="tel:%2B1%20555%20010%201234">+1 555 010 1234</a>', output
+                'href="tel:%2B1%20555%20010%201234" target="_blank"', output
             )
             self.assertNotIn("unpublished-draft", output)
             item_positions = [
@@ -185,13 +188,17 @@ Draft details.
             self.assertIn('<dialog class="lightbox" id="lightbox"', output)
             self.assertNotIn('href="./submit.html">Submit</a>', output)
             submit_page = (root / "build/submit.html").read_text(encoding="utf-8")
-            self.assertIn('href="https://x.com/example">X</a>', submit_page)
+            self.assertIn('href="https://x.com/example"', submit_page)
+            self.assertIn('<span class="site-social-text">@example</span>', submit_page)
             self.assertIn('id="submit-name"', submit_page)
-            self.assertIn('id="submit-anonymous"', submit_page)
-            self.assertIn('id="submit-discord-invite"', submit_page)
-            self.assertIn('id="submit-other-links"', submit_page)
-            self.assertIn('id="submit-spotify"', submit_page)
+            self.assertNotIn('id="submit-anonymous"', submit_page)
+            self.assertNotIn('id="submit-discord-invite"', submit_page)
+            self.assertNotIn('id="submit-other-links"', submit_page)
+            self.assertNotIn('id="submit-spotify"', submit_page)
             self.assertIn('name="name" autocomplete="name" maxlength="100" required', submit_page)
+            site_script = (root / "build/z.js").read_text(encoding="utf-8")
+            self.assertIn('document.addEventListener("ended"', site_script)
+            self.assertIn("next.play()", site_script)
             self.assertTrue((root / "functions/api/submit.js").is_file())
             self.assertIn('class="lightbox-zoom"', output)
             self.assertNotIn('class="lightbox-open-original"', output)

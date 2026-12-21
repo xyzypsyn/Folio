@@ -91,6 +91,43 @@ def _asset_kind(path: Path) -> str:
     raise SourceError(f"{path}: unsupported media extension '{extension}'")
 
 
+def _youtube_item_record(item: dict[str, Any], slug: str) -> dict[str, Any]:
+    title = item.get("title", "")
+    if title is None:
+        title = ""
+    if not isinstance(title, str):
+        raise SourceError("item 'title' must be a string")
+    raw_videos = item.get("videos")
+    if raw_videos is None:
+        raw_videos = [{"video_id": item.get("video_id")}]
+        group_title = title.strip()
+    else:
+        group_title = title.strip()
+    if not isinstance(raw_videos, list) or not raw_videos:
+        raise SourceError("YouTube items require at least one video")
+    videos = []
+    for entry in raw_videos:
+        if not isinstance(entry, dict):
+            raise SourceError("YouTube videos must be mappings")
+        video_title = entry.get("title", "")
+        if video_title is None:
+            video_title = ""
+        if not isinstance(video_title, str):
+            raise SourceError("YouTube video titles must be strings")
+        video_id = extract_youtube_video_id(
+            entry.get("video_id", entry.get("video_url")),
+            f"post '{slug}' YouTube item",
+        )
+        video = {"video_id": video_id}
+        if video_title.strip():
+            video["title"] = video_title.strip()
+        videos.append(video)
+    result = {"type": "youtube", "videos": videos}
+    if group_title:
+        result["title"] = group_title
+    return result
+
+
 def _allocate_media(
     item: dict[str, Any],
     post_slug: str,
@@ -164,17 +201,36 @@ def _allocate_media(
             item_copy["media"].append(
                 {"file": filename, "alt": alt_value.strip()}
             )
+    elif kind == "audio" and isinstance(item.get("media"), list):
+        media = item["media"]
+        if not media:
+            raise SourceError("audio items require a non-empty media list")
+        item_copy["media"] = []
+        for entry in media:
+            if not isinstance(entry, dict):
+                raise SourceError("audio media entries must be mappings")
+            track_title = entry.get("title", "")
+            if track_title is None:
+                track_title = ""
+            if not isinstance(track_title, str):
+                raise SourceError("audio track title must be a string")
+            track_title = track_title.strip()
+            filename = assign(entry.get("path"), "audio", track_title)
+            audio_entry = {"file": filename}
+            if track_title:
+                audio_entry["title"] = track_title
+            item_copy["media"].append(audio_entry)
+    elif kind == "audio":
+        item_copy["file"] = assign(item.get("path"), "audio")
     else:
-        expected_kind = "audio" if kind == "audio" else "document"
-        item_copy["file"] = assign(item.get("path"), expected_kind)
-        if kind == "document":
-            description = item.get("description", "")
-            if description is None:
-                description = ""
-            if not isinstance(description, str):
-                raise SourceError("document 'description' must be a string")
-            if description.strip():
-                item_copy["description"] = description.strip()
+        item_copy["file"] = assign(item.get("path"), "document")
+        description = item.get("description", "")
+        if description is None:
+            description = ""
+        if not isinstance(description, str):
+            raise SourceError("document 'description' must be a string")
+        if description.strip():
+            item_copy["description"] = description.strip()
 
     return item_copy, staged_assets, last_id
 
@@ -279,21 +335,7 @@ def create_post(
                 normalized_item["title"] = item_title.strip()
             normalized_items.append(normalized_item)
         elif kind == "youtube":
-            item_title = item.get("title", "")
-            if item_title is None:
-                item_title = ""
-            if not isinstance(item_title, str):
-                raise SourceError("item 'title' must be a string")
-            normalized_item = {
-                "type": "youtube",
-                "video_id": extract_youtube_video_id(
-                    item.get("video_id"),
-                    f"post '{slug}' YouTube item",
-                ),
-            }
-            if item_title.strip():
-                normalized_item["title"] = item_title.strip()
-            normalized_items.append(normalized_item)
+            normalized_items.append(_youtube_item_record(item, slug))
         else:
             normalized, imported, high_water = _allocate_media(item, slug, high_water)
             normalized_items.append(normalized)
@@ -405,7 +447,25 @@ def _find_post(project_root: Path, slug: str) -> tuple[Path, Any]:
 def _record_from_post(source: Path, post: Any) -> dict[str, Any]:
     metadata, _ = split_source(source.read_text(encoding="utf-8"), source)
     if "items" in metadata:
-        items = metadata["items"]
+        items = []
+        legacy_audio_group = None
+        for item in metadata["items"]:
+            if (
+                isinstance(item, dict)
+                and item.get("type") == "audio"
+                and isinstance(item.get("file"), str)
+                and "media" not in item
+            ):
+                track = {"file": item["file"]}
+                if isinstance(item.get("title"), str) and item["title"].strip():
+                    track["title"] = item["title"].strip()
+                if legacy_audio_group is None:
+                    legacy_audio_group = {"type": "audio", "media": []}
+                    items.append(legacy_audio_group)
+                legacy_audio_group["media"].append(track)
+            else:
+                items.append(item)
+                legacy_audio_group = None
     else:
         items = []
         if post.short_form.strip():
@@ -460,9 +520,10 @@ def get_post_editor_record(project_root: Path, slug: str) -> dict[str, Any]:
             else:
                 item["editor_html"] = render_markdown(item["text"])
         elif item["type"] == "youtube":
-            item["video_url"] = (
-                f"https://www.youtube.com/watch?v={item['video_id']}"
-            )
+            if "videos" not in item:
+                item["videos"] = [{"video_id": item.pop("video_id")}]
+            for video in item["videos"]:
+                video["video_url"] = f"https://www.youtube.com/watch?v={video.pop('video_id')}"
     return record
 
 
@@ -563,16 +624,7 @@ def update_post(
             continue
 
         if kind == "youtube":
-            normalized = {
-                "type": "youtube",
-                "video_id": extract_youtube_video_id(
-                    item.get("video_id"),
-                    f"post '{slug}' YouTube item",
-                ),
-            }
-            if item_title:
-                normalized["title"] = item_title
-            normalized_items.append(normalized)
+            normalized_items.append(_youtube_item_record(item, slug))
             continue
 
         if kind == "gallery":
@@ -607,12 +659,54 @@ def update_post(
                     filename = imported["media"][0]["file"]
                     staged_assets.extend(staged)
                 normalized["media"].append({"file": filename, "alt": alt})
-        elif kind in {"audio", "document"}:
-            expected_kind = "audio" if kind == "audio" else "document"
+        elif kind == "audio":
+            raw_media = item.get("media")
+            is_legacy_audio = raw_media is None
+            if is_legacy_audio:
+                raw_media = [{
+                    "file": item.get("file"),
+                    "path": item.get("path"),
+                    "title": item_title,
+                }]
+            if not isinstance(raw_media, list) or not raw_media:
+                raise SourceError("audio items require a non-empty media list")
+            normalized = {"type": "audio", "media": []}
+            if not is_legacy_audio and item_title:
+                normalized["title"] = item_title
+            for entry in raw_media:
+                if not isinstance(entry, dict):
+                    raise SourceError("audio media entries must be mappings")
+                track_title = entry.get("title", "")
+                if track_title is None:
+                    track_title = ""
+                if not isinstance(track_title, str):
+                    raise SourceError("audio track title must be a string")
+                track_title = track_title.strip()
+                if "file" in entry and "path" not in entry:
+                    filename = _validate_existing_media(
+                        entry["file"],
+                        expected_kind="audio",
+                        slug=slug,
+                        media_dir=media_dir,
+                        registered_assets=registered_assets,
+                    )
+                else:
+                    imported, staged, last_id = _allocate_media(
+                        {"type": "audio", "title": track_title, "path": entry.get("path")},
+                        slug,
+                        last_id,
+                    )
+                    filename = imported["file"]
+                    staged_assets.extend(staged)
+                audio_entry = {"file": filename}
+                if track_title:
+                    audio_entry["title"] = track_title
+                normalized["media"].append(audio_entry)
+        elif kind == "document":
             if "file" in item and "path" not in item:
                 filename = _validate_existing_media(
                     item["file"],
-                    expected_kind=expected_kind,
+                    expected_kind="document",
                     slug=slug,
                     media_dir=media_dir,
                     registered_assets=registered_assets,
@@ -622,18 +716,17 @@ def update_post(
                 filename = imported["file"]
                 staged_assets.extend(staged)
             normalized = {"type": kind, "file": filename}
-            if kind == "document":
-                description = item.get("description", "")
-                if description is None:
-                    description = ""
-                if not isinstance(description, str):
-                    raise SourceError("document 'description' must be a string")
-                if description.strip():
-                    normalized["description"] = description.strip()
+            description = item.get("description", "")
+            if description is None:
+                description = ""
+            if not isinstance(description, str):
+                raise SourceError("document 'description' must be a string")
+            if description.strip():
+                normalized["description"] = description.strip()
         else:
             raise SourceError(f"unsupported post item type: {kind}")
 
-        if item_title:
+        if item_title and kind != "audio":
             normalized["title"] = item_title
         normalized_items.append(normalized)
 
@@ -796,7 +889,9 @@ def delete_post(project_root: Path, *, slug: str) -> tuple[Path, int]:
         for item in existing_post.subitems:
             if item.kind == "gallery":
                 referenced_files = {media.filename for media in item.media}
-            elif item.kind in {"audio", "document"}:
+            elif item.kind == "audio":
+                referenced_files = {media.filename for media in item.audio}
+            elif item.kind == "document":
                 referenced_files = {item.filename}
             else:
                 referenced_files = set()
@@ -1026,11 +1121,19 @@ def restore_post_revision(
                     media_dir=media_dir,
                     registered_assets={**current_assets, **restored_assets},
                 )
-        elif subitem.kind in {"audio", "document"}:
-            expected_kind = "audio" if subitem.kind == "audio" else "document"
+        elif subitem.kind == "audio":
+            for media in subitem.audio:
+                _validate_existing_media(
+                    media.filename,
+                    expected_kind="audio",
+                    slug=slug,
+                    media_dir=media_dir,
+                    registered_assets={**current_assets, **restored_assets},
+                )
+        elif subitem.kind == "document":
             _validate_existing_media(
                 subitem.filename,
-                expected_kind=expected_kind,
+                expected_kind="document",
                 slug=slug,
                 media_dir=media_dir,
                 registered_assets={**current_assets, **restored_assets},
@@ -1099,8 +1202,10 @@ def audit_media(project_root: Path) -> list[dict[str, str]]:
         for item in post.subitems:
             if item.kind == "gallery":
                 items = [(media.filename, "image") for media in item.media]
-            elif item.kind in {"audio", "document"}:
-                items = [(item.filename, item.kind)]
+            elif item.kind == "audio":
+                items = [(media.filename, "audio") for media in item.audio]
+            elif item.kind == "document":
+                items = [(item.filename, "document")]
             else:
                 items = []
             for filename, kind in items:

@@ -19,22 +19,19 @@
       {% if site.email or site.phone %}
       <nav class="site-contact" aria-label="Contact">
         {% if site.email %}
-        <a href="mailto:{{ site.email }}">{{ site.email }}</a>
+        <a href="mailto:{{ site.email }}" target="_blank" rel="noopener noreferrer">{{ site.email }}</a>
         {% endif %}
         {% if site.email and site.phone %}
         <span class="contact-separator" aria-hidden="true">·</span>
         {% endif %}
         {% if site.phone %}
-        <a href="tel:{{ site.phone | urlencode }}">{{ site.phone }}</a>
+        <a href="tel:{{ site.phone | urlencode }}" target="_blank" rel="noopener noreferrer">{{ site.phone }}</a>
         {% endif %}
       </nav>
       {% endif %}
       {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
       {% if social_links %}
-      <nav class="site-social" aria-label="Social links">
-        <span>Follow</span>
-        {% for link in social_links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
-      </nav>
+      {% include "_social_links.html.jinja" %}
       {% endif %}
     </header>
     {% if archive_mode %}

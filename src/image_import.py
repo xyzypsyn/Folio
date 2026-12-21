@@ -51,6 +51,9 @@ if register_heif_opener is not None:
     register_heif_opener()
 
 
+MAX_WEB_IMAGE_DIMENSION = 2048
+
+
 def normalize_image(source: Path, destination_dir: Path) -> Path:
     extension = source.suffix.lower()
     if extension not in SUPPORTED_UPLOAD_EXTENSIONS:
@@ -90,25 +93,25 @@ def normalize_image(source: Path, destination_dir: Path) -> Path:
                 )
 
             is_mpo = image_format == "MPO"
-            if (
-                extension in IMAGE_EXTENSIONS
-                and not is_mpo
-                and source.stat().st_size <= MAX_DEPLOYED_FILE_BYTES
-            ):
-                return source
-
             with Image.open(source) as image:
-                if (
-                    getattr(image, "n_frames", 1) > 1
-                    and not is_mpo
-                    and extension not in PRIMARY_IMAGE_EXTENSIONS
-                ):
+                multi_frame = getattr(image, "n_frames", 1) > 1 and not is_mpo
+                if multi_frame:
+                    if extension == ".gif" and source.stat().st_size <= MAX_DEPLOYED_FILE_BYTES:
+                        return source
                     raise SourceError(
                         f"{source}: multi-frame images are not supported for conversion"
                     )
                 if is_mpo or extension in PRIMARY_IMAGE_EXTENSIONS:
                     image.seek(0)
                 converted = ImageOps.exif_transpose(image).copy()
+            if (
+                extension in IMAGE_EXTENSIONS
+                and extension not in {".jpg", ".jpeg", ".webp"}
+                and not is_mpo
+                and source.stat().st_size <= MAX_DEPLOYED_FILE_BYTES
+                and max(converted.size) <= MAX_WEB_IMAGE_DIMENSION
+            ):
+                return source
     except SourceError:
         raise
     except Exception as exc:
@@ -163,6 +166,11 @@ def _convert_heif_with_tool(source: Path, destination_dir: Path) -> Path:
 def _save_webp(source: Path, destination_dir: Path, converted: Image.Image) -> Path:
     destination_dir.mkdir(parents=True, exist_ok=True)
     destination = destination_dir / f"{source.stem}.webp"
+    if max(converted.size) > MAX_WEB_IMAGE_DIMENSION:
+        converted.thumbnail(
+            (MAX_WEB_IMAGE_DIMENSION, MAX_WEB_IMAGE_DIMENSION),
+            Image.Resampling.LANCZOS,
+        )
     has_alpha = "A" in converted.getbands() or "transparency" in converted.info
     converted = converted.convert("RGBA" if has_alpha else "RGB")
     for quality in (88, 80, 72, 64, 56, 48):

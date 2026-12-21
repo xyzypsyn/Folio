@@ -112,6 +112,14 @@ def _describe_item(item: dict, index: int) -> str:
             for entry in media
         )
         return "\n".join(lines)
+    if kind == "audio" and item.get("media"):
+        lines = [f"{heading} ({len(item['media'])} track(s))"]
+        lines.extend(
+            f"• {entry.get('file', 'audio')}"
+            + (f" — {entry['title']}" if entry.get("title") else "")
+            for entry in item["media"]
+        )
+        return "\n".join(lines)
     if kind in {"audio", "document"}:
         lines = [f"{heading}\nFile: {item.get('file', 'missing file reference')}"]
         description = item.get("description")
@@ -119,7 +127,14 @@ def _describe_item(item: dict, index: int) -> str:
             lines.append(f"Description: {description}")
         return "\n".join(lines)
     if kind == "youtube":
-        return f"{heading}\nVideo ID: {item.get('video_id', 'missing video ID')}"
+        videos = item.get("videos") or [{"video_id": item.get("video_id", "missing video ID")}]
+        lines = [f"{heading} ({len(videos)} video(s))"]
+        lines.extend(
+            f"• {entry.get('video_id', 'missing video ID')}"
+            + (f" — {entry['title']}" if entry.get("title") else "")
+            for entry in videos
+        )
+        return "\n".join(lines)
     return heading
 
 

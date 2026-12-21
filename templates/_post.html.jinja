@@ -3,7 +3,7 @@
   <p class="draft-preview-notice">Draft preview only — not included in build/.</p>
   {% endif %}
   <header class="post-header">
-    {% if post.title %}<h2 class="post-title">{{ post.title }}</h2>{% endif %}
+    <h2 class="post-title">{{ post.title or post.timestamp.strftime("%b %d, %Y %H:%M UTC") }}</h2>
     <time datetime="{{ post.timestamp.isoformat() }}">{{ post.date.strftime("%m-%d-%y") }} {{ post.timestamp.strftime("%H:%M:%S") }} UTC</time>
   </header>
   <div class="post-body">
@@ -28,20 +28,32 @@
         {% endfor %}
       </div>
       {% elif item.kind == "audio" %}
-      <audio controls preload="metadata">
-        <source src="./vv/{{ item.filename }}" type="audio/mpeg">
-        Your browser does not support audio playback.
-      </audio>
-      <a class="download-link" href="./vv/{{ item.filename }}" download>Download audio</a>
+      <div class="audio-group">
+        {% for track in item.audio %}
+        <div class="audio-track">
+          {% if track.title %}<p class="audio-track-title">{{ track.title }}</p>{% endif %}
+          <audio controls preload="metadata">
+            <source src="./vv/{{ track.filename }}" type="audio/mpeg">
+            Your browser does not support audio playback.
+          </audio>
+          <a class="download-link" href="./vv/{{ track.filename }}" download>Download audio</a>
+        </div>
+        {% endfor %}
+      </div>
       {% elif item.kind == "youtube" %}
-      <div class="youtube-embed">
-        <iframe
-          src="https://www.youtube-nocookie.com/embed/{{ item.youtube_id }}"
-          title="{{ item.title or 'YouTube video' }}"
-          loading="lazy"
-          referrerpolicy="strict-origin-when-cross-origin"
-          allow="encrypted-media; picture-in-picture; fullscreen"
-          allowfullscreen></iframe>
+      <div class="youtube-group">
+        {% for video in item.videos %}
+        {% if video.title %}<h4 class="youtube-video-title">{{ video.title }}</h4>{% endif %}
+        <div class="youtube-embed">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/{{ video.video_id }}?enablejsapi=1"
+            title="{{ video.title or item.title or 'YouTube video' }}"
+            loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture; fullscreen"
+            allowfullscreen></iframe>
+        </div>
+        {% endfor %}
       </div>
       {% elif item.kind == "document" %}
         {% if item.filename.endswith(".html") %}

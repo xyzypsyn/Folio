@@ -71,6 +71,19 @@
       >
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
+        {% if stream_item %}
+        <div class="stream-post-actions stream-post-actions-top" role="group" aria-label="Post actions">
+          <button type="submit" class="primary" data-save-post>Save post</button>
+          <button type="button" data-status-action>Revert to draft</button>
+          {% if editing %}
+          <a href="{{ url_for('post_history_page', slug=edit_slug) }}?desktop=1" data-revision-history target="_top">Revision history</a>
+          <button type="button" class="danger-ghost" data-delete-post>Delete post…</button>
+          {% else %}
+          <button type="button" data-discard-post>Discard new post…</button>
+          {% endif %}
+        </div>
+        {% endif %}
+
         <div class="composer-main">
           <section class="panel-card composer-title-card" aria-label="Post title">
             <label for="post-title" class="title-field-label">
@@ -84,6 +97,13 @@
               autocomplete="off"
             >
           </section>
+
+          {% if stream_item %}
+          <section class="panel-card stream-summary-card">
+            <label for="post-summary">Summary <span>(optional)</span></label>
+            <textarea id="post-summary" name="summary" rows="2" placeholder="Optional short summary shown above post blocks"></textarea>
+          </section>
+          {% endif %}
 
           <section class="panel-card" aria-labelledby="items-heading">
             <div class="section-header">
@@ -121,16 +141,15 @@
             {% endif %}
 
             <div class="field-group">
+              {% if stream_item %}
+              <input id="post-status" name="status" type="hidden" value="published">
+              {% else %}
               <label for="post-status">Status</label>
               <select id="post-status" name="status">
-                {% if stream_item %}
-                <option value="published" selected>Published</option>
-                <option value="draft">Draft</option>
-                {% else %}
                 <option value="published" selected>Published (include in index.html)</option>
                 <option value="draft">Draft (local preview only)</option>
-                {% endif %}
               </select>
+              {% endif %}
               <p id="status-help" class="hint">
                 Published posts are written into <code>{{ output_dir_display }}/index.html</code> and included when Wrangler deploys.
               </p>
@@ -157,15 +176,19 @@
               <p id="utc-time" class="hint" aria-live="polite"></p>
             </div>
 
+            {% if not stream_item %}
             <div class="field-group stream-advanced-option">
               <label for="post-summary">Summary <span>(optional)</span></label>
               <textarea id="post-summary" name="summary" rows="2" placeholder="Optional short summary shown above post blocks"></textarea>
             </div>
+            {% endif %}
 
             <div class="save-bar">
-              <button id="save-button" class="primary full-width" type="submit">
+              {% if not stream_item %}
+              <button id="save-button" data-save-post class="primary{% if not stream_item %} full-width{% endif %}" type="submit">
                 {% if editing %}Save changes and build preview{% else %}Publish &amp; update index.html{% endif %}
               </button>
+              {% endif %}
               <div id="save-progress" class="save-progress" hidden>
                 <progress id="save-progress-bar" max="100" aria-labelledby="save-progress-label"></progress>
                 <p id="save-progress-label" role="status" aria-live="polite"></p>
@@ -236,6 +259,18 @@
             </div>
           </section>
         </aside>
+        {% if stream_item %}
+        <div class="stream-post-actions stream-post-actions-bottom" role="group" aria-label="Post actions">
+          <button type="submit" class="primary" data-save-post>Save post</button>
+          <button type="button" data-status-action>Revert to draft</button>
+          {% if editing %}
+          <a href="{{ url_for('post_history_page', slug=edit_slug) }}?desktop=1" data-revision-history target="_top">Revision history</a>
+          <button type="button" class="danger-ghost" data-delete-post>Delete post…</button>
+          {% else %}
+          <button type="button" data-discard-post>Discard new post…</button>
+          {% endif %}
+        </div>
+        {% endif %}
       </form>
 
       {% if not stream_item %}

@@ -94,7 +94,8 @@ implemented in the current worktree. The remaining next steps are:
 **Workspace updates:** the desktop now opens the Posts workspace instead of
 starting a blank post. The sidebar has **New post**, and an edited post has a
 **Close post** link back to Posts. New posts start without a content item.
-Published post headers put the date and UTC time to the right of the title.
+Published post headers keep the date and UTC time aligned to the right of the
+title, including on narrow windows.
 Settings now has a monospace font option for the generated blog and previews.
 Audio titles are optional, and an image gallery can accumulate files from
 successive picker selections. The GTK shell already persists maximized state
@@ -114,8 +115,20 @@ second editor UI.
 a time and fetches older pages as the sidebar scrolls or when its accessible
 button is activated; search queries the paginated endpoint. Revision history
 can show a unified comparison against the current post, and the user guide now
-states that history is retained until post deletion or manual removal. Audio
-blocks accept multiple MP3s and save one optional-label item per file.
+states that history is retained until post deletion or manual removal. An audio
+item now groups every MP3 selected together and provides an optional label per
+track; a separate selection creates a separate item. Older consecutive audio
+records are presented as a group because their source format did not retain
+selection-batch identity. Post actions appear both above and below the editor.
+The WebKit shell routes audio downloads to the user's Downloads folder and
+reports their completion or failure. Wrangler subprocesses receive the Node
+directory when a desktop session discovers Wrangler outside its PATH. YouTube
+items can group multiple videos under an optional item title with optional
+per-video titles. Existing one-video records remain readable. Posts stream
+editors now load lazily and collapse saved editors outside the active nearby
+window; unsaved cards stay mounted. Preview & Build can open the selected
+draft or published preview in the system browser through Folio's existing
+loopback server.
 
 Continue with real Pages and D1 verification and the clean graphical Ubuntu
 package checks below. Those external and release checks remain separate from
@@ -189,6 +202,16 @@ close the app without leaving its local server running.
    The editor also reloads the site title after a settings save. The D1 name
    now has its own Settings section, separate from Pages deployment. The new
    layout still needs visual review in the installed desktop application.
+   **Social field update:** Settings now offers Website, Instagram, X, YouTube,
+   Discord, and Substack. Discord accepts usernames, invite codes, or links;
+   usernames render as text because they do not form public profile URLs.
+   Substack `@` is ordinary editable text. Verify the refreshed fields in the
+   WebKit desktop app.
+   **Verification (2026-12-20):** focused settings, submissions, and Wrangler
+   tests pass; the complete suite passes (103 tests). Folio's resolver found
+   `/home/xx/.nvm/versions/node/v26.15.0/bin/wrangler` and `wrangler whoami`
+   confirmed the current user session. A visual WebKit review of the Settings
+   and Submissions destinations remains open.
 5. Media audit already reports manifest ownership mismatches, missing files,
    unreferenced files, and unregistered references. Keep these diagnostics
    read-only unless a repair workflow is designed with confirmation and
@@ -201,9 +224,11 @@ close the app without leaving its local server running.
 7. Apply incremental loading to submissions across result pages, with clear
    loading, empty, unavailable, and error states. The desktop currently streams
    the active D1 page; loading older pages remains open.
-8. Accept multiple MP3 files in one selection and create one audio player item
-   per file, each with an optional label. **Implemented** in the browser editor.
-   Site pages pause other audio players when a new one starts.
+8. Accept multiple MP3 files in one selection and group them under one audio
+   item, with an optional label per track. **Implemented** in the browser
+   editor. A later selection remains a separate item. Site pages pause other
+    audio players when a new one starts, including players that load later.
+    When a track ends, playback advances to the next audio track on the page.
 9. Verify sanitized rich text paste with office and note-taking apps. The
    editor currently accepts HTML paste and falls back to plain text; retain
    supported structure and formatting and fix gaps found in compatibility
@@ -217,8 +242,10 @@ close the app without leaving its local server running.
 11. **Implemented in the current worktree:** per-post **Hide options / Show
     options** keeps status and Save visible while collapsing secondary fields.
     Site build and confirmed Cloudflare deployment live under Preview & Build;
-    draft preview and published output are labeled separately. Continue the
-    visual review for any remaining unclear labels or actions.
+    draft preview and published output are labeled separately. The deployment
+    confirmation stays open while Wrangler runs and shows progress plus a
+    scrolling output log. Continue the visual review for any remaining unclear
+    labels or actions.
 12. Show save progress for uploads and server-side image normalization/builds.
     Report upload percentage when measurable, then show a concise current
     processing phase for HEIC/large-image conversion and preview rebuilding.

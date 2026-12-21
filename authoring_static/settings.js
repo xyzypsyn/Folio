@@ -7,6 +7,16 @@
   const refreshButton = document.querySelector("#refresh-pages-projects");
   const createButton = document.querySelector("#create-pages-project");
   const newProject = document.querySelector("#new-pages-project");
+  const logoButton = document.querySelector("#choose-site-logo");
+  const logoInput = document.querySelector("#site-logo");
+  const logoSelection = document.querySelector("#site-logo-selection");
+
+  logoButton.addEventListener("click", () => logoInput.click());
+  logoInput.addEventListener("change", () => {
+    logoSelection.textContent = logoInput.files[0]
+      ? `Selected: ${logoInput.files[0].name}`
+      : "";
+  });
 
   function setMessage(state, text) {
     message.textContent = text;
@@ -25,7 +35,7 @@
   pagesEnabled.addEventListener("change", updateDeploymentFields);
   pagesProject.addEventListener("change", () => {
     const option = pagesProject.selectedOptions[0];
-    pagesBranch.value = option?.dataset.productionBranch || "";
+    pagesBranch.value = option?.dataset.productionBranch || "main";
   });
   updateDeploymentFields();
 
@@ -33,6 +43,8 @@
     const data = new FormData();
     data.append("csrf_token", form.elements.csrf_token.value);
     refreshButton.disabled = true;
+    refreshButton.setAttribute("aria-busy", "true");
+    refreshButton.textContent = "Loading Pages projects…";
     setMessage("busy", "Loading projects from Wrangler…");
     try {
       const response = await fetch("/api/settings/pages-projects", {
@@ -63,9 +75,9 @@
         pagesProject.value = current;
       } else if (result.projects.length) {
         pagesProject.selectedIndex = 0;
-        const selected = pagesProject.selectedOptions[0];
-        pagesBranch.value = selected.dataset.productionBranch || "";
       }
+      const selected = pagesProject.selectedOptions[0];
+      pagesBranch.value = selected?.dataset.productionBranch || "main";
       setMessage("success", `${result.projects.length} Pages project(s) loaded.`);
     } catch (error) {
       const detail = error.message || "Unable to load Pages projects.";
@@ -75,6 +87,8 @@
       );
     } finally {
       refreshButton.disabled = false;
+      refreshButton.removeAttribute("aria-busy");
+      refreshButton.textContent = "Load Pages projects from Wrangler";
     }
   });
 

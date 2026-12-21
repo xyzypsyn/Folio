@@ -27,7 +27,8 @@ class SubmissionsTests(unittest.TestCase):
                 }], "success": True}]), stderr="",
             )
             with (
-                patch("src.submissions.shutil.which", return_value="/usr/bin/wrangler"),
+                patch("src.submissions.find_wrangler", return_value="/usr/bin/wrangler"),
+                patch("src.submissions.check_wrangler_login"),
                 patch("src.submissions.subprocess.run", return_value=result) as run,
             ):
                 records, has_next = list_submissions(root)
@@ -78,7 +79,8 @@ class SubmissionsTests(unittest.TestCase):
             app = create_app(root)
             app.testing = True
             with (
-                patch("src.submissions.shutil.which", return_value="/usr/bin/wrangler"),
+                patch("src.submissions.find_wrangler", return_value="/usr/bin/wrangler"),
+                patch("src.submissions.check_wrangler_login"),
                 patch("src.submissions.subprocess.Popen", return_value=process),
             ):
                 client = app.test_client()

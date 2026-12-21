@@ -3,17 +3,21 @@ import os
 import shutil
 import tempfile
 import threading
+import warnings
 from dataclasses import replace
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from PIL import Image, ImageOps
 
 from .config import load_config, output_directory
 from .frontmatter import SourceError
+from .image_import import MAX_WEB_IMAGE_DIMENSION
 from .limits import MAX_DEPLOYED_FILE_BYTES
 from .media import load_manifest
 from .parser import (
     MEDIA_FILENAME_PATTERN,
+    IMAGE_EXTENSIONS,
     parse_post,
     render_markdown,
 )
@@ -28,6 +32,7 @@ MANAGED_SITE_ASSETS = (
     (Path("templates/index.html.jinja"), "template"),
     (Path("templates/submit.html.jinja"), "template"),
     (Path("templates/_post.html.jinja"), "template"),
+    (Path("templates/_social_links.html.jinja"), "template"),
     (Path("static/z.css"), "static"),
     (Path("static/z.js"), "static"),
     (Path("static/submit.js"), "static"),
@@ -36,6 +41,59 @@ MANAGED_SITE_ASSETS = (
 
 INITIAL_POST_COUNT = 5
 ARCHIVE_BATCH_SIZE = 10
+WEB_IMAGE_RECOMPRESS_BYTES = 2 * 1024 * 1024
+
+
+def _prepare_image_output(source: Path, temporary_dir: Path) -> tuple[str, Path]:
+    """Keep source media untouched while preparing large still images for web output."""
+    extension = source.suffix.lower()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(source) as image:
+                if getattr(image, "n_frames", 1) > 1:
+                    return source.name, source
+                image_format = image.format
+                image.verify()
+            with Image.open(source) as image:
+                prepared = ImageOps.exif_transpose(image).copy()
+    except Exception as exc:
+        # Existing projects may contain files with image extensions that the
+        # builder historically copied as-is. Preserve that behavior; only
+        # valid images can be resized or recompressed here.
+        return source.name, source
+
+    needs_resize = max(prepared.size) > MAX_WEB_IMAGE_DIMENSION
+    needs_recompress = source.stat().st_size > WEB_IMAGE_RECOMPRESS_BYTES
+    if not needs_resize and not needs_recompress:
+        return source.name, source
+
+    prepared.thumbnail(
+        (MAX_WEB_IMAGE_DIMENSION, MAX_WEB_IMAGE_DIMENSION),
+        Image.Resampling.LANCZOS,
+    )
+    temporary_dir.mkdir(parents=True, exist_ok=True)
+    destination = temporary_dir / source.name
+    if extension in {".jpg", ".jpeg"}:
+        prepared.convert("RGB").save(
+            destination,
+            format="JPEG",
+            quality=86,
+            optimize=True,
+            progressive=True,
+        )
+    elif extension == ".png":
+        prepared.save(destination, format="PNG", optimize=True, compress_level=9)
+    elif extension == ".webp":
+        has_alpha = "A" in prepared.getbands() or "transparency" in prepared.info
+        prepared.convert("RGBA" if has_alpha else "RGB").save(
+            destination, format="WEBP", quality=86, method=6
+        )
+    elif extension == ".gif" and image_format == "GIF":
+        prepared.save(destination, format="GIF", optimize=True)
+    else:
+        return source.name, source
+    return destination.name, destination
 
 
 def _sync_program_site_assets(
@@ -174,7 +232,10 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
                 if subitem.kind == "gallery":
                     names = [(image.filename, "image") for image in subitem.media]
                 elif subitem.kind == "audio":
-                    names = [(subitem.filename, "audio")]
+                    audio_files = subitem.audio or (subitem,)
+                    names = [
+                        (media.filename, "audio") for media in audio_files
+                    ]
                 elif subitem.kind == "document":
                     names = [(subitem.filename, "document")]
                 else:
@@ -212,6 +273,8 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
             for filename in (
                 [image.filename for image in subitem.media]
                 if subitem.kind == "gallery"
+                else [media.filename for media in subitem.audio]
+                if subitem.kind == "audio" and subitem.audio
                 else [subitem.filename]
                 if (
                     subitem.kind == "audio"
@@ -223,11 +286,17 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
                 else []
             )
         }
-        for filename in sorted(published_names):
-            source_file = references[filename]
-            destination = temporary_dir / "vv" / filename
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source_file, destination)
+        with tempfile.TemporaryDirectory(prefix="folio-web-images-") as image_temp:
+            image_temp_dir = Path(image_temp)
+            for filename in sorted(published_names):
+                source_file = references[filename]
+                if Path(filename).suffix.lower() in IMAGE_EXTENSIONS:
+                    _, prepared_file = _prepare_image_output(source_file, image_temp_dir)
+                else:
+                    prepared_file = source_file
+                destination = temporary_dir / "vv" / filename
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(prepared_file, destination)
 
         enriched_posts = []
         for post in posts_to_render:

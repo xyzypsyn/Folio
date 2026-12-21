@@ -1,9 +1,5 @@
 const LIMITS = {
-  name: 100, email: 254, phone: 40, instagram: 300, tiktok: 300,
-  youtube: 300, facebook: 300, x: 300, bluesky: 300, website: 300,
-  substack: 300, discord: 300, discord_invite: 300, telegram: 300,
-  whatsapp: 300, reddit: 300, signal: 300, spotify: 300, other_links: 1200,
-  message: 4000,
+  name: 100, email: 254, phone: 40, message: 4000,
 };
 
 function reply(body, status) {
@@ -47,14 +43,9 @@ export async function onRequestPost({ request, env }) {
     }
     fields[key] = value.trim();
   }
-  const anonymous = form.get("anonymous") === "on";
-  if (!anonymous && !fields.name) return reply({ error: "Name is required." }, 400);
-  if (anonymous) fields.name = "Anonymous";
+  if (!fields.name) return reply({ error: "Name is required." }, 400);
   if (fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) {
     return reply({ error: "Invalid email." }, 400);
-  }
-  if (fields.website && !/^https?:\/\//i.test(fields.website)) {
-    return reply({ error: "Website must begin with http:// or https://." }, 400);
   }
   const ip = request.headers.get("CF-Connecting-IP") || "";
   if (!ip) return reply({ error: "Could not verify this submission." }, 400);
@@ -70,7 +61,7 @@ export async function onRequestPost({ request, env }) {
   try {
     await env.SUBMISSIONS_DB.prepare(
       "INSERT INTO submissions (id, created_at, rate_key, data) VALUES (?, ?, ?, ?)"
-    ).bind(crypto.randomUUID(), new Date().toISOString(), rateKey, JSON.stringify({ ...fields, anonymous })).run();
+    ).bind(crypto.randomUUID(), new Date().toISOString(), rateKey, JSON.stringify(fields)).run();
   } catch (error) {
     if (String(error).includes("UNIQUE constraint failed")) {
       return reply({ error: "Please wait a few minutes before submitting again." }, 429);

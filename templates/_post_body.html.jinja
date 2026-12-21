@@ -24,20 +24,32 @@
       {% endfor %}
     </div>
     {% elif item.kind == "audio" %}
-    <audio controls preload="metadata">
-      <source src="{{ media_prefix }}{{ item.filename }}" type="audio/mpeg">
-      Your browser does not support audio playback.
-    </audio>
-    <a class="download-link" href="{{ media_prefix }}{{ item.filename }}" download>Download audio</a>
+    <div class="audio-group">
+      {% for track in item.audio %}
+      <div class="audio-track">
+        {% if track.title %}<p class="audio-track-title">{{ track.title }}</p>{% endif %}
+        <audio controls preload="metadata">
+          <source src="{{ media_prefix }}{{ track.filename }}" type="audio/mpeg">
+          Your browser does not support audio playback.
+        </audio>
+        <a class="download-link" href="{{ media_prefix }}{{ track.filename }}" download>Download audio</a>
+      </div>
+      {% endfor %}
+    </div>
     {% elif item.kind == "youtube" %}
-    <div class="youtube-embed">
-      <iframe
-        src="https://www.youtube-nocookie.com/embed/{{ item.youtube_id }}"
-        title="{{ item.title or 'YouTube video' }}"
-        loading="lazy"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allow="encrypted-media; picture-in-picture; fullscreen"
-        allowfullscreen></iframe>
+    <div class="youtube-group">
+      {% for video in item.videos %}
+      {% if video.title %}<h4 class="youtube-video-title">{{ video.title }}</h4>{% endif %}
+      <div class="youtube-embed">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/{{ video.video_id }}?enablejsapi=1"
+          title="{{ video.title or item.title or 'YouTube video' }}"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="encrypted-media; picture-in-picture; fullscreen"
+          allowfullscreen></iframe>
+      </div>
+      {% endfor %}
     </div>
     {% elif item.kind == "document" %}
       {% if item.filename.endswith(".html") %}

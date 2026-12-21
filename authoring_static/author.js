@@ -9,7 +9,11 @@
   const postTime = document.querySelector("#post-time");
   const postStatus = document.querySelector("#post-status");
   const statusHelp = document.querySelector("#status-help");
-  const saveButton = document.querySelector("#save-button");
+  const saveButtons = Array.from(form.querySelectorAll("[data-save-post]"));
+  const saveButton = document.querySelector("#save-button") || saveButtons[0];
+  const streamStatusActions = Array.from(form.querySelectorAll("[data-status-action]"));
+  const streamDiscardActions = Array.from(form.querySelectorAll("[data-discard-post]"));
+  const streamDeleteActions = Array.from(form.querySelectorAll("[data-delete-post]"));
   const saveProgress = document.querySelector("#save-progress");
   const saveProgressBar = document.querySelector("#save-progress-bar");
   const saveProgressLabel = document.querySelector("#save-progress-label");
@@ -95,21 +99,26 @@
         ? `Published posts are written into ${outputDisplay}/index.html and included when Wrangler deploys.`
         : `Drafts appear in local preview only and are excluded from ${outputDisplay}/index.html.`;
     }
-    if (saveButton) {
-      if (form.dataset.streamItem === "true") {
-        saveButton.textContent = isPublished
-          ? (isEditing ? "Save post" : "Publish post")
-          : "Save draft";
-      } else if (isEditing) {
-        saveButton.textContent = isPublished
-          ? "Save changes & update index.html"
-          : "Save draft & update preview";
-      } else {
-        saveButton.textContent = isPublished
-          ? "Publish & update index.html"
-          : "Save draft & update preview";
-      }
+    let saveLabel;
+    if (form.dataset.streamItem === "true") {
+      saveLabel = isPublished
+        ? (isEditing ? "Save post" : "Publish post")
+        : "Save draft";
+    } else if (isEditing) {
+      saveLabel = isPublished
+        ? "Save changes & update index.html"
+        : "Save draft & update preview";
+    } else {
+      saveLabel = isPublished
+        ? "Publish & update index.html"
+        : "Save draft & update preview";
     }
+    saveButtons.forEach((button) => { button.textContent = saveLabel; });
+    streamStatusActions.forEach((button) => {
+      button.textContent = isPublished
+        ? (isEditing ? "Revert to draft" : "Save as draft")
+        : "Publish post";
+    });
   }
 
   function updateOutputSummary(summary) {
@@ -707,31 +716,91 @@
       block.append(source);
       primaryFocusTarget = source;
     } else if (kind === "youtube") {
-      const videoUrl = makeTextControl(
-        block,
-        "YouTube video URL or ID",
-        `item-youtube-${id}`,
+      const videoList = document.createElement("ol");
+      videoList.className = "youtube-video-list";
+      videoList.setAttribute("aria-label", "Videos in this YouTube item");
+      const initialVideos = initialItem?.videos || (
+        initialItem?.video_url
+          ? [{ video_url: initialItem.video_url, title: initialItem.title || "" }]
+          : []
       );
-      videoUrl.dataset.role = "youtube-url";
-      videoUrl.placeholder = "Paste share link or 11-character video ID";
-      const ytPreview = document.createElement("p");
-      ytPreview.className = "hint";
-      const syncYtHint = () => {
-        const parsedId = parseYouTubePreview(videoUrl.value);
-        ytPreview.textContent = parsedId
-          ? `Video ID: ${parsedId} (embeds via youtube-nocookie.com)`
-          : "";
+      let videoRowId = 0;
+
+      const updateVideoRows = () => {
+        const rows = Array.from(videoList.children);
+        rows.forEach((row, index) => {
+          row.querySelector(".youtube-video-heading").textContent = `Video ${index + 1}`;
+          const remove = row.querySelector("[data-remove-youtube-video]");
+          remove.disabled = rows.length === 1;
+        });
       };
-      videoUrl.addEventListener("input", () => {
+
+      const addVideoRow = (video = {}, shouldFocus = false) => {
+        const rowId = ++videoRowId;
+        const row = document.createElement("li");
+        row.className = "youtube-video-row";
+        const heading = document.createElement("h3");
+        heading.className = "youtube-video-heading";
+        const videoTitle = makeTextControl(
+          row,
+          "Video title (optional)",
+          `item-youtube-${id}-title-${rowId}`,
+        );
+        videoTitle.placeholder = "Optional name for this video";
+        videoTitle.className = "youtube-video-title";
+        videoTitle.value = video.title || "";
+        videoTitle.addEventListener("input", markDirty);
+        const videoUrl = makeTextControl(
+          row,
+          "YouTube video URL or ID",
+          `item-youtube-${id}-url-${rowId}`,
+        );
+        videoUrl.dataset.role = "youtube-url";
+        videoUrl.placeholder = "Paste share link or 11-character video ID";
+        videoUrl.value = video.video_url || "";
+        const ytPreview = document.createElement("p");
+        ytPreview.className = "hint youtube-video-preview";
+        const syncYtHint = () => {
+          const parsedId = parseYouTubePreview(videoUrl.value);
+          ytPreview.textContent = parsedId
+            ? `Video ID: ${parsedId} (embeds via youtube-nocookie.com)`
+            : "";
+        };
+        videoUrl.addEventListener("input", () => {
+          syncYtHint();
+          markDirty();
+        });
         syncYtHint();
-        markDirty();
-      });
-      if (initialItem) {
-        videoUrl.value = initialItem.video_url || "";
-        syncYtHint();
-      }
-      block.append(ytPreview);
-      primaryFocusTarget = videoUrl;
+        const remove = makeButton(
+          "Remove video",
+          "Remove this YouTube video from the item",
+          () => {
+            row.remove();
+            updateVideoRows();
+            markDirty();
+          },
+          "danger-ghost",
+        );
+        remove.dataset.removeYoutubeVideo = "true";
+        row.append(heading, videoTitle.parentElement, videoUrl.parentElement, ytPreview, remove);
+        videoList.append(row);
+        updateVideoRows();
+        if (shouldFocus) videoUrl.focus();
+        return row;
+      };
+
+      (initialVideos.length ? initialVideos : [{}]).forEach((video) => addVideoRow(video));
+      const addVideoButton = makeButton(
+        "Add another video",
+        "Add another YouTube video to this item",
+        () => {
+          addVideoRow({}, true);
+          markDirty();
+        },
+      );
+      addVideoButton.className = "youtube-add-video";
+      block.append(videoList, addVideoButton);
+      primaryFocusTarget = videoList.querySelector('[data-role="youtube-url"]');
     } else {
       const dropzone = document.createElement("div");
       dropzone.className = "file-dropzone";
@@ -759,11 +828,36 @@
       selected.setAttribute("aria-label", "Selected files");
 
       let stagedFiles = [];
+      const initialAudioTracks = kind === "audio"
+        ? (initialItem?.media || (initialItem?.file ? [{ file: initialItem.file, title: initialItem.title || "" }] : []))
+        : [];
       block._audioLabels = new Map();
       const rememberRemainingFiles = (files) => { stagedFiles = files; };
+      const addSeparateAudioBatch = (incoming) => {
+        const previousFiles = [...stagedFiles];
+        const nextBlock = addItem("audio", null, false);
+        const nextInput = nextBlock.querySelector('input[type="file"]');
+        const transfer = new DataTransfer();
+        incoming.forEach((file) => transfer.items.add(file));
+        nextInput.files = transfer.files;
+        nextInput.dispatchEvent(new Event("change", { bubbles: true }));
+        if (previousFiles.length) {
+          const restore = new DataTransfer();
+          previousFiles.forEach((file) => restore.items.add(file));
+          fileInput.files = restore.files;
+        } else {
+          fileInput.value = "";
+        }
+        stagedFiles = previousFiles;
+        refreshSelectedFiles(block, fileInput, selected, rememberRemainingFiles);
+      };
       const mergeFiles = (incomingList) => {
         const incoming = Array.from(incomingList || []);
         if (!incoming.length) return;
+        if (kind === "audio" && (stagedFiles.length || initialAudioTracks.length)) {
+          addSeparateAudioBatch(incoming);
+          return;
+        }
         if (kind === "gallery" || kind === "audio") {
           const transfer = new DataTransfer();
           const combined = [...stagedFiles, ...incoming];
@@ -782,7 +876,9 @@
       };
 
       fileInput.addEventListener("change", () => {
-        if ((kind === "gallery" || kind === "audio") && stagedFiles.length) {
+        if (kind === "audio" && (stagedFiles.length || initialAudioTracks.length)) {
+          addSeparateAudioBatch(Array.from(fileInput.files || []));
+        } else if (kind === "gallery" && stagedFiles.length) {
           const newlyPicked = Array.from(fileInput.files || []);
           mergeFiles(newlyPicked);
         } else {
@@ -840,7 +936,43 @@
           existing.append(existingRow);
         });
         block.append(existing);
-      } else if (initialItem?.file) {
+      } else if (kind === "audio" && initialAudioTracks.length) {
+        const existing = document.createElement("ul");
+        existing.className = "existing-files existing-audio-files";
+        existing.setAttribute("aria-label", "Existing audio tracks");
+        initialAudioTracks.forEach((track) => {
+          const existingRow = document.createElement("li");
+          existingRow.className = "existing-file-row existing-audio-row";
+          existingRow.dataset.file = track.file;
+          const meta = document.createElement("div");
+          meta.className = "file-meta";
+          const filename = document.createElement("span");
+          filename.className = "file-name";
+          filename.textContent = track.file;
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.preload = "metadata";
+          audio.src = `/preview/vv/${encodeURIComponent(track.file)}`;
+          meta.append(filename, audio);
+          const label = document.createElement("input");
+          label.type = "text";
+          label.className = "audio-existing-label";
+          label.value = track.title || "";
+          label.placeholder = "Optional audio label";
+          label.setAttribute("aria-label", `Optional label for ${track.file}`);
+          label.addEventListener("input", markDirty);
+          existingRow.append(
+            meta,
+            label,
+            makeButton("Remove audio", `Remove ${track.file} from this audio group`, () => {
+              existingRow.remove();
+              markDirty();
+            }),
+          );
+          existing.append(existingRow);
+        });
+        block.append(existing);
+      } else if (kind === "document" && initialItem?.file) {
         const existing = document.createElement("div");
         existing.className = "existing-file";
         existing.dataset.file = initialItem.file;
@@ -848,13 +980,6 @@
         text.className = "hint";
         text.textContent = `Current file: ${initialItem.file}. Choose a new file above to replace it.`;
         existing.append(text);
-        if (kind === "audio") {
-          const audio = document.createElement("audio");
-          audio.controls = true;
-          audio.preload = "metadata";
-          audio.src = `/preview/vv/${encodeURIComponent(initialItem.file)}`;
-          existing.append(audio);
-        }
         block.append(existing);
       }
       block.append(selected);
@@ -867,6 +992,7 @@
     if (shouldFocus && primaryFocusTarget) {
       primaryFocusTarget.focus();
     }
+    return block;
   }
 
   document.querySelectorAll("[data-add]").forEach((button) => {
@@ -894,6 +1020,45 @@
     updateStatusControls();
     markDirty();
   });
+  streamStatusActions.forEach((button) => button.addEventListener("click", () => {
+    const isEditing = Boolean(form.dataset.editSlug);
+    const currentlyPublished = postStatus.value === "published";
+    const consequence = currentlyPublished
+      ? (isEditing
+          ? "This removes the post from the published site while keeping it in local previews."
+          : "The post will be excluded from the published site and kept in local previews.")
+      : "This adds the post to the published site build. It will not deploy the site.";
+    if (!window.confirm(`${consequence} Continue?`)) return;
+    postStatus.value = currentlyPublished ? "draft" : "published";
+    postStatus.dispatchEvent(new Event("change", { bubbles: true }));
+    form.requestSubmit();
+  }));
+  streamDiscardActions.forEach((button) => button.addEventListener("click", () => {
+    if (!window.confirm("Discard this unsaved post and its selected files? Nothing has been saved.")) return;
+    window.parent.postMessage({ source: "folio-stream-editor", action: "discard-new" }, location.origin);
+  }));
+  streamDeleteActions.forEach((button) => button.addEventListener("click", async () => {
+    const slug = form.dataset.editSlug;
+    if (!slug) return;
+    const title = postTitle.value.trim() || slug;
+    if (!window.confirm(`Permanently delete “${title}” and all media owned by this post? This cannot be undone.`)) return;
+    streamDeleteActions.forEach((action) => { action.disabled = true; });
+    const data = new FormData();
+    data.append("csrf_token", form.elements.csrf_token.value);
+    data.append("confirm", "yes");
+    try {
+      const response = await fetch(`/api/posts/${encodeURIComponent(slug)}/delete`, {
+        method: "POST",
+        body: data,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to delete the post.");
+      window.parent.postMessage({ source: "folio-stream-editor", action: "deleted", slug }, location.origin);
+    } catch (error) {
+      streamDeleteActions.forEach((action) => { action.disabled = false; });
+      setBanner(statusMessage, "error", error.message || "Unable to delete the post.");
+    }
+  }));
   if (form.elements.summary) {
     form.elements.summary.addEventListener("input", markDirty);
   }
@@ -1244,13 +1409,27 @@
       }
 
       if (kind === "youtube") {
-        const videoUrl = block.querySelector('[data-role="youtube-url"]').value.trim();
-        if (!videoUrl) {
-          setBanner(statusMessage, "error", "Enter a YouTube video URL or ID.");
-          block.querySelector('[data-role="youtube-url"]').focus();
+        const videos = [];
+        const rows = Array.from(block.querySelectorAll(".youtube-video-row"));
+        for (const row of rows) {
+          const videoUrl = row.querySelector('[data-role="youtube-url"]');
+          const value = videoUrl.value.trim();
+          if (!value) {
+            setBanner(statusMessage, "error", "Enter a YouTube video URL or ID for each video.");
+            videoUrl.focus();
+            return;
+          }
+          const video = { video_url: value };
+          const videoTitle = row.querySelector(".youtube-video-title").value.trim();
+          if (videoTitle) video.title = videoTitle;
+          videos.push(video);
+        }
+        if (!videos.length) {
+          setBanner(statusMessage, "error", "Add at least one YouTube video.");
+          block.querySelector(".youtube-add-video").focus();
           return;
         }
-        items.push({ type: "youtube", title, video_url: videoUrl });
+        items.push({ type: "youtube", title, videos });
         continue;
       }
 
@@ -1275,6 +1454,34 @@
         items.push({ type: kind, title, media });
         continue;
       }
+      if (kind === "audio") {
+        const media = [];
+        if (files.length) {
+          const labels = Array.from(block.querySelectorAll(".audio-file-label"));
+          files.forEach((file, index) => {
+            const key = `asset-${fileIndex++}`;
+            formData.append(key, file, file.name);
+            const track = { file_key: key };
+            const label = labels[index]?.value.trim();
+            if (label) track.title = label;
+            media.push(track);
+          });
+        } else {
+          block.querySelectorAll(".existing-audio-row").forEach((row) => {
+            const track = { file: row.dataset.file };
+            const label = row.querySelector(".audio-existing-label")?.value.trim();
+            if (label) track.title = label;
+            media.push(track);
+          });
+        }
+        if (!media.length) {
+          setBanner(statusMessage, "error", "Choose at least one MP3 for each audio item.");
+          block.querySelector('input[type="file"]').focus();
+          return;
+        }
+        items.push({ type: "audio", title, media });
+        continue;
+      }
       const existing = block.querySelector(".existing-file");
       if (!files.length && !existing) {
         setBanner(statusMessage, "error", `Choose a file for each ${itemLabels[kind]} item.`);
@@ -1282,19 +1489,6 @@
         return;
       }
       if (files.length) {
-        if (kind === "audio") {
-          const labels = Array.from(block.querySelectorAll(".audio-file-label"));
-          files.forEach((file, index) => {
-            const key = `asset-${fileIndex++}`;
-            formData.append(key, file, file.name);
-            items.push({
-              type: "audio",
-              title: labels[index]?.value.trim() || "",
-              file_key: key,
-            });
-          });
-          continue;
-        }
         const key = `asset-${fileIndex++}`;
         formData.append(key, files[0], files[0].name);
         items.push({
@@ -1330,7 +1524,7 @@
         items,
       }),
     );
-    saveButton.disabled = true;
+    saveButtons.forEach((button) => { button.disabled = true; });
     if (saveProgress) saveProgress.hidden = false;
     if (saveProgressBar) saveProgressBar.removeAttribute("value");
     const hasUploads = fileIndex > 0;
@@ -1396,6 +1590,7 @@
       }
       if (result.revision) form.dataset.revision = result.revision;
       if (!form.dataset.editSlug && result.slug) form.dataset.editSlug = result.slug;
+      updateStatusControls();
       isDirty = false;
       notifyStreamParent(true);
 
@@ -1430,7 +1625,7 @@
     } catch (error) {
       setBanner(statusMessage, "error", error.message || "Unable to save post.");
     } finally {
-      saveButton.disabled = false;
+      saveButtons.forEach((button) => { button.disabled = false; });
       if (saveProgress) saveProgress.hidden = true;
     }
   });

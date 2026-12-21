@@ -118,9 +118,8 @@ terminal used to launch Folio. Run `wrangler login` if `whoami` reports that
 Wrangler is not authenticated. If Wrangler works in your terminal but not in
 Folio, launch Folio from that terminal so it inherits the same `PATH`.
 Production branch means the branch selected for production in the Pages
-project settings (commonly `main`). Wrangler may only return project names; if
-the branch field is blank, enter the exact production branch from those
-settings.
+project settings. If Wrangler does not report a branch, Folio fills the field
+with `main`; change it if your Pages project uses another production branch.
 
 ## Create and edit posts
 
@@ -163,13 +162,24 @@ in a new tab and can have an optional title and description. YouTube items use t
 privacy-enhanced `youtube-nocookie.com` embed, but still contact YouTube during
 playback. Unlisted videos can be watched by anyone with the link.
 
+A YouTube item can group multiple videos under one optional item heading.
+Each video can have its own optional title. Use **Add another video** to add a
+video to the current item; **Add YouTube video** creates a separate item.
+
+Selecting multiple MP3s together creates one audio item with a player and
+optional label for each track. A later file selection creates a separate audio
+item. In generated pages, **Download audio** saves the corresponding MP3; the
+desktop app places downloads in the user's Downloads folder.
+
 Supported still images are JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF,
 MPO, and DNG (including iPhone ProRAW). BMP, TIFF, HEIC/HEIF, AVIF, MPO, and
-DNG are converted to WebP. For MPO and multi-image HEIF/HEIC files, the primary
-picture is used; animated or other multi-frame images are rejected. Image
-imports may be up to 150 MiB so large camera originals can be converted, while
-each published file must still fit the 25 MiB deployment limit. Folio assigns
-media filenames and IDs.
+DNG are converted to WebP. JPEG and WebP imports are optimized as WebP. Web
+output limits still images to 2048 pixels on the longest side while preserving
+their aspect ratio; existing project media files remain untouched. For MPO and
+multi-image HEIF/HEIC files, the primary picture is used; animated GIF files
+are preserved. Image imports may be up to 150 MiB so large camera originals can
+be converted, while each published file must still fit the 25 MiB deployment
+limit. Folio assigns media filenames and IDs.
 
 In the experimental GTK editor, HEIC/HEIF photos are converted to a temporary
 WebP when added to a post, then copied into the site when the post is saved.
@@ -225,21 +235,25 @@ Build or deploy afterward to update the published files.
 
 ### Social links
 
-In **Settings → Social links**, enter an @ handle for Instagram, X, Bluesky,
-YouTube, or TikTok. Enter a full HTTPS address for Website. Folio builds the
-platform profile links and validates each value before saving. Values are
-stored in the site's `config.toml` under `[site.social]`; older projects with
-full profile URLs remain supported. Build the site to update its output. These
-links do not require Cloudflare or Wrangler.
+In **Settings → Social links**, enter handles for Instagram, X, YouTube, and
+Substack. The `@` is optional for the first three; Substack displays it as a
+fixed prefix. Discord accepts an `@username`, invite code, or full Discord
+invite/profile URL. Because Discord usernames do not form public profile URLs,
+an `@username` is displayed as text; invite codes and full links are clickable.
+Website takes a full HTTPS address. Folio validates values and stores them in the
+site's `config.toml` under `[site.social]`. Existing full profile URLs remain
+supported. Old Bluesky and TikTok values remain in config files but are no
+longer shown or rendered. Build the site to update its output. These links do
+not require Cloudflare or Wrangler.
 
 ### Receive visitor submissions
 
 The generated site includes `submit.html`. The **Submit** header link is off
 by default and can be enabled under Blog appearance in Settings.
-The form collects a name or an Anonymous selection, plus optional contact details,
-social links, other links, and a message. The message limit is 4,000 characters, and the
-endpoint accepts at most 16 KiB per submission. It accepts one submission per
-10-minute time window from an IP address. Submissions remain private in D1.
+The form collects a required name, optional email address and phone number,
+and a message. The message limit is 4,000 characters, and the endpoint accepts
+at most 16 KiB per submission. It accepts one submission per 10-minute time
+window from an IP address. Submissions remain private in D1.
 
 Before deploying the form, create a D1 database with Wrangler, then run the
 schema against it:

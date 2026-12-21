@@ -125,7 +125,7 @@ output = "build"
             self.assertEqual(config["site"]["email"], "hello@example.test")
             self.assertEqual(config["site"]["phone"], "+1 555 010 1234")
             self.assertEqual(config["site"]["social"]["instagram"], "https://instagram.com/example")
-            self.assertEqual(settings["social_links"]["x"], "example")
+            self.assertEqual(settings["social_links"]["x"], "@example")
             self.assertEqual(
                 config["deploy"],
                 {
@@ -147,9 +147,9 @@ output = "build"
                 "website": "https://example.test/about",
                 "instagram": "@writer.name",
                 "x": "@writer_name",
-                "bluesky": "@writer.example",
                 "youtube": "@writer_channel",
-                "tiktok": "writer.channel",
+                "discord": "https://discord.gg/example",
+                "substack": "writer-publication",
             }
             saved = save_project_settings(
                 root,
@@ -168,11 +168,24 @@ output = "build"
                     "website": "https://example.test/about",
                     "instagram": "https://www.instagram.com/writer.name/",
                     "x": "https://x.com/writer_name",
-                    "bluesky": "https://bsky.app/profile/writer.example",
                     "youtube": "https://www.youtube.com/@writer_channel",
-                    "tiktok": "https://www.tiktok.com/@writer.channel",
+                    "discord": "https://discord.gg/example",
+                    "substack": "https://writer-publication.substack.com",
                 },
             )
+
+    def test_legacy_social_urls_remain_readable_and_substack_shows_fixed_at(self) -> None:
+        from src.site_links import social_setting_value
+        self.assertEqual(social_setting_value("instagram", "https://instagram.com/writer"), "@writer")
+        self.assertEqual(social_setting_value("substack", "writer.substack.com"), "@writer")
+
+    def test_discord_username_is_text_but_invite_code_is_link(self) -> None:
+        links = site_social_links({"social": {"discord": "@writer"}})
+        self.assertEqual(links[0]["label"], "Discord")
+        self.assertEqual(links[0]["display"], "@writer")
+        self.assertEqual(links[0]["url"], "")
+        invite = site_social_links({"social": {"discord": "invite-code"}})
+        self.assertEqual(invite[0]["url"], "https://discord.gg/invite-code")
 
     def test_rejects_unsafe_social_url_without_changing_config(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

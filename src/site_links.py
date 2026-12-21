@@ -8,25 +8,25 @@ SOCIAL_PLATFORMS = (
     ("website", "Website"),
     ("instagram", "Instagram"),
     ("x", "X"),
-    ("bluesky", "Bluesky"),
     ("youtube", "YouTube"),
-    ("tiktok", "TikTok"),
+    ("discord", "Discord"),
+    ("substack", "Substack"),
 )
+
+AT_HANDLE_PLATFORMS = {"instagram", "x", "youtube"}
 
 HANDLE_PATTERNS = {
     "instagram": re.compile(r"[A-Za-z0-9._]{1,30}"),
     "x": re.compile(r"[A-Za-z0-9_]{1,15}"),
-    "bluesky": re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?"),
     "youtube": re.compile(r"[A-Za-z0-9._-]{1,100}"),
-    "tiktok": re.compile(r"[A-Za-z0-9._-]{1,100}"),
+    "substack": re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"),
 }
 
 PROFILE_BASES = {
     "instagram": "https://www.instagram.com/{handle}/",
     "x": "https://x.com/{handle}",
-    "bluesky": "https://bsky.app/profile/{handle}",
     "youtube": "https://www.youtube.com/@{handle}",
-    "tiktok": "https://www.tiktok.com/@{handle}",
+    "substack": "https://{handle}.substack.com",
 }
 
 
@@ -54,7 +54,13 @@ def _handle(key: str, value: str) -> str:
 
 def social_setting_value(key: str, value: str) -> str:
     """Return a settings-form value, converting legacy profile URLs to handles."""
-    if key == "website" or not value.startswith("https://"):
+    if key == "website":
+        return value
+    if not value.startswith("https://"):
+        if key == "substack" and value.lower().endswith(".substack.com"):
+            return "@" + value.rsplit(".", 2)[0].removeprefix("@")
+        if key in AT_HANDLE_PLATFORMS | {"substack"} and value:
+            return "@" + value.strip().removeprefix("@")
         return value
     try:
         parsed = urlsplit(value)
@@ -62,16 +68,14 @@ def social_setting_value(key: str, value: str) -> str:
         return value
     host = (parsed.hostname or "").lower().removeprefix("www.")
     path = [part for part in parsed.path.split("/") if part]
-    if key == "instagram" and host == "instagram.com" and path:
-        return path[0].removeprefix("@")
-    if key == "x" and host in {"x.com", "twitter.com"} and path:
-        return path[0].removeprefix("@")
-    if key == "bluesky" and host == "bsky.app" and len(path) == 2 and path[0] == "profile":
-        return path[1].removeprefix("@")
     if key == "youtube" and host == "youtube.com" and path and path[0].startswith("@"):
-        return path[0].removeprefix("@")
-    if key == "tiktok" and host == "tiktok.com" and path and path[0].startswith("@"):
-        return path[0].removeprefix("@")
+        return "@" + path[0].removeprefix("@")
+    if key == "instagram" and host == "instagram.com" and path:
+        return "@" + path[0].removeprefix("@")
+    if key == "x" and host in {"x.com", "twitter.com"} and path:
+        return "@" + path[0].removeprefix("@")
+    if key == "substack" and host.endswith(".substack.com"):
+        return "@" + host.removesuffix(".substack.com")
     return value
 
 
@@ -87,10 +91,49 @@ def site_social_links(site: dict) -> list[dict[str, str]]:
         if not value:
             continue
         url = _full_https_url(key, value)
+        display = label
+        display_text = label
+        if key == "discord" and url:
+            host = (urlsplit(url).hostname or "").lower()
+            if not (host == "discord.gg" or host.endswith(".discord.gg") or host == "discord.com" or host.endswith(".discord.com")):
+                raise SourceError("config.toml: site.social.discord must be a Discord invite or profile URL")
         if url is None:
             if key == "website":
                 raise SourceError("config.toml: site.social.website must be a full HTTPS URL")
-            handle = _handle(key, value)
-            url = PROFILE_BASES[key].format(handle=handle)
-        links.append({"key": key, "label": label, "url": url})
+            if key == "discord":
+                value = value.strip()
+                if value.startswith("https://"):
+                    parsed = urlsplit(value)
+                    if parsed.hostname and (parsed.hostname == "discord.gg" or parsed.hostname.endswith(".discord.gg")):
+                        url = value
+                    elif parsed.hostname in {"discord.com", "www.discord.com"}:
+                        url = value
+                    else:
+                        raise SourceError("config.toml: site.social.discord must be a Discord invite or profile URL")
+                elif value.startswith("@"):
+                    username = value[1:]
+                    if not re.fullmatch(r"[A-Za-z0-9_.]{2,32}", username):
+                        raise SourceError("config.toml: site.social.discord username is invalid")
+                    url = ""
+                    display_text = value
+                else:
+                    if not re.fullmatch(r"[A-Za-z0-9_-]{2,64}", value):
+                        raise SourceError("config.toml: site.social.discord must be an @ username, invite code, or link")
+                    url = f"https://discord.gg/{value}"
+                    display_text = f"discord.gg/{value}"
+            else:
+                handle = _handle(key, value)
+                url = PROFILE_BASES[key].format(handle=handle)
+        if key in AT_HANDLE_PLATFORMS | {"substack"}:
+            friendly = social_setting_value(key, value)
+            if friendly.startswith("@"):
+                display_text = friendly
+        elif key == "website" and url:
+            display_text = (urlsplit(url).hostname or label).removeprefix("www.")
+        elif key == "discord" and url:
+            parsed = urlsplit(url)
+            path = parsed.path.strip("/")
+            if parsed.hostname == "discord.gg" and path:
+                display_text = f"discord.gg/{path}"
+        links.append({"key": key, "label": display, "display": display_text, "url": url})
     return links

@@ -1,0 +1,22 @@
+<nav class="site-social" aria-label="Social links">
+  {% for link in social_links %}
+  {% if link.url %}<a class="site-social-link" href="{{ link.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }} {{ link.display }}">{% else %}<span class="site-social-link" aria-label="{{ link.label }} {{ link.display }}">{% endif %}
+    <svg class="site-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {% if link.key == "instagram" %}
+      <rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.8" cy="6.5" r="1.15" fill="currentColor"/>
+      {% elif link.key == "x" %}
+      <path fill="currentColor" d="M18.9 2h3.1l-6.8 7.8L23.2 22h-6.3l-4.9-7.2L5.7 22H2.5l7.3-8.4L1.2 2h6.5l4.4 6.6L18.9 2Zm-1.1 17.8h1.7L6.8 4.1H5L17.8 19.8Z"/>
+      {% elif link.key == "youtube" %}
+      <path fill="currentColor" d="M23 7.1a3 3 0 0 0-2.1-2.2C19.1 4.4 12 4.4 12 4.4s-7.1 0-8.9.5A3 3 0 0 0 1 7.1 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.9a3 3 0 0 0 2.1 2.2c1.8.5 8.9.5 8.9.5s7.1 0 8.9-.5a3 3 0 0 0 2.1-2.2 31 31 0 0 0 .5-4.9 31 31 0 0 0-.5-4.9ZM9.7 15.5v-7l6.1 3.5-6.1 3.5Z"/>
+      {% elif link.key == "discord" %}
+      <path fill="currentColor" d="M19.7 5.2A18 18 0 0 0 15.3 4l-.6 1.2a16.5 16.5 0 0 0-5.4 0L8.7 4a18 18 0 0 0-4.4 1.2C1.5 9.3.7 13.3 1.1 17.2a18 18 0 0 0 5.4 2.7l1.2-1.9-1.9-.9.5-.4c3.7 1.7 7.7 1.7 11.4 0l.5.4-1.9.9 1.2 1.9a18 18 0 0 0 5.4-2.7c.5-4.5-.8-8.4-3.2-12Zm-11 9.7c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2Zm6.6 0c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2Z"/>
+      {% elif link.key == "substack" %}
+      <path fill="currentColor" d="M4 3h16v2H4zm0 4h16v2H4zm0 4h16v2H4zm0 3.5 8 6 8-6V22l-8-5.7L4 22z"/>
+      {% else %}
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 12h17M12 3c2.3 2.4 3.4 5.4 3.4 9S14.3 18.6 12 21m0-18c-2.3 2.4-3.4 5.4-3.4 9S9.7 18.6 12 21" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      {% endif %}
+    </svg>
+    <span class="site-social-text">{{ link.display }}</span>
+  {% if link.url %}</a>{% else %}</span>{% endif %}
+  {% endfor %}
+</nav>

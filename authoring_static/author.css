@@ -297,6 +297,12 @@ label {
   margin-top: 0.85rem;
 }
 
+.settings-field-label {
+  display: block;
+  margin-top: 0.85rem;
+  font-weight: 650;
+}
+
 .field-group:first-child > label,
 fieldset > .field-group:first-of-type > label {
   margin-top: 0.25rem;
@@ -587,6 +593,7 @@ kbd {
   display: block;
   width: 100%;
   margin-top: 0.45rem;
+  color-scheme: light;
 }
 
 /* Rail Actions & Output Summary */
@@ -980,6 +987,7 @@ kbd {
 .inline-post-preview audio {
   display: block;
   width: min(100%, 32rem);
+  color-scheme: light;
 }
 
 .inline-post-preview .youtube-embed {
@@ -1008,6 +1016,11 @@ kbd {
 .post-status--published {
   border-color: var(--success-border);
   background: var(--success-bg);
+}
+
+.post-status--draft {
+  border-color: color-mix(in srgb, #53708e 45%, var(--rule-strong));
+  background: color-mix(in srgb, #53708e 10%, Canvas);
 }
 
 .error-panel {
@@ -1222,19 +1235,32 @@ kbd {
 
 /* Desktop chronological post stream and dedicated site preview. */
 .desktop-header-actions { display: flex; align-items: center; gap: 0.55rem; margin-left: auto; }
-.desktop-header-actions .button-link { margin: 0; }
+.desktop-header-actions > .button-link,
+.desktop-header-actions > button {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+}
 .desktop-workspace #main-content.desktop-stream-main,
 .desktop-workspace #main-content.desktop-preview-main { width: auto; max-width: none; min-width: 0; margin: 0; padding: 1rem clamp(1rem, 2.3vw, 2.5rem) 3rem; overflow: auto; overscroll-behavior: contain; }
-.desktop-post-stream { display: grid; gap: 1rem; max-width: 78rem; margin: 0 auto; }
-.stream-post { min-width: 0; overflow: clip; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--surface); }
-.stream-post:focus-within { border-color: color-mix(in srgb, Highlight 65%, var(--rule-strong)); }
-.stream-post-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.8rem; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--rule); background: color-mix(in srgb, CanvasText 3%, Canvas); }
+.desktop-post-stream { display: grid; gap: 1.6rem; max-width: 78rem; margin: 0 auto; }
+.stream-post { min-width: 0; overflow: clip; border: 2px solid color-mix(in srgb, CanvasText 38%, var(--rule-strong)); border-radius: calc(var(--radius) + 0.1rem); background: var(--surface); box-shadow: 0 5px 16px color-mix(in srgb, CanvasText 14%, transparent); }
+.stream-post:focus-within { border-color: color-mix(in srgb, Highlight 75%, var(--rule-strong)); box-shadow: 0 5px 18px color-mix(in srgb, Highlight 16%, transparent); }
+.stream-post-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.8rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--rule-strong); background: color-mix(in srgb, CanvasText 6%, Canvas); }
 .stream-post-header h2 { min-width: 8rem; flex: 1; margin: 0; font-size: 1rem; }
 .stream-post-header time { color: var(--muted); font-size: 0.8rem; }
 .stream-post-save-state { color: var(--muted); font-size: 0.78rem; }
+.stream-post-header .post-status { flex: 0 0 auto; margin-left: auto; }
 .stream-post-save-state[data-state="busy"] { color: #9a5b00; }
 .stream-post-save-state[data-state="success"] { color: #287442; }
 .stream-post-editor { display: block; width: 100%; min-height: 20rem; border: 0; background: Canvas; }
+.stream-post-editor[hidden] { display: none; }
+.stream-post-collapsed { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0.9rem; color: var(--muted); background: color-mix(in srgb, CanvasText 2.5%, Canvas); }
+.stream-post-collapsed[hidden] { display: none; }
+.stream-post-collapsed button { flex: 0 0 auto; min-height: 2rem; margin: 0; padding: 0.3rem 0.65rem; }
 .desktop-workspace #main-content > #desktop-stream-load-more { display: block; min-width: 12rem; margin: 1rem auto; }
 .desktop-stream-empty { max-width: 42rem; margin: 2rem auto; padding: 2rem; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--surface); text-align: center; }
 .stream-navigation-status { max-width: 78rem; margin: 0 auto 0.5rem; color: var(--muted); }
@@ -1247,7 +1273,7 @@ kbd {
 .stream-editor #build-site-form,
 .stream-editor .publish-card { display: none !important; }
 .stream-editor #main-content { display: block; width: auto; max-width: none; min-width: 0; margin: 0; padding: 0.6rem; overflow: visible; }
-.stream-editor .composer-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; align-items: start; gap: 0.6rem; margin: 0; }
+.stream-editor .composer-layout { display: grid; width: 100%; box-sizing: border-box; grid-template-columns: minmax(0, 1fr) minmax(11rem, 18rem); align-items: start; gap: 0.6rem; margin: 0; }
 .stream-editor .composer-main { min-width: 0; }
 .stream-editor .composer-title-card,
 .stream-editor .composer-layout > .composer-main > .panel-card,
@@ -1266,12 +1292,70 @@ kbd {
 .stream-editor .save-bar .keyboard-hint,
 .stream-editor .edit-links { display: none; }
 .stream-editor .item-list { margin-bottom: 0.65rem; }
+.stream-editor .stream-post-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.1rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, CanvasText 3%, Canvas);
+}
+.stream-editor .stream-post-actions-top { margin: 0 0 0.15rem; }
+.stream-editor .stream-post-actions-bottom { margin-top: 0.15rem; }
+.stream-editor .stream-post-actions > button,
+.stream-editor .stream-post-actions > a {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.4rem 0.72rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.3rem;
+  background: ButtonFace;
+  color: ButtonText;
+  font: inherit;
+  font-weight: 550;
+  text-decoration: none;
+}
+.stream-editor .stream-post-actions > a:hover,
+.stream-editor .stream-post-actions > button:hover { filter: brightness(0.97); }
+.stream-editor .stream-post-actions > button.primary { background: #3083e6; color: white; border-color: #2874d0; }
+.stream-editor .stream-post-actions > button.danger-ghost { color: var(--error-border); }
+.stream-editor .stream-post-actions > button[hidden] { display: none; }
+/* Compact action links remain keyboard-accessible alongside Save. */
+.stream-editor .stream-post-actions > a {
+  display: inline-flex;
+  align-items: center;
+}
+.youtube-video-list { display: grid; gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
+.youtube-video-row { display: grid; gap: 0.35rem; padding: 0.7rem; border: 1px solid var(--rule-strong); border-radius: 0.35rem; background: color-mix(in srgb, CanvasText 2.5%, Canvas); }
+.youtube-video-heading { margin: 0; font-size: 0.95rem; }
+.youtube-video-preview { margin: 0; }
+.youtube-video-row > button { width: fit-content; min-width: 0; margin: 0; }
+.youtube-add-video { width: fit-content; min-width: 0; margin-top: 0.65rem; }
 
 .desktop-preview-main { display: grid; align-content: start; gap: 0.85rem; }
 .preview-output-summary { margin: 0; color: var(--muted); }
 .dedicated-preview-card,
 .dedicated-deploy-card { width: 100%; max-width: 92rem; margin: 0 auto; }
 .dedicated-preview-card iframe { display: block; width: 100%; min-height: 68vh; border: 1px solid var(--rule); border-radius: var(--radius); background: Canvas; }
+.deployment-details { display: grid; gap: 0.55rem; margin-top: 0.75rem; }
+.deployment-details[hidden] { display: none; }
+.deployment-details progress { display: block; width: 100%; height: 0.8rem; accent-color: #3083e6; }
+.deployment-output { max-height: 17rem; margin: 0; overflow: auto; padding: 0.75rem; border: 1px solid var(--rule-strong); border-radius: 0.35rem; background: color-mix(in srgb, CanvasText 5%, Canvas); color: CanvasText; font: 0.82rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dedicated-deploy-dialog { box-sizing: border-box; width: min(56rem, 94vw); max-width: 94vw; max-height: 90vh; overflow: auto; }
+
+@media (max-width: 70rem) {
+  .stream-editor .composer-layout,
+  .stream-editor .composer-layout.stream-options-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .stream-editor .composer-rail { order: -1; }
+}
 
 @media (max-width: 720px) {
   .stream-editor .composer-layout,

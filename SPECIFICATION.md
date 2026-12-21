@@ -19,6 +19,16 @@ PDF documents remain document links. YouTube embeds use the
 visibility in YouTube separately. Public local serving is out of scope. The
 local browser-based Folio app creates source records and previews the build.
 
+An audio subitem can store a `media` list of MP3 records, each with a `file`
+and optional `title`. Earlier projects with one `file` and optional item title
+remain readable as one-track items. The editor combines consecutive older
+one-file audio items when opening them because those records do not identify
+which files came from one selection; saving converts that run to the grouped
+format. A YouTube subitem stores a `videos` list of video IDs and optional
+per-video titles. Earlier items with one `video_id` remain readable as
+single-video items; their former item title becomes that video's title when
+opened in the editor.
+
 ## Repository layout
 
 ```text
@@ -69,8 +79,11 @@ items:
     title: "Long-form document"
     file: "00003.pdf"
   - type: youtube
-    title: "Unlisted video"
-    video_id: "abcdefghijk"
+    title: "Interview clips"
+    videos:
+      - video_id: "abcdefghijk"
+        title: "The introduction"
+      - video_id: "lmnopqrstuv"
 ---
 ```
 
@@ -90,9 +103,10 @@ Supported item types:
 - `document`: a `.txt`, `.pdf`, or `.html` file. TXT is Markdown-rendered as
   subitem content. PDF is linked from the post. HTML is linked to open in a
   new tab and supports optional `title` and `description` fields.
-- `youtube`: a YouTube video ID. The builder emits a responsive iframe using
-  `https://www.youtube-nocookie.com/embed/<id>`; unlisted visibility is
-  configured in YouTube, not by the site.
+- `youtube`: an ordered list of one or more YouTube video IDs, with an optional
+  item title and optional title for each video. The builder emits a responsive
+  iframe for each using `https://www.youtube-nocookie.com/embed/<id>`; unlisted
+  visibility is configured in YouTube, not by the site.
 
 The parser rejects unsupported types, malformed media IDs, and invalid item
 data. Item order is preserved in the generated page. Gallery alt text remains
@@ -109,7 +123,10 @@ five-digit ID and extension: `00001.jpg`, `00002.mp3`, etc. IDs are permanent:
 never rename an assigned file or reuse its number. The extension determines
 the media subtype; web-ready image types are JPG/JPEG, PNG, WebP, and GIF.
 BMP, TIFF, HEIC/HEIF, and AVIF uploads are converted to WebP by the authoring
-tool. Audio is MP3; documents are TXT, PDF, or HTML.
+tool. JPEG and WebP uploads are optimized as WebP. Web output resizes still
+images so the longest side is at most 2048 pixels while preserving aspect
+ratio; build-time optimization leaves source media in the project untouched.
+Audio is MP3; documents are TXT, PDF, or HTML.
 
 `content/media/manifest.json` has an `assets` array. Each entry contains:
 

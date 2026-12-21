@@ -157,7 +157,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.window.connect("notify::height", self.schedule_window_state_save)
 
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            self.window.set_content(root)
+            self.toast_overlay = Adw.ToastOverlay()
+            self.toast_overlay.set_child(root)
+            self.window.set_content(self.toast_overlay)
             self.header = Adw.HeaderBar()
             self.header.set_title_widget(Gtk.Label(label="Folio"))
             root.append(self.header)
@@ -417,6 +419,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.webview.connect("decide-policy", self.decide_navigation)
             self.webview.connect("load-changed", self.editor_load_changed)
             self.webview.connect("load-failed", self.editor_load_failed)
+            network_session = self.webview.get_network_session()
+            network_session.connect("download-started", self.download_started)
             page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             page.append(self.webview)
             page_name = f"editor-{id(self.webview)}"
@@ -443,13 +447,55 @@ def run_desktop(project: Path | None = None) -> int:
             self.show_error("The local editor did not load", message)
             return True
 
+        def download_started(self, _session, download):
+            download.connect("decide-destination", self.download_destination)
+            download.connect("failed", self.download_failed)
+            download.connect("finished", self.download_finished)
+
+        def download_destination(self, download, suggested_filename):
+            downloads_dir = GLib.get_user_special_dir(
+                GLib.UserDirectory.DIRECTORY_DOWNLOAD,
+            )
+            directory = Path(downloads_dir) if downloads_dir else Path.home() / "Downloads"
+            try:
+                directory.mkdir(parents=True, exist_ok=True)
+                filename = Path(suggested_filename or "download").name or "download"
+                destination = directory / filename
+                suffix = destination.suffix
+                stem = destination.stem
+                counter = 1
+                while destination.exists():
+                    destination = directory / f"{stem} ({counter}){suffix}"
+                    counter += 1
+                download.set_destination(str(destination))
+                self.project_status.set_text(f"Downloading to {destination}")
+                self.show_toast(f"Downloading {filename}…")
+            except OSError as exc:
+                download.cancel()
+                self.show_error("Could not save download", str(exc))
+            return True
+
+        def download_failed(self, _download, error):
+            if "cancel" not in error.message.lower():
+                self.project_status.set_text(f"Download failed: {error.message}")
+                self.show_toast(f"Audio download failed: {error.message}")
+
+        def download_finished(self, download):
+            destination = download.get_destination()
+            if destination and Path(destination).is_file():
+                self.project_status.set_text(f"Downloaded {Path(destination).name}")
+                self.show_toast(f"Downloaded {Path(destination).name}")
+
+        def show_toast(self, message):
+            self.toast_overlay.add_toast(Adw.Toast.new(message))
+
         @staticmethod
         def decide_navigation(_webview, decision, decision_type):
             if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
                 action = decision.get_navigation_action()
                 uri = action.get_request().get_uri()
                 if action.is_user_gesture() and uri.startswith(
-                    ("http://", "https://", "mailto:"),
+                    ("http://", "https://", "mailto:", "tel:"),
                 ):
                     try:
                         Gio.AppInfo.launch_default_for_uri(uri, None)
@@ -466,7 +512,7 @@ def run_desktop(project: Path | None = None) -> int:
             if uri.startswith(("http://127.0.0.1:", "http://localhost:")):
                 return False
             if action.is_user_gesture() and uri.startswith(
-                ("http://", "https://", "mailto:"),
+                ("http://", "https://", "mailto:", "tel:"),
             ):
                 try:
                     Gio.AppInfo.launch_default_for_uri(uri, None)

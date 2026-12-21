@@ -15,7 +15,14 @@ from .frontmatter import (
     split_source,
 )
 from .limits import MAX_MEDIA_ID
-from .model import ImageReference, MediaReference, Post, Subitem
+from .model import (
+    AudioReference,
+    ImageReference,
+    MediaReference,
+    Post,
+    Subitem,
+    YouTubeReference,
+)
 from .youtube import extract_youtube_video_id
 
 
@@ -265,8 +272,35 @@ def parse_items(value: object, source: Path) -> tuple[Subitem, ...]:
                 Subitem(kind="gallery", title=title, media=tuple(media))
             )
         elif kind == "audio":
-            filename = _validate_media_filename(item.get("file"), source, "audio")
-            subitems.append(Subitem(kind="audio", title=title, filename=filename))
+            raw_audio = item.get("media")
+            if raw_audio is not None:
+                if not isinstance(raw_audio, list) or not raw_audio:
+                    raise SourceError(f"{source}: audio items require a non-empty media list")
+                audio = []
+                for entry in raw_audio:
+                    if not isinstance(entry, dict):
+                        raise SourceError(f"{source}: audio media entries must be YAML mappings")
+                    filename = _validate_media_filename(entry.get("file"), source, "audio")
+                    track_title = entry.get("title", "")
+                    if track_title is None:
+                        track_title = ""
+                    if not isinstance(track_title, str):
+                        raise SourceError(f"{source}: audio track title must be a string")
+                    audio.append(AudioReference(filename=filename, title=track_title.strip()))
+                subitems.append(
+                    Subitem(kind="audio", title=title, audio=tuple(audio), filename=audio[0].filename)
+                )
+            else:
+                filename = _validate_media_filename(item.get("file"), source, "audio")
+                audio_title = title
+                subitems.append(
+                    Subitem(
+                        kind="audio",
+                        title="",
+                        audio=(AudioReference(filename=filename, title=audio_title),),
+                        filename=filename,
+                    )
+                )
         elif kind == "text":
             has_text = "text" in item
             has_html = "html" in item
@@ -282,9 +316,36 @@ def parse_items(value: object, source: Path) -> tuple[Subitem, ...]:
                 text_html = render_markdown(content)
             subitems.append(Subitem(kind="text", title=title, text_html=text_html))
         elif kind == "youtube":
-            video_id = extract_youtube_video_id(item.get("video_id"), str(source))
+            raw_videos = item.get("videos")
+            if raw_videos is None:
+                video_id = extract_youtube_video_id(item.get("video_id"), str(source))
+                videos = (YouTubeReference(video_id=video_id),)
+                group_title = title
+            else:
+                if not isinstance(raw_videos, list) or not raw_videos:
+                    raise SourceError(f"{source}: YouTube items require a non-empty videos list")
+                videos_list = []
+                for entry in raw_videos:
+                    if not isinstance(entry, dict):
+                        raise SourceError(f"{source}: YouTube video entries must be YAML mappings")
+                    video_id = extract_youtube_video_id(entry.get("video_id"), str(source))
+                    video_title = entry.get("title", "")
+                    if video_title is None:
+                        video_title = ""
+                    if not isinstance(video_title, str):
+                        raise SourceError(f"{source}: YouTube video title must be a string")
+                    videos_list.append(
+                        YouTubeReference(video_id=video_id, title=video_title.strip())
+                    )
+                videos = tuple(videos_list)
+                group_title = title
             subitems.append(
-                Subitem(kind="youtube", title=title, youtube_id=video_id)
+                Subitem(
+                    kind="youtube",
+                    title=group_title,
+                    videos=videos,
+                    youtube_id=videos[0].video_id,
+                )
             )
         else:
             filename = _validate_media_filename(item.get("file"), source, "document")

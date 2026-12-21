@@ -1,7 +1,6 @@
 import json
 import queue
 import re
-import shutil
 import subprocess
 import threading
 import time
@@ -9,6 +8,7 @@ from pathlib import Path
 
 from .config import load_config
 from .frontmatter import SourceError
+from .wrangler import check_wrangler_login, find_wrangler, wrangler_environment
 
 DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 PAGE_SIZE = 50
@@ -57,9 +57,10 @@ def stream_submissions(project_root: Path, page: int = 1):
     """Yield status, sanitized Wrangler diagnostics, then results or an error."""
     if page < 1:
         raise SourceError("Submission page must be positive")
-    wrangler = shutil.which("wrangler")
+    wrangler = find_wrangler()
     if wrangler is None:
         raise SourceError("Wrangler was not found. Install Wrangler and log in.")
+    check_wrangler_login(wrangler, project_root)
     name = submission_database(project_root)
     offset = (page - 1) * PAGE_SIZE
     query = (
@@ -70,17 +71,20 @@ def stream_submissions(project_root: Path, page: int = 1):
     yield "status", {"text": f"Checking Wrangler and D1 database {name}…"}
     yield "status", {"text": "Running the remote submissions query…"}
     try:
-        process = subprocess.Popen(
-            command,
-            cwd=project_root,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            stdin=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-        )
+        options = {
+            "cwd": project_root,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "stdin": subprocess.DEVNULL,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "bufsize": 1,
+        }
+        environment = wrangler_environment(wrangler)
+        if environment is not None:
+            options["env"] = environment
+        process = subprocess.Popen(command, **options)
     except OSError as exc:
         raise SourceError(f"Unable to start Wrangler: {exc}") from exc
 
@@ -156,9 +160,10 @@ def submission_database(project_root: Path) -> str:
 def list_submissions(project_root: Path, page: int = 1) -> tuple[list[dict], bool]:
     if page < 1:
         raise SourceError("Submission page must be positive")
-    wrangler = shutil.which("wrangler")
+    wrangler = find_wrangler()
     if wrangler is None:
         raise SourceError("Wrangler was not found. Install Wrangler and log in.")
+    check_wrangler_login(wrangler, project_root)
     name = submission_database(project_root)
     offset = (page - 1) * PAGE_SIZE
     query = (
@@ -166,13 +171,19 @@ def list_submissions(project_root: Path, page: int = 1) -> tuple[list[dict], boo
         f"ORDER BY created_at DESC LIMIT {PAGE_SIZE + 1} OFFSET {offset}"
     )
     try:
+        options = {
+            "cwd": project_root,
+            "capture_output": True,
+            "text": True,
+            "timeout": 30,
+            "check": False,
+        }
+        environment = wrangler_environment(wrangler)
+        if environment is not None:
+            options["env"] = environment
         result = subprocess.run(
             [wrangler, "d1", "execute", name, "--remote", "--command", query, "--json"],
-            cwd=project_root,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
+            **options,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SourceError(f"Unable to read submissions through Wrangler: {exc}") from exc

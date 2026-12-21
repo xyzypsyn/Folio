@@ -6,6 +6,77 @@
     });
   }, true);
 
+  document.addEventListener("ended", (event) => {
+    if (!(event.target instanceof HTMLAudioElement)) return;
+    const players = Array.from(document.querySelectorAll("audio"));
+    const currentIndex = players.indexOf(event.target);
+    if (currentIndex < 0) return;
+    const next = players[currentIndex + 1];
+    if (!next) return;
+    const playback = next.play();
+    playback?.catch(() => {});
+  }, true);
+
+  const connectedYouTubePlayers = new WeakSet();
+  let youtubeApiPromise = null;
+
+  function youtubeFrames(root) {
+    const frames = [];
+    if (root instanceof Element && root.matches(".youtube-embed iframe")) frames.push(root);
+    root.querySelectorAll?.(".youtube-embed iframe").forEach((frame) => frames.push(frame));
+    return frames;
+  }
+
+  function connectYouTubePlayers(root = document) {
+    if (!window.YT?.Player) return;
+    youtubeFrames(root).forEach((frame) => {
+      if (!frame.isConnected || connectedYouTubePlayers.has(frame)) return;
+      connectedYouTubePlayers.add(frame);
+      new window.YT.Player(frame, {
+        events: {
+          onStateChange(event) {
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              document.querySelectorAll("audio").forEach((player) => player.pause());
+            }
+          },
+        },
+      });
+    });
+  }
+
+  function ensureYouTubeApi(root) {
+    if (!youtubeFrames(root).length) return;
+    if (window.YT?.Player) {
+      connectYouTubePlayers(root);
+      return;
+    }
+    if (!youtubeApiPromise) {
+      youtubeApiPromise = new Promise((resolve) => {
+        const previousReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          try {
+            previousReady?.();
+          } finally {
+            resolve();
+          }
+        };
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.onerror = () => resolve();
+        document.head.append(script);
+      });
+    }
+    youtubeApiPromise.then(() => connectYouTubePlayers(root));
+  }
+
+  ensureYouTubeApi(document);
+  new MutationObserver((records) => {
+    records.forEach((record) => record.addedNodes.forEach((node) => {
+      if (node instanceof Element) ensureYouTubeApi(node);
+    }));
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
   const postList = document.querySelector("#post-list");
   const loadOlderLink = document.querySelector("#load-older");
   const loadStatus = document.querySelector("#load-status");

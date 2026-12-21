@@ -1,6 +1,7 @@
 import difflib
 import hmac
 import json
+import queue
 import secrets
 import tempfile
 import threading
@@ -44,7 +45,7 @@ from .authoring import (
 )
 from .builder import build
 from .config import load_config, output_directory
-from .deployment import deploy_pages, list_pages_projects
+from .deployment import deploy_pages, deploy_pages_stream, list_pages_projects
 from .frontmatter import SourceError
 from .image_import import normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
@@ -106,7 +107,8 @@ class BuiltSitePreviewServer:
                 self.send_header(
                     "Content-Security-Policy",
                     "default-src 'self'; frame-src 'self' "
-                    "https://www.youtube-nocookie.com; object-src 'none'; "
+                    "https://www.youtube-nocookie.com; script-src 'self' "
+                    "https://www.youtube.com; object-src 'none'; "
                     "base-uri 'self'; frame-ancestors 'self'",
                 )
                 self.send_header("X-Content-Type-Options", "nosniff")
@@ -346,7 +348,8 @@ def create_app(project_root: Path) -> Flask:
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' blob:; "
             "frame-src 'self' https://www.youtube-nocookie.com; "
-            "object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+            "script-src 'self' https://www.youtube.com; object-src 'none'; "
+            "base-uri 'self'; frame-ancestors 'self'",
         )
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
@@ -1023,11 +1026,46 @@ def create_app(project_root: Path) -> Flask:
                         normalized_items.append(
                             {"type": "gallery", "title": title, "media": normalized_media}
                         )
-                    elif item_type in {"audio", "document"}:
+                    elif item_type == "audio":
+                        raw_media = item.get("media")
+                        if raw_media is None:
+                            raw_media = [{
+                                "file": item.get("file"),
+                                "file_key": item.get("file_key"),
+                                "title": title,
+                            }]
+                            group_title = ""
+                        else:
+                            group_title = title
+                        if not isinstance(raw_media, list) or not raw_media:
+                            raise SourceError("Choose at least one MP3 for each audio item.")
+                        normalized_media = []
+                        for track in raw_media:
+                            if not isinstance(track, dict):
+                                raise SourceError("Audio tracks must be objects.")
+                            track_title = track.get("title", "")
+                            if track_title is None:
+                                track_title = ""
+                            if not isinstance(track_title, str):
+                                raise SourceError("Audio track labels must be text.")
+                            if isinstance(track.get("file"), str) and "file_key" not in track:
+                                normalized_track = {"file": track["file"]}
+                            else:
+                                normalized_track = {
+                                    "path": get_upload(track.get("file_key"), "audio")
+                                }
+                            if track_title.strip():
+                                normalized_track["title"] = track_title.strip()
+                            normalized_media.append(normalized_track)
+                        normalized_audio = {"type": "audio", "media": normalized_media}
+                        if group_title:
+                            normalized_audio["title"] = group_title
+                        normalized_items.append(normalized_audio)
+                    elif item_type == "document":
                         if isinstance(item.get("file"), str) and "file_key" not in item:
                             normalized_items.append(
                                 {
-                                    "type": item_type,
+                                    "type": "document",
                                     "title": title,
                                     "description": item.get("description", ""),
                                     "file": item["file"],
@@ -1037,20 +1075,42 @@ def create_app(project_root: Path) -> Flask:
                             path = get_upload(item.get("file_key"), item_type)
                             normalized_items.append(
                                 {
-                                    "type": item_type,
+                                    "type": "document",
                                     "title": title,
                                     "description": item.get("description", ""),
                                     "path": path,
                                 }
                             )
                     elif item_type == "youtube":
-                        video_id = extract_youtube_video_id(
-                            item.get("video_url"),
-                            "YouTube video",
-                        )
-                        normalized_items.append(
-                            {"type": "youtube", "title": title, "video_id": video_id}
-                        )
+                        raw_videos = item.get("videos")
+                        if raw_videos is None:
+                            raw_videos = [{"video_url": item.get("video_url")}]
+                            group_title = title.strip()
+                        else:
+                            group_title = title.strip()
+                        if not isinstance(raw_videos, list) or not raw_videos:
+                            raise SourceError("Add at least one YouTube video to each item.")
+                        videos = []
+                        for video in raw_videos:
+                            if not isinstance(video, dict):
+                                raise SourceError("YouTube videos must be objects.")
+                            video_title = video.get("title", "")
+                            if video_title is None:
+                                video_title = ""
+                            if not isinstance(video_title, str):
+                                raise SourceError("YouTube video titles must be text.")
+                            video_id = extract_youtube_video_id(
+                                video.get("video_url", video.get("video_id")),
+                                "YouTube video",
+                            )
+                            normalized_video = {"video_id": video_id}
+                            if video_title.strip():
+                                normalized_video["title"] = video_title.strip()
+                            videos.append(normalized_video)
+                        normalized_youtube = {"type": "youtube", "videos": videos}
+                        if group_title:
+                            normalized_youtube["title"] = group_title
+                        normalized_items.append(normalized_youtube)
                     else:
                         raise SourceError(f"Unsupported content item type: {item_type}")
 
@@ -1146,6 +1206,44 @@ def create_app(project_root: Path) -> Flask:
         except (FileNotFoundError, OSError, ValueError) as exc:
             return jsonify(error=f"Unable to deploy site: {exc}"), 400
         return jsonify(deployed=True, output=output)
+
+    @app.post("/api/deploy/stream")
+    def deploy_site_stream():
+        require_local_csrf()
+        events: queue.Queue[dict[str, object]] = queue.Queue()
+
+        def run_deployment() -> None:
+            try:
+                output = deploy_pages_stream(
+                    project_root,
+                    lambda line: events.put({"type": "output", "line": line}),
+                )
+                events.put({"type": "complete", "output": output})
+            except (SourceError, FileNotFoundError, OSError, ValueError) as exc:
+                events.put({"type": "error", "error": f"Unable to deploy site: {exc}"})
+
+        def stream_events():
+            worker = threading.Thread(
+                target=run_deployment,
+                daemon=True,
+                name="folio-pages-deployment",
+            )
+            worker.start()
+            while True:
+                try:
+                    event = events.get(timeout=15)
+                except queue.Empty:
+                    yield "{\"type\":\"waiting\"}\n"
+                    continue
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+                if event["type"] in {"complete", "error"}:
+                    break
+
+        return Response(
+            stream_with_context(stream_events()),
+            mimetype="application/x-ndjson",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.post("/api/built-site-preview")
     def open_built_site_preview():

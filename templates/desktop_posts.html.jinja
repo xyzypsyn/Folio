@@ -35,7 +35,7 @@
             <span class="post-status post-status--{{ post.status }}">{{ post.status }}</span>
             <span class="stream-post-save-state" role="status">Saved</span>
           </header>
-          <iframe class="stream-post-editor" title="Edit {{ post.title }}" src="/desktop/editor/{{ post.slug }}?desktop=1&amp;stream=1" loading="eager"></iframe>
+          <iframe class="stream-post-editor" title="Edit {{ post.title }}" src="/desktop/editor/{{ post.slug }}?desktop=1&amp;stream=1" loading="lazy"></iframe>
         </article>
         {% endfor %}
       </div>

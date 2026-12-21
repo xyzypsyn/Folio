@@ -139,7 +139,10 @@ class DesktopModelTests(unittest.TestCase):
             self.assertEqual(updated["summary"], "Updated summary")
             self.assertEqual(updated["status"], "published")
             self.assertEqual(updated["items"], original_items)
-            with_video = [*updated["items"], {"type": "youtube", "video_id": "zyxwvutsrqp"}]
+            with_video = [
+                *updated["items"],
+                {"type": "youtube", "videos": [{"video_id": "zyxwvutsrqp"}]},
+            ]
             save_post_metadata(
                 project, title=updated["title"], summary=updated["summary"],
                 published=True, existing=updated, items=with_video,

@@ -47,8 +47,10 @@
             autocomplete="off"
           >
           <p>Shown in the generated site's browser title and page header.</p>
-          <label for="site-logo">Logo image</label>
-          <input id="site-logo" name="logo" type="file" accept="image/*">
+          <span class="settings-field-label">Logo image</span>
+          <button id="choose-site-logo" type="button" class="secondary" aria-controls="site-logo">Choose image…</button>
+          <input id="site-logo" name="logo" type="file" accept="image/*" hidden>
+          <span id="site-logo-selection" class="hint" role="status" aria-live="polite"></span>
           {% if settings.has_logo %}
           <p>A logo is set. Upload another image to replace it.</p>
           <label for="remove-site-logo"><input id="remove-site-logo" name="remove_logo" type="checkbox"> Remove logo</label>
@@ -89,7 +91,7 @@
                  placeholder="https://example.com" value="{{ settings.social_links.get(key, '') }}">
           {% else %}
           <input id="social-{{ key }}" name="social_{{ key }}" type="text" maxlength="300"
-                 placeholder="@handle" autocomplete="off" value="{{ settings.social_links.get(key, '') }}">
+                 placeholder="{% if key == 'discord' %}@username, invite code, or link{% elif key == 'substack' %}@publication{% else %}@handle{% endif %}" autocomplete="off" value="{{ settings.social_links.get(key, '') }}">
           {% endif %}
           {% endfor %}
         </fieldset>
@@ -179,6 +181,7 @@
           </label>
           <p>Wrangler must be installed and logged in on this computer.</p>
           <button id="refresh-pages-projects" type="button">Load Pages projects from Wrangler</button>
+          <p id="settings-message" class="status-banner" role="status" aria-live="polite"></p>
           <label for="new-pages-project">New Pages project name</label>
           <input id="new-pages-project" autocomplete="off" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="my-site">
           <button id="create-pages-project" type="button">Create Pages project</button>
@@ -207,10 +210,9 @@
             value="{{ settings.branch }}"
             autocomplete="off"
           >
-          <p class="hint">Use the production branch configured for this Pages project, commonly <code>main</code>. If Wrangler leaves this blank, enter the exact branch from the Cloudflare Pages project settings.</p>
+          <p class="hint">Use the production branch configured for this Pages project. If Wrangler does not report one, Folio defaults this field to <code>main</code>; change it if your project uses a different branch.</p>
         </fieldset>
         <button class="primary" type="submit">Save settings</button>
-        <p id="settings-message" class="status-banner" role="status" aria-live="polite"></p>
       </form>
       <p class="hint"><a href="/{% if desktop_mode %}?desktop=1{% endif %}">Return to Posts</a> to build <code>index.html</code> or deploy via Wrangler.</p>
     </main>

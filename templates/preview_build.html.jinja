@@ -15,12 +15,15 @@
       <div class="header-top">
         {% include "_desktop_sidebar_toggle.html.jinja" %}
         <div>
-          <h1>Preview &amp; Build</h1>
-          <p class="header-subtitle">Inspect local previews, build published output, or deploy it to Cloudflare Pages.</p>
+          <h1>{% if pages_deploy_configured %}Preview, Build &amp; Deploy{% else %}Preview &amp; Build{% endif %}</h1>
+          <p class="header-subtitle">Inspect local previews, build published output{% if pages_deploy_configured %}, or deploy it to Cloudflare Pages{% endif %}.</p>
         </div>
         <div class="desktop-header-actions">
           <a class="button-link" href="/posts?desktop=1">Back to Posts</a>
           <button id="preview-build-published" class="secondary" type="button">Build published site</button>
+          {% if pages_deploy_configured %}
+          <button id="dedicated-deploy-button" type="button" class="primary">Deploy published site…</button>
+          {% endif %}
         </div>
       </div>
     </header>
@@ -40,6 +43,7 @@
               <button type="button" data-preview-mode="published" class="mode-tab" aria-pressed="false">Published output</button>
             </div>
             <button id="dedicated-preview-refresh" class="secondary" type="button">Refresh preview</button>
+            <a id="dedicated-preview-open-browser" class="button-link secondary" href="/preview/" target="_blank" rel="noopener noreferrer">Open site in browser</a>
           </div>
         </div>
         <iframe id="dedicated-preview-frame" title="Generated site preview" src="/preview/"></iframe>
@@ -48,15 +52,14 @@
         <h2 id="deploy-heading">Deploy to Cloudflare Pages</h2>
         {% if pages_deploy_configured %}
         <p>Deploys the published output in <code>{{ output_dir_display }}/</code> to <strong>{{ pages_project_name }}</strong> on branch <strong>{{ pages_branch }}</strong>. Drafts are excluded.</p>
-        <button id="dedicated-deploy-button" type="button" class="primary">Deploy published site…</button>
+        <p class="hint">Use <strong>Deploy published site…</strong> in the top bar to deploy this output.</p>
         {% else %}
         <p>Cloudflare deployment is optional. Configure the Pages project and branch in <a href="/settings?desktop=1">Settings</a>.</p>
         {% endif %}
         <p id="dedicated-build-status" class="status-banner" role="status" aria-live="polite"></p>
-        <p id="dedicated-deploy-status" class="status-banner" role="status" aria-live="polite"></p>
       </section>
     </main>
-    <dialog id="dedicated-deploy-dialog" class="confirm-dialog" aria-labelledby="dedicated-deploy-dialog-title">
+    <dialog id="dedicated-deploy-dialog" class="confirm-dialog dedicated-deploy-dialog" aria-labelledby="dedicated-deploy-dialog-title">
       <div class="dialog-body">
         <h2 id="dedicated-deploy-dialog-title">Deploy published site?</h2>
         <p>Folio will rebuild the published output and upload it to Cloudflare Pages. Drafts are excluded.</p>
@@ -69,6 +72,11 @@
           <button id="dedicated-deploy-cancel" type="button">Cancel</button>
           <button id="dedicated-deploy-confirm" class="primary" type="button">Confirm &amp; deploy</button>
         </div>
+        <p id="dedicated-deploy-status" class="status-banner" role="status" aria-live="polite"></p>
+        <section id="dedicated-deploy-details" class="deployment-details" aria-label="Deployment progress" hidden>
+          <progress id="dedicated-deploy-progress" max="100" aria-label="Cloudflare Pages deployment progress"></progress>
+          <pre id="dedicated-deploy-output" class="deployment-output" role="log" aria-live="polite" aria-relevant="additions"></pre>
+        </section>
       </div>
     </dialog>
   </body>

@@ -78,17 +78,35 @@ button:focus-visible,
 }
 
 .site-social {
-  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem 0.85rem;
-  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  max-width: min(52%, 34rem);
+  margin-left: auto;
   font-size: 0.9rem;
 }
 
-.site-social > span {
-  color: var(--muted);
-  font-weight: 600;
+.site-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.site-social-link:hover .site-social-text { text-decoration: underline; }
+.site-social-icon { width: 1rem; height: 1rem; flex: 0 0 auto; }
+.site-social-text { overflow-wrap: anywhere; }
+
+@media (max-width: 56rem) {
+  .site-social {
+    flex-basis: 100%;
+    max-width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .submit-page {
@@ -219,9 +237,9 @@ button:focus-visible,
 }
 
 .post-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 0.45rem 0.8rem;
   padding: 0.8rem 1rem;
   border-bottom: 1px solid var(--rule);
@@ -229,7 +247,7 @@ button:focus-visible,
 }
 
 .post-header time {
-  margin-left: auto;
+  justify-self: end;
   padding: 0.18rem 0.45rem;
   border-radius: 0.3rem;
   background: color-mix(in srgb, CanvasText 6%, Canvas);
@@ -241,7 +259,7 @@ button:focus-visible,
 }
 
 .post-title {
-  flex: 1 1 14rem;
+  min-width: 0;
   margin: 0;
   font-size: 1.1rem;
   font-weight: 650;
@@ -336,6 +354,7 @@ button:focus-visible,
 .subitem--audio audio {
   display: block;
   width: min(100%, 32rem);
+  color-scheme: light;
 }
 
 .youtube-embed {
@@ -350,6 +369,9 @@ button:focus-visible,
   height: 100%;
   border: 0;
 }
+
+.youtube-group { display: grid; gap: 0.75rem; }
+.youtube-video-title { margin: 0.25rem 0 0; font-size: 1rem; }
 
 .download-link {
   display: inline-block;

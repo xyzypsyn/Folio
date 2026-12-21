@@ -117,7 +117,7 @@ branch = "main"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self.make_project(root)
-            with patch("src.deployment.shutil.which", return_value=None):
+            with patch("src.deployment._wrangler_executable", return_value=None):
                 with self.assertRaisesRegex(SourceError, "Wrangler CLI was not found"):
                     deploy_pages(root)
 

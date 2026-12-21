@@ -15,12 +15,26 @@ class MediaReference:
 
 
 @dataclass(frozen=True)
+class AudioReference:
+    filename: str
+    title: str = ""
+
+
+@dataclass(frozen=True)
+class YouTubeReference:
+    video_id: str
+    title: str = ""
+
+
+@dataclass(frozen=True)
 class Subitem:
     kind: str
     title: str
     description: str = ""
     text_html: str = ""
     media: tuple[MediaReference, ...] = ()
+    audio: tuple[AudioReference, ...] = ()
+    videos: tuple[YouTubeReference, ...] = ()
     filename: str = ""
     youtube_id: str = ""
 

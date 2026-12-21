@@ -200,9 +200,26 @@ branch = "main"
             preview_build_page = client.get("/preview-build?desktop=1")
             self.assertEqual(preview_build_page.status_code, 200)
             self.assertIn(b'id="dedicated-preview-frame"', preview_build_page.data)
+            self.assertIn(b"Preview, Build &amp; Deploy", preview_build_page.data)
+            self.assertIn(b'id="dedicated-deploy-button"', preview_build_page.data)
             self.assertIn(b"Draft preview", preview_build_page.data)
             self.assertIn(b"Published output", preview_build_page.data)
             self.assertIn(b"Confirm &amp; deploy", preview_build_page.data)
+            self.assertIn(b'id="dedicated-deploy-progress"', preview_build_page.data)
+            self.assertIn(b'role="log"', preview_build_page.data)
+            dialog_position = preview_build_page.data.index(b'<dialog id="dedicated-deploy-dialog"')
+            actions_position = preview_build_page.data.index(b'id="dedicated-deploy-confirm"')
+            progress_position = preview_build_page.data.index(b'id="dedicated-deploy-progress"')
+            self.assertGreater(progress_position, dialog_position)
+            self.assertGreater(progress_position, actions_position)
+            config_path = root / "config.toml"
+            config_path.write_text(
+                config_path.read_text(encoding="utf-8").split("\n[deploy]", 1)[0] + "\n",
+                encoding="utf-8",
+            )
+            preview_without_deploy = client.get("/preview-build?desktop=1")
+            self.assertIn(b"Preview &amp; Build", preview_without_deploy.data)
+            self.assertNotIn(b'id="dedicated-deploy-button"', preview_without_deploy.data)
             new_editor = client.get("/desktop/editor/new?desktop=1&stream=1")
             self.assertEqual(new_editor.status_code, 200)
             self.assertIn(b'class="desktop-workspace stream-editor"', new_editor.data)
@@ -342,7 +359,7 @@ branch = "main"
             self.assertIn("12-16-26 17:05:14 UTC", generated)
             self.assertIn('alt="Purple square"', generated)
             self.assertIn(
-                'src="https://www.youtube-nocookie.com/embed/abcdefghijk"',
+                'src="https://www.youtube-nocookie.com/embed/abcdefghijk?enablejsapi=1"',
                 generated,
             )
             self.assertIn('title="Unlisted test clip"', generated)
