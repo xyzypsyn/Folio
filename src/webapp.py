@@ -658,7 +658,8 @@ def create_app(project_root: Path) -> Flask:
         try:
             result = clear_site(
                 project_root,
-                keep_data=request.form.get("keep_data") in {"on", "true", "1", "yes"},
+                keep_data=request.form.get("keep_data", "yes").lower()
+                not in {"off", "false", "0", "no"},
                 message=message if message else None,
             )
         except (SourceError, FileNotFoundError, OSError, ValueError) as exc:
@@ -1322,20 +1323,18 @@ def create_app(project_root: Path) -> Flask:
 
     @app.get("/preview/")
     def preview_index():
-        try:
-            build(project_root, include_drafts=True)
-        except (SourceError, OSError, UnicodeError) as exc:
-            return render_template("author_error.html.jinja", message=str(exc)), 422
-        return send_from_directory(preview_dir, "index.html")
-
-    @app.get("/preview/<path:filename>")
-    def preview_asset(filename: str):
-        asset = preview_dir / filename
-        if not asset.is_file():
+        # Authoring mutations rebuild this preview already. Serving it should
+        # not repeat a potentially expensive full-site build every time the
+        # Preview & Build iframe opens or reloads.
+        if not (preview_dir / "index.html").is_file():
             try:
                 build(project_root, include_drafts=True)
             except (SourceError, OSError, UnicodeError) as exc:
                 return render_template("author_error.html.jinja", message=str(exc)), 422
+        return send_from_directory(preview_dir, "index.html")
+
+    @app.get("/preview/<path:filename>")
+    def preview_asset(filename: str):
         return send_from_directory(preview_dir, filename)
 
     @app.get("/published-preview")

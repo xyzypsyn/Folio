@@ -190,11 +190,11 @@
           <label for="empty-site-message">Optional message on the empty index</label>
           <textarea id="empty-site-message" rows="3" maxlength="2000" placeholder="This site is currently empty."></textarea>
           <label class="toggle-switch" for="empty-site-keep-data">
-            <input id="empty-site-keep-data" class="toggle-switch-input" type="checkbox" role="switch">
+            <input id="empty-site-keep-data" class="toggle-switch-input" type="checkbox" role="switch" checked>
             <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-            <span class="toggle-switch-label">Keep posts, media, and revision history in this project</span>
+            <span class="toggle-switch-label">Keep posts, media, and revision history in this project (recommended)</span>
           </label>
-          <p>If unchecked, Folio deletes all source posts, media, and their revisions after the empty site builds successfully. Site settings and branding remain.</p>
+          <p>Turn this off only to delete source posts, media, and their revisions after the empty site builds successfully. Site settings and branding remain.</p>
           <button id="empty-site-button" type="button" class="danger-ghost">Clear site content…</button>
           <p id="empty-site-status" class="status-banner" role="status" aria-live="polite"></p>
         </fieldset>

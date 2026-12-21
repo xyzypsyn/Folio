@@ -236,12 +236,11 @@ change any post's status; drafts stay drafts and are excluded.
 
 ### Clear the published site
 
-In **Settings → Clear site content**, enter an optional message and choose
-whether to keep project content. Folio builds an empty `index.html` and
-replaces the generated output. This does not change Cloudflare until you
-deploy. By default, Folio deletes source posts, media, and revision history
-after the empty build succeeds; settings and site branding remain. Turn on
-**Keep posts, media, and revision history** to retain editable source data.
+In **Settings → Clear site content**, enter an optional message. Folio builds
+an empty `index.html` and replaces the generated output, while keeping source
+posts, media, and revision history by default. This does not change Cloudflare
+until you deploy. Turn off **Keep posts, media, and revision history** only if
+you also intend to delete that source data; settings and site branding remain.
 Back up the project folder manually first if you may need a separate archive.
 
 The CLI provides the same action and requires confirmation:
@@ -249,11 +248,14 @@ The CLI provides the same action and requires confirmation:
 ```bash
 folio --project-dir /path/to/site empty-site --yes
 folio --project-dir /path/to/site empty-site --yes --keep-data --message "Back soon"
+folio --project-dir /path/to/site empty-site --yes --delete-data
 ```
 
-Without `--keep-data`, the CLI deletes source content after building the empty
-site successfully. The optional message is HTML-escaped before it appears on
-the generated index. Clearing the site never deploys automatically.
+The CLI preserves source content by default; `--delete-data` explicitly deletes
+posts, media, and revisions after building the empty site successfully.
+`--keep-data` remains available for clarity. The optional message is
+HTML-escaped before it appears on the generated index. Clearing the site never
+deploys automatically.
 To retire the Cloudflare Pages project itself instead, delete it in the
 dashboard under **Workers & Pages → project → Settings → General → Delete
 project**. Cloudflare says this permanently deletes the project and its

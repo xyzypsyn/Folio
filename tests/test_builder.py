@@ -224,7 +224,8 @@ Draft details.
             self.assertIn("Math.max(viewport.clientWidth - renderedWidth", site_script)
             self.assertIn("Math.max(viewport.clientHeight - renderedHeight", site_script)
             self.assertTrue((root / "functions/api/submit.js").is_file())
-            self.assertIn('class="lightbox-zoom"', output)
+            self.assertIn('class="lightbox-zoom-level"', output)
+            self.assertIn('id="lightbox-help"', output)
             self.assertNotIn('class="lightbox-open-original"', output)
             self.assertNotIn('href="./vv/00003.html" download', output)
             self.assertIn(

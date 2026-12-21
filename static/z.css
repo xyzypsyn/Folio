@@ -436,12 +436,14 @@ button:focus-visible,
 }
 
 .lightbox-viewport {
+  position: relative;
   display: grid;
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
   place-items: center;
+  touch-action: none;
 }
 
 .lightbox-image {
@@ -455,14 +457,9 @@ button:focus-visible,
   object-fit: contain;
 }
 
-.lightbox.is-zoomed .lightbox-stage {
-  padding: 0;
-}
-
 .lightbox.is-zoomed .lightbox-viewport {
   display: block;
   cursor: grab;
-  touch-action: none;
 }
 
 .lightbox.is-zoomed .lightbox-viewport.is-dragging {
@@ -492,9 +489,16 @@ button:focus-visible,
   pointer-events: auto;
 }
 
+.lightbox-indicators {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
 .lightbox-counter,
 .lightbox-close,
-.lightbox-zoom,
+.lightbox-zoom-level,
 .lightbox-nav {
   border: 0;
   border-radius: 999px;
@@ -507,8 +511,13 @@ button:focus-visible,
   font-size: 0.85rem;
 }
 
+.lightbox-zoom-level {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .lightbox-close,
-.lightbox-zoom,
 .lightbox-nav {
   display: grid;
   width: 2.6rem;
@@ -519,19 +528,8 @@ button:focus-visible,
 }
 
 .lightbox-close:hover,
-.lightbox-zoom:hover,
 .lightbox-nav:hover {
   background: rgb(0 0 0 / 78%);
-}
-
-.lightbox-zoom {
-  font-size: 1.5rem;
-  pointer-events: auto;
-}
-
-.lightbox-zoom:focus-visible {
-  outline: 3px solid white;
-  outline-offset: 3px;
 }
 
 .lightbox-close {
@@ -548,11 +546,25 @@ button:focus-visible,
 }
 
 .lightbox-prev {
-  left: clamp(3rem, 22vw, 22rem);
+  left: clamp(1rem, 4vw, 4rem);
 }
 
 .lightbox-next {
-  right: clamp(3rem, 22vw, 22rem);
+  right: clamp(1rem, 4vw, 4rem);
+}
+
+.lightbox-help {
+  position: absolute;
+  z-index: 1;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: max(0.75rem, env(safe-area-inset-left));
+  margin: 0;
+  color: rgb(255 255 255 / 82%);
+  font-size: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
 }
 
 .lightbox-nav[hidden],
@@ -580,6 +592,14 @@ button:focus-visible,
 
   .lightbox-stage {
     padding: 4.5rem 2.75rem;
+  }
+
+  .lightbox-prev {
+    left: 0.4rem;
+  }
+
+  .lightbox-next {
+    right: 0.4rem;
   }
 
   .lightbox-toolbar {

@@ -16,10 +16,10 @@ from .frontmatter import SourceError
 def clear_site(
     project_root: Path,
     *,
-    keep_data: bool,
+    keep_data: bool = True,
     message: str | None = None,
 ) -> dict[str, Any]:
-    """Build an empty published index and optionally remove source content."""
+    """Build an empty published index, preserving source content by default."""
     with build_transaction():
         return _clear_site(
             project_root,

@@ -53,18 +53,21 @@
     {% elif archive_mode %}
     <p class="archive-end">You’ve reached the oldest posts.</p>
     {% endif %}
-    <dialog class="lightbox" id="lightbox" aria-label="Image viewer">
+    <dialog class="lightbox" id="lightbox" aria-label="Image viewer" aria-describedby="lightbox-help">
       <div class="lightbox-stage">
         <div class="lightbox-viewport">
           <img class="lightbox-image" alt="" draggable="false">
         </div>
         <div class="lightbox-toolbar">
-          <span class="lightbox-counter" aria-live="polite"></span>
+          <div class="lightbox-indicators">
+            <span class="lightbox-counter" aria-live="polite"></span>
+            <span class="lightbox-zoom-level" role="status" aria-label="Zoom level" aria-live="polite"></span>
+          </div>
           <div class="lightbox-toolbar-actions">
             <button class="lightbox-close" type="button" aria-label="Close image viewer">×</button>
-            <button class="lightbox-zoom" type="button" aria-label="View full-resolution image" title="View full-resolution image" aria-pressed="false">⛶</button>
           </div>
         </div>
+        <p class="lightbox-help" id="lightbox-help">Scroll or pinch to zoom · drag to pan · + / − to zoom · 0 to fit</p>
         <button class="lightbox-nav lightbox-prev" type="button" aria-label="Previous image">‹</button>
         <button class="lightbox-nav lightbox-next" type="button" aria-label="Next image">›</button>
       </div>

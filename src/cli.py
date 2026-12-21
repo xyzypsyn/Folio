@@ -118,8 +118,8 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
             continue
         if choice == "8":
             keep_data = input_fn(
-                "Keep source posts, media, and revisions? [y/N]: "
-            ).strip().lower() in {"y", "yes"}
+                "Keep source posts, media, and revisions? [Y/n]: "
+            ).strip().lower() not in {"n", "no"}
             message = input_fn("Optional message for the empty index (press Enter to skip): ").strip()
             confirm = input_fn(
                 "Build an empty site" + (" and delete source content" if not keep_data else " while keeping source content") + "? [y/N]: "
@@ -128,6 +128,8 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
                 command = ["empty-site", "--yes"]
                 if keep_data:
                     command.append("--keep-data")
+                else:
+                    command.append("--delete-data")
                 if message:
                     command.extend(["--message", message])
                 author_main(["--project-dir", str(project_root), *command])
@@ -234,15 +236,21 @@ def author_main(argv: list[str] | None = None) -> int:
         "empty-site",
         help="replace the published site with an empty index",
         description=(
-            "Build an empty published index. By default, delete source posts, "
-            "media, and revisions after a successful build."
+            "Build an empty published index. Source posts, media, and revisions "
+            "are kept unless --delete-data is specified."
         ),
     )
     add_project_dir_option(empty_site_parser)
-    empty_site_parser.add_argument(
+    data_action = empty_site_parser.add_mutually_exclusive_group()
+    data_action.add_argument(
         "--keep-data",
         action="store_true",
-        help="preserve source posts, media, and revisions",
+        help="preserve source posts, media, and revisions (the default)",
+    )
+    data_action.add_argument(
+        "--delete-data",
+        action="store_true",
+        help="delete source posts, media, and revisions after the empty build succeeds",
     )
     empty_site_parser.add_argument(
         "--message",
@@ -444,7 +452,7 @@ def author_main(argv: list[str] | None = None) -> int:
         try:
             result = clear_site(
                 project_root,
-                keep_data=args.keep_data,
+                keep_data=not args.delete_data,
                 message=args.message,
             )
         except (SourceError, FileNotFoundError, OSError, ValueError) as exc:

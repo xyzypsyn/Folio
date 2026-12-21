@@ -28,7 +28,7 @@
     else delete node.dataset.state;
   }
 
-  function showMode(nextMode) {
+  async function showMode(nextMode) {
     mode = nextMode === "published" ? "published" : "draft";
     document.querySelectorAll("[data-preview-mode]").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.previewMode === mode));
@@ -37,8 +37,27 @@
       ? `Published output from ${main.dataset.output}/index.html. Drafts are excluded.`
       : "Draft preview includes drafts and published posts. Drafts are excluded from the published site.";
     const previewPath = mode === "published" ? "/published-preview/" : "/preview/";
-    frame.src = `${previewPath}?refresh=${Date.now()}`;
-    if (openBrowserLink) openBrowserLink.href = previewPath;
+    const refreshButton = document.querySelector("#dedicated-preview-refresh");
+    if (refreshButton) refreshButton.disabled = true;
+    status(buildStatus, "busy", `Refreshing ${mode} preview…`);
+    const body = new FormData();
+    body.append("csrf_token", csrf);
+    body.append("include_drafts", mode === "draft" ? "yes" : "no");
+    body.append("inline_preview", "yes");
+    try {
+      const response = await fetch("/api/built-site-preview", { method: "POST", body });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Preview refresh failed.");
+      frame.src = `${previewPath}?refresh=${Date.now()}`;
+      if (openBrowserLink) openBrowserLink.href = previewPath;
+      status(buildStatus, "success", mode === "draft"
+        ? "Draft preview refreshed."
+        : `Published preview refreshed from ${main.dataset.output}/index.html.`);
+    } catch (error) {
+      status(buildStatus, "error", error.message || "Preview refresh failed.");
+    } finally {
+      if (refreshButton) refreshButton.disabled = false;
+    }
   }
 
   document.querySelectorAll("[data-preview-mode]").forEach((button) => {

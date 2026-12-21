@@ -1,6 +1,6 @@
 # Folio master roadmap
 
-Updated 2026-12-20 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
+Updated 2026-12-21 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
 around Folio's existing browser editor. [The package notes](packaging/ubuntu/README.md)
 record build commands and environment checks; this file sets product
 priorities and release gates.
@@ -100,8 +100,8 @@ Settings now has a monospace font option for the generated blog and previews.
 Settings can enable `z.xml`, a static RSS feed of published post links with
 optional summaries; it has no media enclosures and omits drafts.
 Settings can also replace the published output with an empty index and
-optional message, with an explicit choice to retain or delete source posts,
-media, and revision history. The CLI offers the same confirmed action.
+optional message. The GUI and CLI now keep source posts, media, and revision
+history by default; deleting them requires an explicit choice or `--delete-data`.
 Audio titles are optional, and an image gallery can accumulate files from
 successive picker selections. The GTK shell already persists maximized state
 and window dimensions; restoring a window position is not portable across
@@ -134,6 +134,14 @@ editors now load lazily and collapse saved editors outside the active nearby
 window; unsaved cards stay mounted. Preview & Build can open the selected
 draft or published preview in the system browser through Folio's existing
 loopback server.
+The generated-site gallery lightbox supports wheel, keyboard, and pinch zoom
+up to native output resolution, with panning while enlarged.
+
+Preview & Build serves the already generated draft preview when opening the
+iframe instead of rebuilding the whole site on every request. Its Refresh
+control explicitly rebuilds the selected draft or published preview. This
+reduces repeat load time; the first preview build and explicit refresh still
+depend on project size.
 
 Continue with real Pages and D1 verification and the clean graphical Ubuntu
 package checks below. Those external and release checks remain separate from
