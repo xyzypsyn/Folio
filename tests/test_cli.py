@@ -308,7 +308,7 @@ output = "build"
         self.assertEqual(result, 0)
         build_site.assert_called_once_with(root)
 
-    def test_cli_delete_requires_confirmation_removes_post_and_rebuilds(self) -> None:
+    def test_cli_delete_requires_confirmation_removes_post_without_building(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = create_authored_post(
@@ -323,7 +323,7 @@ output = "build"
             with (
                 patch("src.cli.select_author_project", return_value=root),
                 patch("src.cli.workspace_state_path"),
-                patch("src.cli.build", return_value=(0, 0)) as build_site,
+                patch("src.cli.build") as build_site,
                 redirect_stdout(output),
             ):
                 result = author_main(
@@ -332,8 +332,41 @@ output = "build"
 
         self.assertEqual(result, 0)
         self.assertFalse(source.exists())
-        self.assertIn("Deleted 'delete-from-cli'", output.getvalue())
-        build_site.assert_called_once_with(root)
+        self.assertIn("Run `folio build` to update published output", output.getvalue())
+        build_site.assert_not_called()
+
+    def test_cli_empty_site_requires_confirmation_and_passes_keep_data(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output = StringIO()
+            with (
+                patch("src.cli.select_author_project", return_value=root),
+                patch("src.cli.workspace_state_path"),
+                patch(
+                    "src.cli.clear_site",
+                    return_value={"output": str(root / "build"), "kept_data": True},
+                ) as clear,
+                redirect_stdout(output),
+            ):
+                result = author_main(
+                    [
+                        "empty-site",
+                        "--keep-data",
+                        "--message",
+                        "Temporarily offline",
+                        "--yes",
+                        "--project-dir",
+                        str(root),
+                    ]
+                )
+
+        self.assertEqual(result, 0)
+        clear.assert_called_once_with(
+            root,
+            keep_data=True,
+            message="Temporarily offline",
+        )
+        self.assertIn("Source posts, media, and revisions were kept", output.getvalue())
 
     def test_author_list_filters_posts_and_preview_includes_drafts(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

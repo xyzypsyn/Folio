@@ -97,6 +97,11 @@ starting a blank post. The sidebar has **New post**, and an edited post has a
 Published post headers keep the date and UTC time aligned to the right of the
 title, including on narrow windows.
 Settings now has a monospace font option for the generated blog and previews.
+Settings can enable `z.xml`, a static RSS feed of published post links with
+optional summaries; it has no media enclosures and omits drafts.
+Settings can also replace the published output with an empty index and
+optional message, with an explicit choice to retain or delete source posts,
+media, and revision history. The CLI offers the same confirmed action.
 Audio titles are optional, and an image gallery can accumulate files from
 successive picker selections. The GTK shell already persists maximized state
 and window dimensions; restoring a window position is not portable across

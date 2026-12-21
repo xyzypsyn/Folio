@@ -101,8 +101,8 @@
           actionMessage,
           "success",
           nowPublished
-            ? `Published and updated ${display}/index.html (${result.published} published, ${result.drafts} draft(s)).`
-            : `Reverted to draft and updated ${display}/index.html (${result.published} published, ${result.drafts} draft(s)).`,
+            ? `Marked Published in the project. Build ${display}/ to update the site; nothing was deployed.`
+            : `Reverted to draft in the project. Build ${display}/ to update the site; nothing was deployed.`,
         );
       } catch (error) {
         statusButton.textContent = previousLabel;

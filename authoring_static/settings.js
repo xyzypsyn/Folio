@@ -10,6 +10,10 @@
   const logoButton = document.querySelector("#choose-site-logo");
   const logoInput = document.querySelector("#site-logo");
   const logoSelection = document.querySelector("#site-logo-selection");
+  const emptySiteButton = document.querySelector("#empty-site-button");
+  const emptySiteKeepData = document.querySelector("#empty-site-keep-data");
+  const emptySiteMessage = document.querySelector("#empty-site-message");
+  const emptySiteStatus = document.querySelector("#empty-site-status");
 
   logoButton.addEventListener("click", () => logoInput.click());
   logoInput.addEventListener("change", () => {
@@ -26,6 +30,45 @@
       delete message.dataset.state;
     }
   }
+
+  function setEmptySiteStatus(state, text) {
+    emptySiteStatus.textContent = text;
+    if (state) emptySiteStatus.dataset.state = state;
+    else delete emptySiteStatus.dataset.state;
+  }
+
+  emptySiteButton.addEventListener("click", async () => {
+    const keepData = emptySiteKeepData.checked;
+    const consequences = keepData
+      ? "This replaces the local published build with an empty index and keeps posts, media, and revisions in this project."
+      : "This deletes all source posts, media, and their revision history, then replaces the local published build with an empty index. Site settings and branding remain.";
+    const messageText = emptySiteMessage.value.trim();
+    const messageLine = messageText ? ` The empty index will display: “${messageText}”.` : "";
+    if (!window.confirm(`${consequences}${messageLine} The live Cloudflare site will not change until you deploy. Continue?`)) return;
+
+    const data = new FormData();
+    data.append("csrf_token", form.elements.csrf_token.value);
+    data.append("confirm", "yes");
+    data.append("keep_data", keepData ? "yes" : "no");
+    data.append("message", emptySiteMessage.value);
+    emptySiteButton.disabled = true;
+    setEmptySiteStatus("busy", "Building the empty site…");
+    try {
+      const response = await fetch("/api/site/empty", { method: "POST", body: data });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to clear the site.");
+      setEmptySiteStatus(
+        "success",
+        result.kept_data
+          ? `Built an empty index in ${result.output}. Project content was kept. Nothing was deployed.`
+          : `Built an empty index in ${result.output}. Posts, media, and revisions were deleted. Nothing was deployed.`,
+      );
+    } catch (error) {
+      setEmptySiteStatus("error", error.message || "Unable to clear the site.");
+    } finally {
+      emptySiteButton.disabled = false;
+    }
+  });
 
   function updateDeploymentFields() {
     pagesProject.required = pagesEnabled.checked;

@@ -7,6 +7,7 @@
     <meta name="description" content="{{ site.description | default(site.title) }}">
     <link rel="stylesheet" href="./z.css">
     <link rel="stylesheet" href="./site-overrides.css">
+    {% if rss_enabled %}<link rel="alternate" type="application/rss+xml" title="{{ site.title|e }} RSS" href="./z.xml">{% endif %}
     {% if has_logo %}<link rel="icon" href="./favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="./favicon.png">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">{% endif %}
@@ -15,6 +16,7 @@
   <body>
     <header class="site-header">
       <a class="site-title" href="./">{{ site.title }}</a>
+      {% if rss_enabled %}<a class="site-rss-link" href="./z.xml" aria-label="RSS feed">RSS</a>{% endif %}
       {% if show_submit_link %}<a class="site-submit-link" href="./submit.html">Submit</a>{% endif %}
       {% if site.email or site.phone %}
       <nav class="site-contact" aria-label="Contact">
@@ -38,6 +40,7 @@
     <p class="archive-navigation"><a href="./">← Latest posts</a></p>
     {% endif %}
     <main id="post-list" class="post-list" aria-label="Posts">
+      {% if empty_message %}<p class="empty-site-message">{{ empty_message|e }}</p>{% endif %}
       {% for post in posts %}
       {% include "_post.html.jinja" %}
       {% endfor %}

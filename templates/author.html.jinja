@@ -151,7 +151,7 @@
               </select>
               {% endif %}
               <p id="status-help" class="hint">
-                Published posts are written into <code>{{ output_dir_display }}/index.html</code> and included when Wrangler deploys.
+                This post will be marked Published in the project and included in the next build of <code>{{ output_dir_display }}/</code>. Nothing is deployed.
               </p>
             </div>
 
@@ -186,7 +186,7 @@
             <div class="save-bar">
               {% if not stream_item %}
               <button id="save-button" data-save-post class="primary{% if not stream_item %} full-width{% endif %}" type="submit">
-                {% if editing %}Save changes and build preview{% else %}Publish &amp; update index.html{% endif %}
+                {% if editing %}Save changes{% elif initial_post and initial_post.status == 'published' %}Publish post{% else %}Save draft{% endif %}
               </button>
               {% endif %}
               <div id="save-progress" class="save-progress" hidden>
@@ -207,14 +207,16 @@
           <section class="panel-card publish-card" aria-labelledby="output-deploy-heading">
             <h2 id="output-deploy-heading">Output directory &amp; Wrangler</h2>
             <p class="hint">
-              Published posts compile into <code>{{ output_dir_display }}/index.html</code> and
+              Build writes published posts into <code>{{ output_dir_display }}/index.html</code> and
               <code>{{ output_dir_display }}/vv/</code> for Cloudflare Pages.
             </p>
 
             <div class="output-summary-box" id="output-summary-box">
               <p id="output-status-summary" class="output-summary-text" role="status" aria-live="polite">
-                {% if index_exists %}
-                <code>{{ output_dir_display }}/index.html</code> ready — {{ published_count }} published post(s), {{ draft_count }} draft(s), {{ output_file_count }} output file(s).
+                {% if index_exists and not output_stale %}
+                <code>{{ output_dir_display }}/index.html</code> up to date — {{ published_count }} published post(s), {{ draft_count }} draft(s), {{ output_file_count }} output file(s).
+                {% elif index_exists %}
+                <code>{{ output_dir_display }}/index.html</code> needs a build — {{ published_count }} published post(s), {{ draft_count }} draft(s), {{ output_file_count }} output file(s).
                 {% else %}
                 <code>{{ output_dir_display }}/index.html</code> has not been built yet ({{ published_count }} published post(s), {{ draft_count }} draft(s)).
                 {% endif %}
@@ -248,7 +250,7 @@
                 data-project-name="{{ pages_project_name }}"
                 data-branch="{{ pages_branch }}"
                 data-output-display="{{ output_dir_display }}"
-              >Deploy to Cloudflare Pages</button>
+              >Publish, build &amp; deploy</button>
               {% else %}
               <p class="hint">
                 Connect your Wrangler Pages project and production branch in
@@ -325,9 +327,9 @@
 
     <dialog id="deploy-dialog" class="confirm-dialog" aria-labelledby="deploy-dialog-title">
       <div class="dialog-body">
-        <h2 id="deploy-dialog-title">Deploy to Cloudflare Pages?</h2>
+        <h2 id="deploy-dialog-title">Publish, build &amp; deploy?</h2>
         <p id="deploy-dialog-summary">
-          Folio will rebuild and validate <code>{{ output_dir_display }}/index.html</code> and upload only the published output directory via Wrangler. Drafts are excluded.
+          Folio will build posts already marked Published and upload the resulting <code>{{ output_dir_display }}/</code> output via Wrangler. Draft posts stay drafts and are excluded. This does not change any post’s status.
         </p>
         <dl class="dialog-details">
           <div>

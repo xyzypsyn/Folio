@@ -2,6 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from src.builder import build
@@ -24,6 +25,7 @@ class BuilderTests(unittest.TestCase):
                 """[site]
 title = "Test journal"
 language = "en"
+rss_enabled = true
 email = "hello@example.test"
 phone = "+1 555 010 1234"
 
@@ -149,6 +151,8 @@ Draft details.
             earlier_position = output.index('id="2026-12-15-earlier-entry"')
             self.assertLess(newest_position, earlier_position)
             self.assertIn('class="post-header"', output)
+            self.assertIn('rel="alternate" type="application/rss+xml"', output)
+            self.assertIn('class="site-rss-link" href="./z.xml"', output)
             self.assertIn('class="post-header"', output[earlier_position:])
             site_styles = (root / "build/z.css").read_text(encoding="utf-8")
             self.assertIn("grid-template-columns: minmax(0, 1fr) auto", site_styles)
@@ -199,6 +203,8 @@ Draft details.
             site_script = (root / "build/z.js").read_text(encoding="utf-8")
             self.assertIn('document.addEventListener("ended"', site_script)
             self.assertIn("next.play()", site_script)
+            self.assertIn("Math.max(viewport.clientWidth - renderedWidth", site_script)
+            self.assertIn("Math.max(viewport.clientHeight - renderedHeight", site_script)
             self.assertTrue((root / "functions/api/submit.js").is_file())
             self.assertIn('class="lightbox-zoom"', output)
             self.assertNotIn('class="lightbox-open-original"', output)
@@ -220,6 +226,19 @@ Draft details.
             self.assertTrue((root / "build/vv/00001.png").is_file())
             self.assertTrue((root / "build/vv/00002.mp3").is_file())
             self.assertTrue((root / "build/z.js").is_file())
+            feed_path = root / "build/z.xml"
+            feed = ET.parse(feed_path).getroot()
+            feed_items = feed.findall("./channel/item")
+            self.assertEqual(len(feed_items), 2)
+            self.assertEqual(
+                [item.findtext("guid") for item in feed_items],
+                ["folio:post:complete-entry", "folio:post:earlier-entry"],
+            )
+            self.assertNotIn("unpublished-draft", feed_path.read_text(encoding="utf-8"))
+            self.assertIn(
+                'class="site-rss-link" href="./z.xml"',
+                (root / "build/submit.html").read_text(encoding="utf-8"),
+            )
             self.assertFalse((root / ".author-preview").exists())
 
             self.assertEqual(build(root, include_drafts=True), (2, 1))
@@ -228,6 +247,12 @@ Draft details.
             )
             self.assertIn("unpublished-draft", preview)
             self.assertIn("Draft preview only", preview)
+            preview_feed = ET.parse(root / ".author-preview/z.xml").getroot()
+            self.assertEqual(len(preview_feed.findall("./channel/item")), 2)
+            self.assertNotIn(
+                "unpublished-draft",
+                (root / ".author-preview/z.xml").read_text(encoding="utf-8"),
+            )
             self.assertNotIn("unpublished-draft", output)
 
             first_build = {

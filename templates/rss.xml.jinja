@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>{{ site.title|e }}</title>
+    <link>./</link>
+    <description>{{ site.description|default(site.title)|e }}</description>
+    {% for post in posts %}
+    <item>
+      <title>{{ (post.title or post.timestamp.strftime("%b %d, %Y %H:%M UTC"))|e }}</title>
+      <link>./#{{ post.date.isoformat() }}-{{ post.slug }}</link>
+      <guid isPermaLink="false">folio:post:{{ post.slug }}</guid>
+      <pubDate>{{ post.timestamp|rss_date|e }}</pubDate>
+      {% if post.summary %}<description>{{ post.summary|e }}</description>{% endif %}
+    </item>
+    {% endfor %}
+  </channel>
+</rss>

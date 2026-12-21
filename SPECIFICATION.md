@@ -175,6 +175,19 @@ replacing the existing output. The output path is set in `config.toml` as
 `[paths].output` and defaults to `build/`.
 `python generator.py clean` removes generated output.
 
+The explicit `folio empty-site --yes` action atomically replaces the published
+output with an empty index and can show an optional escaped message. By
+default, it removes source posts, media, and post history after the empty build
+succeeds; `--keep-data` preserves those files. Site settings and branding stay
+in place, and media ID allocation history remains reserved. This action does
+not deploy to Cloudflare Pages.
+
+The optional `site.rss_enabled` setting generates `z.xml` with links, titles,
+publication dates, and optional summaries for published posts. The generated
+site header links to the feed beside the site title. Draft-inclusive local
+previews still list only published posts in the feed. RSS entries do not
+include media enclosures.
+
 ## Generated HTML and visual structure
 
 Every post uses the same structure:

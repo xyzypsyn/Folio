@@ -64,6 +64,15 @@ button:focus-visible,
   text-decoration: none;
 }
 
+.site-rss-link {
+  color: CanvasText;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-rss-link:hover { text-decoration: underline; }
+
 .site-submit-link {
   font-weight: 600;
 }
@@ -227,6 +236,12 @@ a.site-social-link:hover .site-social-text { text-decoration: underline; }
 .post-list {
   display: grid;
   gap: 0.9rem;
+}
+
+.empty-site-message {
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-wrap;
 }
 
 .post {

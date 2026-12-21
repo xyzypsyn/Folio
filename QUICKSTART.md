@@ -42,16 +42,19 @@ desktop window. The older native GTK editor is available for evaluation with
 
 Use **Settings** in Folio to set the site title shown in the generated page
 header and browser tab, and optional email and phone links shown in the top
-bar. Settings also lets you choose the build output folder, dark mode, and
-optional Cloudflare Pages deployment details. Changes are saved to the selected
-site's `config.toml`; site appearance changes apply on the next build.
+bar. Settings also lets you choose the build output folder, dark mode, RSS
+output, and optional Cloudflare Pages deployment details. Changes are saved to
+the selected site's `config.toml`; site appearance changes apply on the next
+build.
 
 In the editor, create an entry and add text or media. Keep its status as
 **Draft** while composing; drafts appear in the local preview but are excluded
 from the published build. Set the status to **Published** when it should appear
-on the public site. Saving refreshes the build and local preview.
+in the next published build. Saving refreshes the local preview but does not
+build or deploy the published output.
 
-Use **Build published site** to rebuild without deploying. To deploy, configure
-Wrangler and the Pages project in Settings, then choose **Deploy to Cloudflare
-Pages** and confirm. See the [User Guide](USER_GUIDE.md) for detailed setup and
-usage.
+Use **Build published site** to generate output without deploying. To deploy,
+configure Wrangler and the Pages project in Settings, then choose **Publish,
+build & deploy** on Preview, Build & Deploy and confirm. This builds posts
+already marked Published; it does not change post statuses. See the [User
+Guide](USER_GUIDE.md) for detailed setup and usage.

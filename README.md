@@ -86,9 +86,15 @@ reviewed or restored through the editor or CLI.
 ```
 
 Other commands include `add-post`, `export`, `edit`, `history`, `restore`,
-`delete`, `clean`, and `deploy`. Deleting a post requires explicit
-confirmation. Deployment is supported for Cloudflare Pages when Wrangler and
-the project settings are configured.
+`delete`, `clean`, `empty-site`, and `deploy`. Deletion and empty-site actions
+require explicit confirmation. Deployment is supported for Cloudflare Pages
+when Wrangler and the project settings are configured.
+
+There is no separate `publish` or settings command. Change a post's `status`
+through `export` and `edit`, then use `build` to update published output.
+`deploy` builds posts already marked Published and uploads them; it does not
+change post statuses. RSS can be enabled by setting `rss_enabled = true` in
+the project's `[site]` section in `config.toml`.
 
 ## Guides
 

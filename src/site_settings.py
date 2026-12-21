@@ -88,6 +88,9 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     show_submit_link = site.get("show_submit_link", False)
     if not isinstance(show_submit_link, bool):
         raise SourceError("config.toml: site.show_submit_link must be a boolean")
+    rss_enabled = site.get("rss_enabled", False)
+    if not isinstance(rss_enabled, bool):
+        raise SourceError("config.toml: site.rss_enabled must be a boolean")
     if not isinstance(paths, dict):
         raise SourceError("config.toml: project requires a [paths] table")
     if not isinstance(deploy, dict):
@@ -111,6 +114,7 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "dark_mode": dark_mode,
         "monospace_font": monospace_font,
         "show_submit_link": show_submit_link,
+        "rss_enabled": rss_enabled,
         "has_logo": (project_root / LOGO_SOURCE).is_file(),
         "submissions_database": submission_database(project_root),
     }
@@ -143,6 +147,7 @@ def save_project_settings(
     dark_mode: bool | None = None,
     monospace_font: bool | None = None,
     show_submit_link: bool | None = None,
+    rss_enabled: bool | None = None,
     submissions_database: str | None = None,
 ) -> dict[str, Any]:
     root = project_root.resolve()
@@ -232,6 +237,12 @@ def save_project_settings(
         if not isinstance(site_table, Table):
             raise SourceError("config.toml: project requires a [site] table")
         site_table["show_submit_link"] = bool(show_submit_link)
+
+    if rss_enabled is not None:
+        site_table = document.get("site")
+        if not isinstance(site_table, Table):
+            raise SourceError("config.toml: project requires a [site] table")
+        site_table["rss_enabled"] = bool(rss_enabled)
 
     if site_title is not None:
         site_table = document.get("site")

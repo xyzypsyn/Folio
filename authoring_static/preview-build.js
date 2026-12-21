@@ -56,7 +56,7 @@
       const response = await fetch("/api/build", { method: "POST", body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Build failed.");
-      summary.textContent = `${result.output_display}/index.html is ready — ${result.published} published post(s), ${result.drafts} draft(s).`;
+      summary.textContent = `${result.output_display}/index.html is up to date — ${result.published} published post(s), ${result.drafts} draft(s).`;
       status(buildStatus, "success", `Built published site to ${result.output}.`);
       if (mode === "published") showMode("published");
     } catch (error) {
@@ -97,7 +97,7 @@
     button.disabled = true;
     if (cancelDeployButton) cancelDeployButton.disabled = true;
     if (deployButton) deployButton.disabled = true;
-    status(deployStatus, "busy", "Building and deploying the published site…");
+    status(deployStatus, "busy", "Publishing the marked posts, building the site, and deploying…");
     deployDetails.hidden = false;
     deployOutput.textContent = "";
     deployProgress.removeAttribute("value");

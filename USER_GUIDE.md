@@ -105,14 +105,21 @@ your blog. Use `folio --setup` to choose or initialize another site.
 Open **Settings** from the Folio navigation. The page shows the current site
 directory, lets you choose the generated output directory, and can enable
 Cloudflare Pages deployment. Under **Blog appearance**, choose dark mode and a
-system monospace font for generated pages and previews. Choose **Load Pages
+system monospace font for generated pages and previews. You can also enable an
+RSS feed at `z.xml`; it lists links to published posts, with titles, dates, and
+optional summaries. It does not include draft posts or media downloads. Choose **Load Pages
 projects from Wrangler** to populate the project selector and production
 branch from your Wrangler account. Saving writes these site-specific settings
 to the site's `config.toml`; Cloudflare credentials are not stored there.
+There is no CLI settings editor. To enable RSS from a terminal, set
+`rss_enabled = true` in the existing `[site]` section of `config.toml`; CLI
+builds then generate `z.xml`. Other settings can likewise be edited in that
+file, or changed in Folio Settings.
 
 Wrangler must be installed and logged in for project listing and deployment.
-The settings page only lists project names and branches. The separate Deploy
-button remains explicit and confirms before uploading. If the list is empty or
+The settings page only lists project names and branches. **Publish, build &
+deploy** is available on Preview, Build & Deploy when Pages is configured; it
+confirms before building and uploading posts already marked Published. If the list is empty or
 fails, run `wrangler whoami` and `wrangler pages project list --json` in the
 terminal used to launch Folio. Run `wrangler login` if `whoami` reports that
 Wrangler is not authenticated. If Wrangler works in your terminal but not in
@@ -145,10 +152,10 @@ project's `.author-history/` directory until the post is deleted or you remove
 that history yourself; include this directory in project backups.
 
 The **Delete post** button on the Browse page permanently removes that post,
-its media assets, and its saved revisions after confirmation. The published
-site is rebuilt after deletion. The CLI equivalent is
-`.venv/bin/folio --project-dir "$HOME/blogs/f21p" delete my-post --yes`.
-Deleted media IDs remain reserved and are not reused.
+its media assets, and its saved revisions after confirmation. It does not
+rewrite published output; run **Build published site** when ready. The CLI
+equivalent is `.venv/bin/folio --project-dir "$HOME/blogs/f21p" delete my-post
+--yes`. Deleted media IDs remain reserved and are not reused.
 
 Text items support Markdown and show typed HTML tags literally on the site.
 The browser editor's **HTML code** item renders sanitized markup; formatted
@@ -216,6 +223,41 @@ new files to import. See `.venv/bin/folio --help` and
 `.venv/bin/folio edit --help` for command options.
 
 ## Build and deploy
+
+Saving a post or changing its status updates the project and local draft
+preview. **Published** controls which posts the next build includes. Choose
+**Build published site** to write the deployable output directory. The
+published output preview shows the last build and never rebuilds by itself.
+With Pages configured, **Publish, build & deploy** asks for confirmation, then
+builds posts already marked Published and uploads that output. It does not
+change any post's status; drafts stay drafts and are excluded.
+
+### Clear the published site
+
+In **Settings → Clear site content**, enter an optional message and choose
+whether to keep project content. Folio builds an empty `index.html` and
+replaces the generated output. This does not change Cloudflare until you
+deploy. By default, Folio deletes source posts, media, and revision history
+after the empty build succeeds; settings and site branding remain. Turn on
+**Keep posts, media, and revision history** to retain editable source data.
+Back up the project folder manually first if you may need a separate archive.
+
+The CLI provides the same action and requires confirmation:
+
+```bash
+folio --project-dir /path/to/site empty-site --yes
+folio --project-dir /path/to/site empty-site --yes --keep-data --message "Back soon"
+```
+
+Without `--keep-data`, the CLI deletes source content after building the empty
+site successfully. The optional message is HTML-escaped before it appears on
+the generated index. Clearing the site never deploys automatically.
+To retire the Cloudflare Pages project itself instead, delete it in the
+dashboard under **Workers & Pages → project → Settings → General → Delete
+project**. Cloudflare says this permanently deletes the project and its
+deployments; remove the custom-domain CNAME first if the project uses one.
+[Cloudflare's project deletion instructions](https://developers.cloudflare.com/pages/get-started/git-integration/#delete-a-project)
+cover that separate operation.
 
 ### Site logo and icon
 
@@ -290,12 +332,11 @@ another relative or absolute directory if desired. Drafts are excluded. The
 build validates posts and media before replacing output, so a failed build
 leaves the existing output unchanged.
 
-Saving in the browser builds the deployable published site and the
-draft-inclusive local preview. The **Browse existing posts** page provides an
-overview with search, filters, preview links, and edit links. The generator
-rebuilds the whole static output on save; this project renders all entries into
-one `index.html`, so a full rebuild keeps ordering and media references
-consistent.
+Saving in the browser updates the source post and refreshes the draft-inclusive
+local preview. It does not build or deploy the published output. The **Browse
+existing posts** page provides an overview with search, filters, preview links,
+and edit links. Build separately to update the deployable output; a full build
+keeps ordering and media references consistent.
 
 On the Folio page, **Build and open published site** rebuilds the configured
 output directory and opens `index.html` in a new browser window. It uses a
@@ -304,7 +345,8 @@ Python HTTP server bound to `127.0.0.1`; drafts are excluded.
 That preview is also served only on `127.0.0.1` and is never deployed.
 Use **Build published site** when you want to rebuild without opening a
 browser. It is available on both the Folio and Browse existing posts pages;
-building never deploys automatically.
+building never deploys automatically. The CLI equivalents are `folio preview`
+for a draft-inclusive preview and `folio build` for published output.
 
 ### Enable Wrangler deployment from Folio
 
@@ -348,11 +390,11 @@ The Pages project is a Direct Upload project; Cloudflare does not permit
 switching it to Git integration later. Submissions via D1 require separate
 database and binding setup.
 
-After saving a post, review the preview and click **Deploy to Cloudflare
-Pages**. Folio asks for confirmation, rebuilds and validates the published
-output, then runs Wrangler to upload only the configured output directory.
-Drafts are excluded. Deployment never happens automatically on save. You can
-also run the explicit CLI command:
+After saving a post, review the preview and click **Publish, build & deploy**.
+Folio asks for confirmation, builds posts already marked Published, then runs
+Wrangler to upload only the configured output directory. Drafts stay drafts
+and are excluded. Deployment never happens automatically on save. You can also
+run the explicit CLI command:
 
 ```bash
 "$HOME/apps/f21-author/.venv/bin/folio" --project-dir "$HOME/blogs/f21p" deploy

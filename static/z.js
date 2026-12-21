@@ -148,8 +148,8 @@
       offsetY = (viewport.clientHeight - renderedHeight) / 2;
       positioned = true;
     }
-    offsetX = Math.max((viewport.clientWidth - renderedWidth) / 2, Math.min(0, offsetX));
-    offsetY = Math.max((viewport.clientHeight - renderedHeight) / 2, Math.min(0, offsetY));
+    offsetX = Math.max(viewport.clientWidth - renderedWidth, Math.min(0, offsetX));
+    offsetY = Math.max(viewport.clientHeight - renderedHeight, Math.min(0, offsetY));
     image.style.width = `${renderedWidth}px`;
     image.style.height = `${renderedHeight}px`;
     image.style.transform = `translate(${offsetX}px, ${offsetY}px)`;

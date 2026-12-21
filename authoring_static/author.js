@@ -96,7 +96,7 @@
     const isPublished = postStatus.value === "published";
     if (statusHelp) {
       statusHelp.textContent = isPublished
-        ? `Published posts are written into ${outputDisplay}/index.html and included when Wrangler deploys.`
+        ? `This post is marked Published and will be included the next time you build ${outputDisplay}/. Nothing is deployed.`
         : `Drafts appear in local preview only and are excluded from ${outputDisplay}/index.html.`;
     }
     let saveLabel;
@@ -105,13 +105,9 @@
         ? (isEditing ? "Save post" : "Publish post")
         : "Save draft";
     } else if (isEditing) {
-      saveLabel = isPublished
-        ? "Save changes & update index.html"
-        : "Save draft & update preview";
+      saveLabel = "Save changes";
     } else {
-      saveLabel = isPublished
-        ? "Publish & update index.html"
-        : "Save draft & update preview";
+      saveLabel = isPublished ? "Publish post" : "Save draft";
     }
     saveButtons.forEach((button) => { button.textContent = saveLabel; });
     streamStatusActions.forEach((button) => {
@@ -134,8 +130,10 @@
       typeof drafts === "number" &&
       typeof fileCount === "number"
     ) {
-      outputSummaryEl.textContent = indexExists
-        ? `${display}/index.html ready — ${published} published post(s), ${drafts} draft(s), ${fileCount} output file(s).`
+      outputSummaryEl.textContent = indexExists && !summary.output_stale
+        ? `${display}/index.html up to date — ${published} published post(s), ${drafts} draft(s), ${fileCount} output file(s).`
+        : indexExists
+          ? `${display}/index.html needs a build — ${published} published post(s), ${drafts} draft(s), ${fileCount} output file(s).`
         : `${display}/index.html has not been built yet (${published} published post(s), ${drafts} draft(s)).`;
     }
   }
@@ -155,8 +153,8 @@
     if (previewFrame) previewFrame.src = targetUrl;
     if (previewMessage) {
       previewMessage.textContent = isPublished
-        ? `Previewing ${outputDisplay}/index.html — the exact published output uploaded by Wrangler.`
-        : `Previewing drafts and published posts. Switch to Published index.html to inspect the exact output for Wrangler.`;
+        ? `Previewing the last built ${outputDisplay}/index.html — build again to include recent post changes.`
+        : `Previewing drafts and published posts. Build the published output separately when it is ready.`;
     }
   }
 
@@ -1024,10 +1022,8 @@
     const isEditing = Boolean(form.dataset.editSlug);
     const currentlyPublished = postStatus.value === "published";
     const consequence = currentlyPublished
-      ? (isEditing
-          ? "This removes the post from the published site while keeping it in local previews."
-          : "The post will be excluded from the published site and kept in local previews.")
-      : "This adds the post to the published site build. It will not deploy the site.";
+      ? "The post will be marked Draft in the project and remain in local previews. Build the site separately to update its output."
+      : "The post will be marked Published in the project and included in the next build. It will not update output or deploy yet.";
     if (!window.confirm(`${consequence} Continue?`)) return;
     postStatus.value = currentlyPublished ? "draft" : "published";
     postStatus.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1096,8 +1092,8 @@
           themeStatus,
           "success",
           result.dark_mode
-            ? `Blog dark mode enabled. Updated ${result.output_display || outputDisplay}/index.html and preview.`
-            : `Blog dark mode disabled (light mode). Updated ${result.output_display || outputDisplay}/index.html and preview.`,
+            ? `Blog dark mode enabled. The local preview is updated; build ${result.output_display || outputDisplay}/ to update published output.`
+            : `Blog dark mode disabled (light mode). The local preview is updated; build ${result.output_display || outputDisplay}/ to update published output.`,
         );
       } catch (error) {
         darkModeToggle.checked = !enabled;
@@ -1157,7 +1153,7 @@
       }
       if (
         window.confirm(
-          `Deploy the published build in ${outputDisplay}/ to Cloudflare Pages project ${projectName} on branch ${branch}? Drafts are excluded.`,
+          `Publish, build, and deploy posts already marked Published from ${outputDisplay}/ to Cloudflare Pages project ${projectName} on branch ${branch}? Drafts stay drafts and are excluded.`,
         )
       ) {
         runWranglerDeploy();
@@ -1531,14 +1527,12 @@
     if (saveProgressLabel) {
       saveProgressLabel.textContent = hasUploads
         ? "Preparing media upload…"
-        : "Saving post and rebuilding published and draft previews…";
+        : "Saving post and refreshing local preview…";
     }
     setBanner(
       statusMessage,
       "busy",
-      form.elements.status.value === "published"
-        ? `Saving post and updating ${outputDisplay}/index.html…`
-        : "Saving draft and refreshing local preview…",
+      "Saving post and refreshing local preview…",
     );
 
     try {
@@ -1559,8 +1553,8 @@
           if (saveProgressBar) saveProgressBar.removeAttribute("value");
           if (saveProgressLabel) {
             saveProgressLabel.textContent = hasUploads
-              ? "Upload complete; processing images and rebuilding published and draft previews…"
-              : "Saving post and rebuilding published and draft previews…";
+              ? "Upload complete; processing images and refreshing local preview…"
+              : "Saving post and refreshing local preview…";
           }
         });
         request.addEventListener("load", () => {
@@ -1594,19 +1588,11 @@
       isDirty = false;
       notifyStreamParent(true);
 
-      if (result.build_error) {
-        setBanner(
-          statusMessage,
-          "error",
-          `Post saved to ${result.post}, but the site build failed: ${result.build_error}`,
-        );
-        return;
-      }
       if (result.preview_error) {
         setBanner(
           statusMessage,
           "error",
-          `Post saved and deployable site built, but the draft-inclusive preview failed: ${result.preview_error}`,
+          `Post saved, but refreshing the draft-inclusive preview failed: ${result.preview_error}`,
         );
         return;
       }
@@ -1617,11 +1603,11 @@
         statusMessage,
         "success",
         savedPublished
-          ? `Saved ${result.post} and updated ${result.output_display || outputDisplay}/index.html (${result.published} published, ${result.drafts} draft(s)).`
-          : `Saved draft ${result.post} to local preview (${result.published} published in ${result.output_display || outputDisplay}/index.html, ${result.drafts} draft(s)).`,
+          ? `Saved ${result.post} as Published in the project. Build ${result.output_display || outputDisplay}/ to update the published site; nothing was deployed.`
+          : `Saved draft ${result.post} to local preview (${result.drafts} draft(s)); it remains excluded from the published build.`,
       );
 
-      setPreviewMode(savedPublished ? "published" : "draft", true);
+      setPreviewMode("draft", true);
     } catch (error) {
       setBanner(statusMessage, "error", error.message || "Unable to save post.");
     } finally {

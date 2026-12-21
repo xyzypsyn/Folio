@@ -17,6 +17,64 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class WebAuthoringTests(unittest.TestCase):
+    def test_settings_can_confirm_empty_site_action_with_data_retention(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "content/posts").mkdir(parents=True)
+            (root / "content/media/vv").mkdir(parents=True)
+            (root / "content/media/manifest.json").write_text(
+                '{"assets": [], "last_allocated_id": 0}', encoding="utf-8"
+            )
+            (root / "config.toml").write_text(
+                '[site]\ntitle = "Test site"\nlanguage = "en"\n'
+                '[paths]\nposts = "content/posts"\nmedia = "content/media/vv"\n'
+                'media_manifest = "content/media/manifest.json"\n'
+                'templates = "templates"\nstatic = "static"\noutput = "build"\n',
+                encoding="utf-8",
+            )
+            app = create_app(root)
+            app.testing = True
+            client = app.test_client()
+            page = client.get("/settings?desktop=1")
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(b"Keep posts, media, and revision history", page.data)
+            self.assertIn(b"Optional message on the empty index", page.data)
+            with client.session_transaction() as session:
+                csrf = session["csrf_token"]
+
+            unconfirmed = client.post(
+                "/api/site/empty",
+                data={"csrf_token": csrf, "keep_data": "yes"},
+            )
+            self.assertEqual(unconfirmed.status_code, 400)
+
+            with patch(
+                "src.webapp.clear_site",
+                return_value={
+                    "published": 0,
+                    "drafts": 0,
+                    "output": str(root / "build"),
+                    "kept_data": True,
+                },
+            ) as clear:
+                response = client.post(
+                    "/api/site/empty",
+                    data={
+                        "csrf_token": csrf,
+                        "confirm": "yes",
+                        "keep_data": "yes",
+                        "message": "Back soon",
+                    },
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json["cleared"])
+            clear.assert_called_once_with(
+                root.resolve(),
+                keep_data=True,
+                message="Back soon",
+            )
+
     def test_desktop_stream_pages_posts_and_saves_independent_edits(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -99,6 +157,9 @@ class WebAuthoringTests(unittest.TestCase):
 
             self.assertEqual(get_post_record(root, "stream-17")["title"], "Newest edited independently")
             self.assertEqual(get_post_record(root, "stream-16")["title"], "Draft edited independently")
+            with client.session_transaction() as session:
+                csrf = session["csrf_token"]
+            client.post("/api/build", data={"csrf_token": csrf})
             published = (root / "build/index.html").read_text(encoding="utf-8")
             draft_preview = (root / ".author-preview/index.html").read_text(encoding="utf-8")
             self.assertIn("Newest edited independently", published)
@@ -241,6 +302,7 @@ branch = "main"
             self.assertIn(b"Load Pages projects from Wrangler", settings_page.data)
             self.assertIn(b"Create Pages project", settings_page.data)
             self.assertIn(b"Use a monospace font for the blog", settings_page.data)
+            self.assertIn(b"Publish RSS feed (z.xml)", settings_page.data)
             css_response = client.get("/authoring-static/author.css")
             self.assertEqual(css_response.status_code, 200)
             css_response.close()
@@ -342,8 +404,8 @@ branch = "main"
 
             self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
             self.assertEqual(response.json["output_display"], "build")
-            self.assertTrue(response.json["index_exists"])
-            self.assertGreaterEqual(response.json["output_file_count"], 2)
+            self.assertFalse(response.json["index_exists"])
+            self.assertTrue(response.json["output_stale"])
             preview_response = client.get("/preview/")
             self.assertEqual(preview_response.status_code, 200)
             self.assertIn(
@@ -351,6 +413,10 @@ branch = "main"
                 preview_response.headers["Content-Security-Policy"],
             )
             preview_response.close()
+            published_preview_response = client.get("/published-preview/")
+            self.assertEqual(published_preview_response.status_code, 404)
+            built = client.post("/api/build", data={"csrf_token": csrf_token})
+            self.assertEqual(built.status_code, 200, built.get_data(as_text=True))
             published_preview_response = client.get("/published-preview/")
             self.assertEqual(published_preview_response.status_code, 200)
             self.assertIn(b"Purple square", published_preview_response.data)
@@ -441,6 +507,8 @@ branch = "main"
             )
             updated_source = next((root / "content/posts").glob("*-web-entry.txt"))
             self.assertIn("title: Edited browser entry", updated_source.read_text())
+            self.assertTrue(edit_response.json["output_stale"])
+            client.post("/api/build", data={"csrf_token": csrf_token})
             self.assertIn('alt="Updated alt"', (root / "build/index.html").read_text())
 
             history_page = client.get("/history/web-entry")
@@ -472,6 +540,7 @@ branch = "main"
             self.assertEqual(restored_response.status_code, 302)
             restored_source = next((root / "content/posts").glob("*-web-entry.txt"))
             self.assertNotIn("Edited browser entry", restored_source.read_text())
+            client.post("/api/build", data={"csrf_token": csrf_token})
             self.assertIn('alt="Purple square"', (root / "build/index.html").read_text())
             self.assertEqual(len(get_post_history(root, "web-entry")), 2)
             media_page = client.get("/media")
@@ -529,6 +598,8 @@ branch = "main"
                     "social_instagram": "@test_journal",
                     "monospace_font_submitted": "1",
                     "monospace_font": "on",
+                    "rss_enabled_submitted": "1",
+                    "rss_enabled": "on",
                     "pages_enabled": "on",
                     "project_name": "test-journal",
                     "branch": "main",
@@ -537,6 +608,7 @@ branch = "main"
             self.assertEqual(settings_response.status_code, 200)
             self.assertEqual(settings_response.json["settings"]["output"], "release")
             self.assertTrue(settings_response.json["settings"]["monospace_font"])
+            self.assertTrue(settings_response.json["settings"]["rss_enabled"])
             self.assertEqual(settings_response.json["settings"]["social_links"]["instagram"], "@test_journal")
             self.assertEqual(
                 settings_response.json["settings"]["site_title"],
@@ -630,6 +702,8 @@ branch = "main"
             self.assertEqual(publish_draft_response.json["status"], "published")
             self.assertEqual(publish_draft_response.json["published"], 2)
             self.assertEqual(publish_draft_response.json["drafts"], 0)
+            self.assertTrue(publish_draft_response.json["output_stale"])
+            client.post("/api/build", data={"csrf_token": csrf_token})
             self.assertIn(
                 "working-draft",
                 (root / "release/index.html").read_text(encoding="utf-8"),
@@ -642,6 +716,7 @@ branch = "main"
             self.assertEqual(revert_draft_response.json["status"], "draft")
             self.assertEqual(revert_draft_response.json["published"], 1)
             self.assertEqual(revert_draft_response.json["drafts"], 1)
+            client.post("/api/build", data={"csrf_token": csrf_token})
             self.assertNotIn(
                 "working-draft",
                 (root / "release/index.html").read_text(encoding="utf-8"),
@@ -752,6 +827,10 @@ branch = "main"
             )
             self.assertEqual(dark_theme_response.status_code, 200)
             self.assertTrue(dark_theme_response.json["dark_mode"])
+            self.assertTrue(dark_theme_response.json["output_stale"])
+            release_dark = (root / "release/index.html").read_text(encoding="utf-8")
+            self.assertIn('data-theme="light"', release_dark)
+            client.post("/api/build", data={"csrf_token": csrf_token})
             release_dark = (root / "release/index.html").read_text(encoding="utf-8")
             self.assertIn('data-theme="dark"', release_dark)
             dark_preview = client.get("/preview/")
@@ -766,6 +845,8 @@ branch = "main"
             )
             self.assertEqual(light_theme_response.status_code, 200)
             self.assertFalse(light_theme_response.json["dark_mode"])
+            self.assertTrue(light_theme_response.json["output_stale"])
+            client.post("/api/build", data={"csrf_token": csrf_token})
             release_light = (root / "release/index.html").read_text(encoding="utf-8")
             self.assertIn('data-theme="light"', release_light)
 

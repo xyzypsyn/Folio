@@ -4,7 +4,10 @@ import shutil
 import tempfile
 import threading
 import warnings
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from dataclasses import replace
+from email.utils import format_datetime
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -28,10 +31,18 @@ from .site_links import site_social_links
 _BUILD_LOCK = threading.RLock()
 
 
+@contextmanager
+def build_transaction():
+    """Hold the shared build lock across a multi-step site replacement."""
+    with _BUILD_LOCK:
+        yield
+
+
 MANAGED_SITE_ASSETS = (
     (Path("templates/index.html.jinja"), "template"),
     (Path("templates/submit.html.jinja"), "template"),
     (Path("templates/_post.html.jinja"), "template"),
+    (Path("templates/rss.xml.jinja"), "template"),
     (Path("templates/_social_links.html.jinja"), "template"),
     (Path("static/z.css"), "static"),
     (Path("static/z.js"), "static"),
@@ -94,6 +105,10 @@ def _prepare_image_output(source: Path, temporary_dir: Path) -> tuple[str, Path]
     else:
         return source.name, source
     return destination.name, destination
+
+
+def _rss_date(timestamp: datetime) -> str:
+    return format_datetime(timestamp.astimezone(timezone.utc), usegmt=True)
 
 
 def _sync_program_site_assets(
@@ -159,13 +174,36 @@ def _sync_program_site_assets(
         )
 
 
-def build(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int]:
+def build(
+    project_root: Path,
+    *,
+    include_drafts: bool = False,
+    empty_site: bool = False,
+    empty_message: str | None = None,
+) -> tuple[int, int]:
     """Serialize builds so concurrent desktop editors cannot clobber temp output."""
     with _BUILD_LOCK:
-        return _build_unlocked(project_root, include_drafts=include_drafts)
+        return _build_unlocked(
+            project_root,
+            include_drafts=include_drafts,
+            empty_site=empty_site,
+            empty_message=empty_message,
+        )
 
 
-def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tuple[int, int]:
+def _build_unlocked(
+    project_root: Path,
+    *,
+    include_drafts: bool = False,
+    empty_site: bool = False,
+    empty_message: str | None = None,
+) -> tuple[int, int]:
+    if empty_site and include_drafts:
+        raise ValueError("an empty site cannot include drafts")
+    if empty_message is not None and not isinstance(empty_message, str):
+        raise SourceError("empty-site message must be text")
+    if empty_message is not None and len(empty_message) > 2000:
+        raise SourceError("empty-site message must be 2000 characters or fewer")
     config = load_config(project_root)
     site_config = config.get("site")
     if not isinstance(site_config, dict):
@@ -197,7 +235,11 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
     legacy_images_dir = project_root / config["paths"].get("images", "content/media/images")
     manifest_path = project_root / config["paths"]["media_manifest"]
 
-    all_posts = [parse_post(source) for source in sorted(posts_dir.glob("*.txt"))]
+    all_posts = (
+        []
+        if empty_site
+        else [parse_post(source) for source in sorted(posts_dir.glob("*.txt"))]
+    )
     slugs = [post.slug for post in all_posts]
     if len(slugs) != len(set(slugs)):
         raise SourceError(f"{posts_dir}: duplicate post slugs are not allowed")
@@ -206,19 +248,20 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
     published_posts = [post for post in all_posts if post.status == "published"]
     drafts = len(all_posts) - len(published_posts)
     posts_to_render = all_posts if include_drafts else published_posts
-    media_manifest = load_manifest(manifest_path)
+    media_manifest = {} if empty_site else load_manifest(manifest_path)
 
-    for path in media_dir.iterdir():
-        if not path.is_file():
-            raise SourceError(f"{path}: media assets must be files directly in this directory")
-        if not MEDIA_FILENAME_PATTERN.fullmatch(path.name):
-            raise SourceError(f"{path}: media filenames must use the format 00001.ext")
-        if path.name not in media_manifest:
-            raise SourceError(f"{path}: media file is missing from {manifest_path}")
+    if not empty_site:
+        for path in media_dir.iterdir():
+            if not path.is_file():
+                raise SourceError(f"{path}: media assets must be files directly in this directory")
+            if not MEDIA_FILENAME_PATTERN.fullmatch(path.name):
+                raise SourceError(f"{path}: media filenames must use the format 00001.ext")
+            if path.name not in media_manifest:
+                raise SourceError(f"{path}: media file is missing from {manifest_path}")
 
-    for filename in media_manifest:
-        if not (media_dir / filename).is_file():
-            raise FileNotFoundError(f"{media_dir / filename} listed in {manifest_path}")
+        for filename in media_manifest:
+            if not (media_dir / filename).is_file():
+                raise FileNotFoundError(f"{media_dir / filename} listed in {manifest_path}")
 
     temporary_dir = output_dir.with_name(output_dir.name + ".tmp")
     if temporary_dir.exists():
@@ -313,9 +356,13 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
             loader=FileSystemLoader(templates_dir),
             autoescape=select_autoescape(("html", "xml")),
         )
+        environment.filters["rss_date"] = _rss_date
         show_submit_link = config["site"].get("show_submit_link", False)
         if not isinstance(show_submit_link, bool):
             raise SourceError("config.toml: site.show_submit_link must be a boolean")
+        rss_enabled = config["site"].get("rss_enabled", False)
+        if not isinstance(rss_enabled, bool):
+            raise SourceError("config.toml: site.rss_enabled must be a boolean")
         has_logo = render_logo_assets(project_root, temporary_dir)
         template = environment.get_template("index.html.jinja")
         initial_posts = enriched_posts[:INITIAL_POST_COUNT]
@@ -330,15 +377,25 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
             social_links=social_links,
             has_logo=has_logo,
             show_submit_link=show_submit_link,
+            rss_enabled=rss_enabled,
             posts=initial_posts,
+            empty_message=empty_message if empty_site else None,
             archive_mode=False,
             next_page=archive_names[0] if archive_names else None,
         )
         (temporary_dir / "index.html").write_text(rendered, encoding="utf-8")
         submit_page = environment.get_template("submit.html.jinja").render(
-            site=config["site"], has_logo=has_logo, social_links=social_links
+            site=config["site"], has_logo=has_logo, social_links=social_links,
+            rss_enabled=rss_enabled,
         )
         (temporary_dir / "submit.html").write_text(submit_page, encoding="utf-8")
+
+        if rss_enabled:
+            feed = environment.get_template("rss.xml.jinja").render(
+                site=config["site"],
+                posts=published_posts,
+            )
+            (temporary_dir / "z.xml").write_text(feed, encoding="utf-8")
 
         for index, chunk in enumerate(archive_chunks):
             archive = template.render(
@@ -346,7 +403,9 @@ def _build_unlocked(project_root: Path, *, include_drafts: bool = False) -> tupl
                 social_links=social_links,
                 has_logo=has_logo,
                 show_submit_link=show_submit_link,
+                rss_enabled=rss_enabled,
                 posts=chunk,
+                empty_message=None,
                 archive_mode=True,
                 next_page=(
                     archive_names[index + 1]

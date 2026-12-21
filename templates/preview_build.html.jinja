@@ -22,14 +22,14 @@
           <a class="button-link" href="/posts?desktop=1">Back to Posts</a>
           <button id="preview-build-published" class="secondary" type="button">Build published site</button>
           {% if pages_deploy_configured %}
-          <button id="dedicated-deploy-button" type="button" class="primary">Deploy published site…</button>
+          <button id="dedicated-deploy-button" type="button" class="primary">Publish, build &amp; deploy…</button>
           {% endif %}
         </div>
       </div>
     </header>
     <main id="main-content" class="desktop-preview-main" data-csrf-token="{{ csrf_token }}" data-project-name="{{ pages_project_name }}" data-branch="{{ pages_branch }}" data-output="{{ output_dir_display }}">
       <p class="preview-output-summary" id="preview-output-summary" role="status" aria-live="polite">
-        {% if index_exists %}{{ output_dir_display }}/index.html is ready — {{ published_count }} published post(s), {{ draft_count }} draft(s).{% else %}{{ output_dir_display }}/index.html has not been built yet.{% endif %}
+        {% if not index_exists %}{{ output_dir_display }}/index.html has not been built yet.{% elif output_stale %}{{ output_dir_display }}/index.html needs a build — {{ published_count }} published post(s), {{ draft_count }} draft(s).{% else %}{{ output_dir_display }}/index.html is up to date — {{ published_count }} published post(s), {{ draft_count }} draft(s).{% endif %}
       </p>
       <section class="panel-card dedicated-preview-card" aria-labelledby="site-preview-heading">
         <div class="preview-header">
@@ -52,7 +52,7 @@
         <h2 id="deploy-heading">Deploy to Cloudflare Pages</h2>
         {% if pages_deploy_configured %}
         <p>Deploys the published output in <code>{{ output_dir_display }}/</code> to <strong>{{ pages_project_name }}</strong> on branch <strong>{{ pages_branch }}</strong>. Drafts are excluded.</p>
-        <p class="hint">Use <strong>Deploy published site…</strong> in the top bar to deploy this output.</p>
+        <p class="hint">Use <strong>Publish, build &amp; deploy…</strong> in the top bar to confirm, build the posts already marked Published, and upload that output.</p>
         {% else %}
         <p>Cloudflare deployment is optional. Configure the Pages project and branch in <a href="/settings?desktop=1">Settings</a>.</p>
         {% endif %}
@@ -61,8 +61,8 @@
     </main>
     <dialog id="dedicated-deploy-dialog" class="confirm-dialog dedicated-deploy-dialog" aria-labelledby="dedicated-deploy-dialog-title">
       <div class="dialog-body">
-        <h2 id="dedicated-deploy-dialog-title">Deploy published site?</h2>
-        <p>Folio will rebuild the published output and upload it to Cloudflare Pages. Drafts are excluded.</p>
+        <h2 id="dedicated-deploy-dialog-title">Publish, build &amp; deploy?</h2>
+        <p>Folio will build the posts already marked Published, then upload the resulting site to Cloudflare Pages. Draft posts stay drafts and are excluded. This does not change any post’s status.</p>
         <dl class="dialog-details">
           <div><dt>Project</dt><dd>{{ pages_project_name or 'Not configured' }}</dd></div>
           <div><dt>Branch</dt><dd>{{ pages_branch or 'Not configured' }}</dd></div>

@@ -44,6 +44,22 @@ class SiteSettingsTests(unittest.TestCase):
             config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
             self.assertTrue(config["site"]["show_submit_link"])
 
+    def test_rss_feed_is_off_by_default_and_can_be_enabled(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            self.assertFalse(project_settings(root)["rss_enabled"])
+            saved = save_project_settings(
+                root,
+                output="build",
+                pages_enabled=False,
+                project_name="",
+                branch="",
+                rss_enabled=True,
+            )
+            self.assertTrue(saved["rss_enabled"])
+            config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
+            self.assertTrue(config["site"]["rss_enabled"])
+
     def test_monospace_font_setting_is_saved_and_preserved(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))

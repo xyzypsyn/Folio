@@ -21,6 +21,7 @@ from .deployment import deploy_pages
 from .frontmatter import SourceError
 from .parser import parse_post
 from .site_branding import LOGO_SOURCE, save_logo
+from .site_clear import clear_site
 from .site_settings import create_and_configure_pages_project
 from .workspaces import select_author_project, workspace_state_path
 
@@ -49,6 +50,7 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
         print("  5. Switch or create site project")
         print("  6. Delete a post")
         print("  7. Open Folio desktop app")
+        print("  8. Clear the published site")
         print("  q. Quit")
         try:
             choice = input_fn("Select an action: ").strip().lower()
@@ -114,7 +116,23 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
                 return 1
             return 0
             continue
-        print("Choose 1, 2, 3, 4, 5, 6, or q.")
+        if choice == "8":
+            keep_data = input_fn(
+                "Keep source posts, media, and revisions? [y/N]: "
+            ).strip().lower() in {"y", "yes"}
+            message = input_fn("Optional message for the empty index (press Enter to skip): ").strip()
+            confirm = input_fn(
+                "Build an empty site" + (" and delete source content" if not keep_data else " while keeping source content") + "? [y/N]: "
+            ).strip().lower()
+            if confirm in {"y", "yes"}:
+                command = ["empty-site", "--yes"]
+                if keep_data:
+                    command.append("--keep-data")
+                if message:
+                    command.extend(["--message", message])
+                author_main(["--project-dir", str(project_root), *command])
+            continue
+        print("Choose 1, 2, 3, 4, 5, 6, 7, 8, or q.")
 
 
 def author_main(argv: list[str] | None = None) -> int:
@@ -211,6 +229,32 @@ def author_main(argv: list[str] | None = None) -> int:
         help="remove generated site and preview output",
     )
     add_project_dir_option(clean_parser)
+
+    empty_site_parser = subparsers.add_parser(
+        "empty-site",
+        help="replace the published site with an empty index",
+        description=(
+            "Build an empty published index. By default, delete source posts, "
+            "media, and revisions after a successful build."
+        ),
+    )
+    add_project_dir_option(empty_site_parser)
+    empty_site_parser.add_argument(
+        "--keep-data",
+        action="store_true",
+        help="preserve source posts, media, and revisions",
+    )
+    empty_site_parser.add_argument(
+        "--message",
+        default=None,
+        help="optional message to show on the empty index",
+    )
+    empty_site_parser.add_argument(
+        "--yes",
+        action="store_true",
+        required=True,
+        help="confirm replacing the published site",
+    )
 
     deploy_parser = subparsers.add_parser(
         "deploy",
@@ -396,6 +440,23 @@ def author_main(argv: list[str] | None = None) -> int:
             return 1
         print("Removed the configured build output and local Folio preview.")
         return 0
+    if command == "empty-site":
+        try:
+            result = clear_site(
+                project_root,
+                keep_data=args.keep_data,
+                message=args.message,
+            )
+        except (SourceError, FileNotFoundError, OSError, ValueError) as exc:
+            print(f"Empty site failed: {exc}", file=sys.stderr)
+            return 1
+        data_message = (
+            "Source posts, media, and revisions were kept."
+            if result["kept_data"]
+            else "Source posts, media, and revisions were deleted."
+        )
+        print(f"Built an empty site at {result['output']}. {data_message} Nothing was deployed.")
+        return 0
     if command == "add-post":
         try:
             if args.file is not None:
@@ -486,18 +547,9 @@ def author_main(argv: list[str] | None = None) -> int:
         except (SourceError, OSError, UnicodeError) as exc:
             print(f"Delete failed: {exc}", file=sys.stderr)
             return 1
-        try:
-            published, drafts = build(project_root)
-        except (SourceError, OSError, UnicodeError) as exc:
-            print(
-                f"Deleted '{args.slug}' and {media_count} owned media asset(s), "
-                f"but the published site could not be rebuilt: {exc}",
-                file=sys.stderr,
-            )
-            return 1
         print(
             f"Deleted '{args.slug}' and {media_count} owned media asset(s). "
-            f"Built {published} published post(s); skipped {drafts} draft(s)."
+            "Run `folio build` to update published output; nothing was deployed."
         )
         return 0
     if command == "history":

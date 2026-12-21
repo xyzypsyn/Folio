@@ -127,6 +127,22 @@
             <span class="toggle-switch-label">Show Submit link in site header</span>
           </label>
           <p>The form page remains available at <code>submit.html</code> when this link is hidden.</p>
+          <input type="hidden" name="rss_enabled_submitted" value="1">
+          <label class="toggle-switch" for="settings-rss-enabled">
+            <input
+              id="settings-rss-enabled"
+              class="toggle-switch-input"
+              name="rss_enabled"
+              type="checkbox"
+              role="switch"
+              {% if settings.rss_enabled %}checked{% endif %}
+            >
+            <span class="toggle-switch-track" aria-hidden="true">
+              <span class="toggle-switch-thumb"></span>
+            </span>
+            <span class="toggle-switch-label">Publish RSS feed (z.xml)</span>
+          </label>
+          <p>Includes links, titles, dates, and optional summaries for published posts. Drafts and media files are not included.</p>
           <input type="hidden" name="dark_mode_submitted" value="1">
           <label class="toggle-switch" for="settings-blog-dark-mode">
             <input
@@ -166,6 +182,21 @@
           <label for="submissions-database">Submissions D1 database</label>
           <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64">
           <p>Enter the name of an existing Cloudflare D1 database. The local Submissions page reads it through Wrangler. This is separate from the Pages deployment project.</p>
+        </fieldset>
+
+        <fieldset class="destructive-settings">
+          <legend>Clear site content</legend>
+          <p>Replace the generated site with an empty index. This does not change the live Cloudflare site until you deploy.</p>
+          <label for="empty-site-message">Optional message on the empty index</label>
+          <textarea id="empty-site-message" rows="3" maxlength="2000" placeholder="This site is currently empty."></textarea>
+          <label class="toggle-switch" for="empty-site-keep-data">
+            <input id="empty-site-keep-data" class="toggle-switch-input" type="checkbox" role="switch">
+            <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+            <span class="toggle-switch-label">Keep posts, media, and revision history in this project</span>
+          </label>
+          <p>If unchecked, Folio deletes all source posts, media, and their revisions after the empty site builds successfully. Site settings and branding remain.</p>
+          <button id="empty-site-button" type="button" class="danger-ghost">Clear site content…</button>
+          <p id="empty-site-status" class="status-banner" role="status" aria-live="polite"></p>
         </fieldset>
 
         <fieldset>

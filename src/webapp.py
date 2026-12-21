@@ -52,6 +52,7 @@ from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import parse_post, render_markdown
 from .site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
 from .site_branding import LOGO_SOURCE, save_logo
+from .site_clear import clear_site
 from .site_links import SOCIAL_PLATFORMS
 from .submissions import list_submissions, stream_submissions, submission_database
 from .workspaces import APPLICATION_ROOT
@@ -292,6 +293,34 @@ def create_app(project_root: Path) -> Flask:
 
         index_path = output_dir / "index.html"
         index_exists = index_path.is_file()
+        output_stale = not index_exists
+        if index_exists:
+            index_mtime = index_path.stat().st_mtime_ns
+            source_paths = [
+                project_root / "config.toml",
+                posts_dir,
+                media_dir,
+                project_root / config.get("paths", {}).get(
+                    "media_manifest", "content/media/manifest.json"
+                ),
+                project_root / config.get("paths", {}).get("templates", "templates"),
+                project_root / config.get("paths", {}).get("static", "static"),
+            ]
+            output_stale = False
+            for source in source_paths:
+                candidates = [source]
+                if source.is_dir():
+                    candidates.extend(path for path in source.rglob("*") if path.is_file())
+                for candidate in candidates:
+                    try:
+                        if candidate.exists() and candidate.stat().st_mtime_ns > index_mtime:
+                            output_stale = True
+                            break
+                    except OSError:
+                        output_stale = True
+                        break
+                if output_stale:
+                    break
         output_file_count = (
             sum(1 for path in output_dir.rglob("*") if path.is_file())
             if output_dir.is_dir()
@@ -315,6 +344,7 @@ def create_app(project_root: Path) -> Flask:
             "output_dir": str(output_dir),
             "output_dir_display": output_display,
             "index_exists": index_exists,
+            "output_stale": output_stale,
             "output_file_count": output_file_count,
             "published_count": published_count,
             "draft_count": draft_count,
@@ -461,6 +491,7 @@ def create_app(project_root: Path) -> Flask:
     @app.get("/settings")
     def settings_page():
         token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        desktop_mode = request.args.get("desktop") == "1"
         try:
             settings = project_settings(project_root)
         except SourceError as exc:
@@ -471,6 +502,7 @@ def create_app(project_root: Path) -> Flask:
             project_root=project_root,
             settings=settings,
             social_platforms=SOCIAL_PLATFORMS,
+            desktop_mode=desktop_mode,
         )
 
     @app.get("/submissions")
@@ -584,6 +616,10 @@ def create_app(project_root: Path) -> Flask:
                 show_submit_link: bool | None = request.form.get("show_submit_link") in {"on", "true", "1"}
             else:
                 show_submit_link = None
+            if "rss_enabled_submitted" in request.form or "rss_enabled" in request.form:
+                rss_enabled: bool | None = request.form.get("rss_enabled") in {"on", "true", "1"}
+            else:
+                rss_enabled = None
             settings = save_project_settings(
                 project_root,
                 output=request.form.get("output", ""),
@@ -598,6 +634,7 @@ def create_app(project_root: Path) -> Flask:
                 dark_mode=dark_mode,
                 monospace_font=monospace_font,
                 show_submit_link=show_submit_link,
+                rss_enabled=rss_enabled,
                 submissions_database=request.form.get("submissions_database"),
             )
             logo_upload = request.files.get("logo")
@@ -609,6 +646,24 @@ def create_app(project_root: Path) -> Flask:
         except (SourceError, OSError, ValueError) as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(saved=True, settings=settings)
+
+    @app.post("/api/site/empty")
+    def empty_site_api():
+        require_local_csrf()
+        if request.form.get("confirm") != "yes":
+            return jsonify(error="Confirm clearing the site before continuing."), 400
+        message = request.form.get("message", "")
+        if len(message) > 2000:
+            return jsonify(error="The empty-site message must be 2000 characters or fewer."), 400
+        try:
+            result = clear_site(
+                project_root,
+                keep_data=request.form.get("keep_data") in {"on", "true", "1", "yes"},
+                message=message if message else None,
+            )
+        except (SourceError, FileNotFoundError, OSError, ValueError) as exc:
+            return jsonify(error=f"Unable to clear the site: {exc}"), 400
+        return jsonify(cleared=True, **result)
 
     @app.put("/api/settings/theme")
     def save_theme_setting():
@@ -622,7 +677,6 @@ def create_app(project_root: Path) -> Flask:
         try:
             dark_mode = request.form.get("dark_mode") in {"on", "true", "1"}
             settings = save_site_dark_mode(project_root, dark_mode)
-            published, drafts = build(project_root)
             build(project_root, include_drafts=True)
             summary = author_output_summary()
         except (SourceError, FileNotFoundError, OSError, ValueError) as exc:
@@ -630,11 +684,12 @@ def create_app(project_root: Path) -> Flask:
         return jsonify(
             saved=True,
             dark_mode=settings["dark_mode"],
-            published=published,
-            drafts=drafts,
+            published=summary["published_count"],
+            drafts=summary["draft_count"],
             output=summary["output_dir"],
             output_display=summary["output_dir_display"],
             index_exists=summary["index_exists"],
+            output_stale=summary["output_stale"],
             output_file_count=summary["output_file_count"],
         )
 
@@ -716,13 +771,12 @@ def create_app(project_root: Path) -> Flask:
         except (SourceError, OSError) as exc:
             return render_template("author_error.html.jinja", message=str(exc)), 422
         try:
-            build(project_root)
             build(project_root, include_drafts=True)
         except (SourceError, OSError, UnicodeError) as exc:
             return (
                 render_template(
                     "author_error.html.jinja",
-                    message=f"Revision restored, but rebuilding failed: {exc}",
+                    message=f"Revision restored, but refreshing the local preview failed: {exc}",
                 ),
                 422,
             )
@@ -831,6 +885,7 @@ def create_app(project_root: Path) -> Flask:
             output=summary["output_dir"],
             output_display=summary["output_dir_display"],
             index_exists=summary["index_exists"],
+            output_stale=summary["output_stale"],
             output_file_count=summary["output_file_count"],
         )
 
@@ -855,16 +910,15 @@ def create_app(project_root: Path) -> Flask:
 
         action_label = "Published" if target_status == "published" else "Reverted to draft"
         try:
-            published, drafts = build(project_root)
             build(project_root, include_drafts=True)
             summary = author_output_summary()
         except (SourceError, OSError, UnicodeError, ValueError) as exc:
             if api_request:
                 return jsonify(
-                    error=f"{action_label} '{slug}', but rebuilding failed: {exc}"
+                    error=f"{action_label} '{slug}', but refreshing the local preview failed: {exc}"
                 ), 422
             flash(
-                f"{action_label} '{slug}', but rebuilding failed: {exc}",
+                f"{action_label} '{slug}', but refreshing the local preview failed: {exc}",
                 "error",
             )
             return redirect("/posts")
@@ -874,14 +928,16 @@ def create_app(project_root: Path) -> Flask:
                 updated=True,
                 slug=slug,
                 status=target_status,
-                published=published,
-                drafts=drafts,
+                published=summary["published_count"],
+                drafts=summary["draft_count"],
                 output=summary["output_dir"],
                 output_display=summary["output_dir_display"],
+                index_exists=summary["index_exists"],
+                output_stale=summary["output_stale"],
             )
         flash(
-            f"{action_label} '{slug}'. Built {published} published post(s); "
-            f"skipped {drafts} draft(s).",
+            f"{action_label} '{slug}'. Build {summary['output_dir_display']}/ "
+            "to update the published site. Nothing was deployed.",
             "success",
         )
         return redirect("/posts")
@@ -906,20 +962,11 @@ def create_app(project_root: Path) -> Flask:
             if media_count
             else "no owned media assets"
         )
-        try:
-            published, drafts = build(project_root)
-        except (SourceError, OSError, UnicodeError) as exc:
-            flash(
-                f"Deleted '{slug}' and {media_summary}, but the published site "
-                f"could not be rebuilt: {exc}",
-                "error",
-            )
-        else:
-            flash(
-                f"Deleted '{slug}' and {media_summary}. Rebuilt {published} "
-                f"published post(s); skipped {drafts} draft(s).",
-                "success",
-            )
+        flash(
+            f"Deleted '{slug}' and {media_summary}. Build the published site "
+            "to update its output; nothing was deployed.",
+            "success",
+        )
         if api_request:
             return jsonify(deleted=True)
         return redirect("/posts")
@@ -1143,17 +1190,6 @@ def create_app(project_root: Path) -> Flask:
                 revision = get_post_record(project_root, post_slug)["_revision"]
 
             try:
-                published, drafts = build(project_root)
-            except (SourceError, FileNotFoundError) as exc:
-                return jsonify(
-                    saved=True,
-                    post=post_path.relative_to(project_root).as_posix(),
-                    slug=post_slug,
-                    revision=revision,
-                    build_error=str(exc),
-                ), 422
-
-            try:
                 build(project_root, include_drafts=True)
             except (SourceError, FileNotFoundError) as exc:
                 return jsonify(
@@ -1161,8 +1197,6 @@ def create_app(project_root: Path) -> Flask:
                     post=post_path.relative_to(project_root).as_posix(),
                     slug=post_slug,
                     revision=revision,
-                    published=published,
-                    drafts=drafts,
                     preview_error=str(exc),
                 ), 422
 
@@ -1172,13 +1206,14 @@ def create_app(project_root: Path) -> Flask:
                 post=post_path.relative_to(project_root).as_posix(),
                 slug=post_slug,
                 revision=revision,
-                published=published,
-                drafts=drafts,
+                published=summary["published_count"],
+                drafts=summary["draft_count"],
                 preview="/preview/",
                 published_preview="/published-preview/",
                 output=summary["output_dir"],
                 output_display=summary["output_dir_display"],
                 index_exists=summary["index_exists"],
+                output_stale=summary["output_stale"],
                 output_file_count=summary["output_file_count"],
             ), 201 if slug is None else 200
         except KeyError as exc:
@@ -1277,6 +1312,7 @@ def create_app(project_root: Path) -> Flask:
             drafts=drafts,
             output_display=summary["output_dir_display"],
             index_exists=summary["index_exists"],
+            output_stale=summary["output_stale"],
             output_file_count=summary["output_file_count"],
         )
 
@@ -1309,10 +1345,14 @@ def create_app(project_root: Path) -> Flask:
     @app.get("/published-preview/")
     def published_preview_index():
         try:
-            build(project_root)
             output_dir = output_directory(project_root, load_config(project_root))
         except (SourceError, OSError, UnicodeError, ValueError) as exc:
             return render_template("author_error.html.jinja", message=str(exc)), 422
+        if not (output_dir / "index.html").is_file():
+            return render_template(
+                "author_error.html.jinja",
+                message=f"Build {output_dir} before previewing the published output.",
+            ), 404
         return send_from_directory(output_dir, "index.html")
 
     @app.get("/published-preview/<path:filename>")
