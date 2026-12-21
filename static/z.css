@@ -79,10 +79,9 @@ button:focus-visible,
 
 .site-logo {
   width: auto;
-  height: 2.5rem;
+  height: 2rem;
   max-width: min(35vw, 10rem);
   object-fit: contain;
-  margin-left: auto;
   align-self: center;
 }
 
@@ -94,21 +93,21 @@ button:focus-visible,
   align-items: center;
   max-width: min(52%, 34rem);
   margin-left: auto;
-  font-size: 0.9rem;
 }
 
 .site-social-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
   max-width: 100%;
   color: inherit;
   text-decoration: none;
 }
 
-a.site-social-link:hover .site-social-text { text-decoration: underline; }
-.site-social-icon { width: 1rem; height: 1rem; flex: 0 0 auto; }
-.site-social-text { overflow-wrap: anywhere; }
+.site-social-link:hover { opacity: 0.72; }
+.site-social-icon { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 
 @media (max-width: 56rem) {
   .site-social {

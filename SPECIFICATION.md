@@ -123,9 +123,12 @@ five-digit ID and extension: `00001.jpg`, `00002.mp3`, etc. IDs are permanent:
 never rename an assigned file or reuse its number. The extension determines
 the media subtype; web-ready image types are JPG/JPEG, PNG, WebP, and GIF.
 BMP, TIFF, HEIC/HEIF, and AVIF uploads are converted to WebP by the authoring
-tool. JPEG and WebP uploads are optimized as WebP. Web output resizes still
+tool. JPEG and WebP uploads are optimized as WebP; other still images are
+converted when orientation, dimensions, or size need adjusting. Web output resizes still
 images so the longest side is at most 2048 pixels while preserving aspect
-ratio; build-time optimization leaves source media in the project untouched.
+ratio. Processed still images and preserved animated GIFs are limited to 5 MiB
+each; image imports may be up to 150 MiB. Build-time optimization leaves source
+media in the project untouched.
 Audio is MP3; documents are TXT, PDF, or HTML.
 
 `content/media/manifest.json` has an `assets` array. Each entry contains:

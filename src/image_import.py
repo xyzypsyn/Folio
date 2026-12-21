@@ -11,7 +11,7 @@ except ImportError:  # Optional in the system Python package.
     register_heif_opener = None
 
 from .frontmatter import SourceError
-from .limits import MAX_DEPLOYED_FILE_BYTES, MAX_IMAGE_IMPORT_BYTES
+from .limits import MAX_IMAGE_IMPORT_BYTES, MAX_PROCESSED_IMAGE_BYTES
 from .parser import IMAGE_EXTENSIONS
 
 try:
@@ -96,19 +96,26 @@ def normalize_image(source: Path, destination_dir: Path) -> Path:
             with Image.open(source) as image:
                 multi_frame = getattr(image, "n_frames", 1) > 1 and not is_mpo
                 if multi_frame:
-                    if extension == ".gif" and source.stat().st_size <= MAX_DEPLOYED_FILE_BYTES:
+                    if extension == ".gif" and source.stat().st_size <= MAX_PROCESSED_IMAGE_BYTES:
                         return source
+                    if extension == ".gif":
+                        raise SourceError(
+                            f"{source}: animated GIF exceeds the "
+                            f"{MAX_PROCESSED_IMAGE_BYTES}-byte processed-image limit"
+                        )
                     raise SourceError(
                         f"{source}: multi-frame images are not supported for conversion"
                     )
                 if is_mpo or extension in PRIMARY_IMAGE_EXTENSIONS:
                     image.seek(0)
+                needs_orientation = image.getexif().get(274, 1) not in (None, 1)
                 converted = ImageOps.exif_transpose(image).copy()
             if (
                 extension in IMAGE_EXTENSIONS
                 and extension not in {".jpg", ".jpeg", ".webp"}
                 and not is_mpo
-                and source.stat().st_size <= MAX_DEPLOYED_FILE_BYTES
+                and not needs_orientation
+                and source.stat().st_size <= MAX_PROCESSED_IMAGE_BYTES
                 and max(converted.size) <= MAX_WEB_IMAGE_DIMENSION
             ):
                 return source
@@ -181,7 +188,7 @@ def _save_webp(source: Path, destination_dir: Path, converted: Image.Image) -> P
             method=6,
             lossless=False,
         )
-        if destination.stat().st_size <= MAX_DEPLOYED_FILE_BYTES:
+        if destination.stat().st_size <= MAX_PROCESSED_IMAGE_BYTES:
             return destination
 
     resized = converted
@@ -196,11 +203,11 @@ def _save_webp(source: Path, destination_dir: Path, converted: Image.Image) -> P
             method=6,
             lossless=False,
         )
-        if destination.stat().st_size <= MAX_DEPLOYED_FILE_BYTES:
+        if destination.stat().st_size <= MAX_PROCESSED_IMAGE_BYTES:
             return destination
 
     destination.unlink(missing_ok=True)
     raise SourceError(
         f"{source}: converted image exceeds the "
-        f"{MAX_DEPLOYED_FILE_BYTES}-byte deployment limit"
+        f"{MAX_PROCESSED_IMAGE_BYTES}-byte processed-image limit"
     )

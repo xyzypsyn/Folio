@@ -15,6 +15,7 @@
   </head>
   <body>
     <header class="site-header">
+      {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
       <a class="site-title" href="./">{{ site.title }}</a>
       {% if rss_enabled %}<a class="site-rss-link" href="./z.xml" aria-label="RSS feed">RSS</a>{% endif %}
       {% if show_submit_link %}<a class="site-submit-link" href="./submit.html">Submit</a>{% endif %}
@@ -31,7 +32,6 @@
         {% endif %}
       </nav>
       {% endif %}
-      {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
       {% if social_links %}
       {% include "_social_links.html.jinja" %}
       {% endif %}

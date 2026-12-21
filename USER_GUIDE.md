@@ -180,13 +180,15 @@ desktop app places downloads in the user's Downloads folder.
 
 Supported still images are JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF,
 MPO, and DNG (including iPhone ProRAW). BMP, TIFF, HEIC/HEIF, AVIF, MPO, and
-DNG are converted to WebP. JPEG and WebP imports are optimized as WebP. Web
-output limits still images to 2048 pixels on the longest side while preserving
-their aspect ratio; existing project media files remain untouched. For MPO and
-multi-image HEIF/HEIC files, the primary picture is used; animated GIF files
-are preserved. Image imports may be up to 150 MiB so large camera originals can
-be converted, while each published file must still fit the 25 MiB deployment
-limit. Folio assigns media filenames and IDs.
+DNG are converted to WebP. JPEG and WebP imports are optimized as WebP; other
+still images are converted when orientation, dimensions, or size need adjusting.
+Web output limits still images to 2048 pixels on the longest side while
+preserving their aspect ratio. Processed still images and preserved animated GIFs are
+limited to 5 MiB each; image imports may be up to 150 MiB. Existing project
+media files remain untouched. For MPO and multi-image HEIF/HEIC files, the
+primary picture is used; animated GIF files are preserved. Folio assigns media
+filenames and IDs. Other published files remain subject to the 25 MiB
+deployment limit.
 
 In the experimental GTK editor, HEIC/HEIF photos are converted to a temporary
 WebP when added to a post, then copied into the site when the post is saved.
@@ -279,14 +281,12 @@ Build or deploy afterward to update the published files.
 
 In **Settings → Social links**, enter handles for Instagram, X, YouTube, and
 Substack. The `@` is optional for the first three; Substack displays it as a
-fixed prefix. Discord accepts an `@username`, invite code, or full Discord
-invite/profile URL. Because Discord usernames do not form public profile URLs,
-an `@username` is displayed as text; invite codes and full links are clickable.
-Website takes a full HTTPS address. Folio validates values and stores them in the
-site's `config.toml` under `[site.social]`. Existing full profile URLs remain
-supported. Old Bluesky and TikTok values remain in config files but are no
-longer shown or rendered. Build the site to update its output. These links do
-not require Cloudflare or Wrangler.
+fixed prefix. Discord accepts a server invite code or a Discord server invite
+URL. Website takes a full HTTPS address. Folio validates values and stores them
+in the site's `config.toml` under `[site.social]`. Existing supported profile URLs
+remain supported; Discord URLs must point to server invites. Old Bluesky and
+TikTok values remain in config files but are no longer shown or rendered. Build
+the site to update its output. These links do not require Cloudflare or Wrangler.
 
 ### Receive visitor submissions
 

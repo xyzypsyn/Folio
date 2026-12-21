@@ -16,7 +16,7 @@ from PIL import Image, ImageOps
 from .config import load_config, output_directory
 from .frontmatter import SourceError
 from .image_import import MAX_WEB_IMAGE_DIMENSION
-from .limits import MAX_DEPLOYED_FILE_BYTES
+from .limits import MAX_DEPLOYED_FILE_BYTES, MAX_PROCESSED_IMAGE_BYTES
 from .media import load_manifest
 from .parser import (
     MEDIA_FILENAME_PATTERN,
@@ -56,18 +56,26 @@ WEB_IMAGE_RECOMPRESS_BYTES = 2 * 1024 * 1024
 
 
 def _prepare_image_output(source: Path, temporary_dir: Path) -> tuple[str, Path]:
-    """Keep source media untouched while preparing large still images for web output."""
+    """Keep source media untouched while preparing still images for web output."""
     extension = source.suffix.lower()
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(source) as image:
                 if getattr(image, "n_frames", 1) > 1:
+                    if source.stat().st_size > MAX_PROCESSED_IMAGE_BYTES:
+                        raise SourceError(
+                            f"{source.name}: animated GIF exceeds the "
+                            f"{MAX_PROCESSED_IMAGE_BYTES}-byte processed-image limit"
+                        )
                     return source.name, source
                 image_format = image.format
                 image.verify()
             with Image.open(source) as image:
+                needs_orientation = image.getexif().get(274, 1) not in (None, 1)
                 prepared = ImageOps.exif_transpose(image).copy()
+    except SourceError:
+        raise
     except Exception as exc:
         # Existing projects may contain files with image extensions that the
         # builder historically copied as-is. Preserve that behavior; only
@@ -76,7 +84,12 @@ def _prepare_image_output(source: Path, temporary_dir: Path) -> tuple[str, Path]
 
     needs_resize = max(prepared.size) > MAX_WEB_IMAGE_DIMENSION
     needs_recompress = source.stat().st_size > WEB_IMAGE_RECOMPRESS_BYTES
-    if not needs_resize and not needs_recompress:
+    if not needs_resize and not needs_recompress and not needs_orientation:
+        if source.stat().st_size > MAX_PROCESSED_IMAGE_BYTES:
+            raise SourceError(
+                f"{source.name}: image exceeds the "
+                f"{MAX_PROCESSED_IMAGE_BYTES}-byte processed-image limit"
+            )
         return source.name, source
 
     prepared.thumbnail(
@@ -104,6 +117,33 @@ def _prepare_image_output(source: Path, temporary_dir: Path) -> tuple[str, Path]
         prepared.save(destination, format="GIF", optimize=True)
     else:
         return source.name, source
+    while (
+        destination.stat().st_size > MAX_PROCESSED_IMAGE_BYTES
+        and max(prepared.size) > 1024
+    ):
+        prepared = prepared.resize(
+            (max(1, int(prepared.width * 0.85)), max(1, int(prepared.height * 0.85))),
+            Image.Resampling.LANCZOS,
+        )
+        if extension in {".jpg", ".jpeg"}:
+            prepared.convert("RGB").save(
+                destination, format="JPEG", quality=76, optimize=True, progressive=True
+            )
+        elif extension == ".png":
+            prepared.save(destination, format="PNG", optimize=True, compress_level=9)
+        elif extension == ".webp":
+            has_alpha = "A" in prepared.getbands() or "transparency" in prepared.info
+            prepared.convert("RGBA" if has_alpha else "RGB").save(
+                destination, format="WEBP", quality=72, method=6
+            )
+        elif extension == ".gif" and image_format == "GIF":
+            prepared.save(destination, format="GIF", optimize=True)
+    if destination.stat().st_size > MAX_PROCESSED_IMAGE_BYTES:
+        destination.unlink(missing_ok=True)
+        raise SourceError(
+            f"{source.name}: processed image exceeds the "
+            f"{MAX_PROCESSED_IMAGE_BYTES}-byte limit"
+        )
     return destination.name, destination
 
 
@@ -335,6 +375,11 @@ def _build_unlocked(
                 source_file = references[filename]
                 if Path(filename).suffix.lower() in IMAGE_EXTENSIONS:
                     _, prepared_file = _prepare_image_output(source_file, image_temp_dir)
+                    if prepared_file.stat().st_size > MAX_PROCESSED_IMAGE_BYTES:
+                        raise SourceError(
+                            f"{filename}: image exceeds the "
+                            f"{MAX_PROCESSED_IMAGE_BYTES}-byte processed-image limit"
+                        )
                 else:
                     prepared_file = source_file
                 destination = temporary_dir / "vv" / filename

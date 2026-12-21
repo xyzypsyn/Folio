@@ -202,14 +202,17 @@ close the app without leaving its local server running.
    Pages target, submission link, and D1 database in the browser editor.
    **Site identity update (2026-12-20):** Settings accepts @ handles for
    social platforms, a full HTTPS URL for Website, and renders configured
-   links beneath the generated site's header. Existing profile URLs remain
-   supported for compatibility.
+   links in the generated site's header. Existing supported profile URLs remain
+   compatible; Discord URLs must point to server invites.
    The editor also reloads the site title after a settings save. The D1 name
    now has its own Settings section, separate from Pages deployment. The new
    layout still needs visual review in the installed desktop application.
    **Social field update:** Settings now offers Website, Instagram, X, YouTube,
-   Discord, and Substack. Discord accepts usernames, invite codes, or links;
-   usernames render as text because they do not form public profile URLs.
+   Discord, and Substack. Social links render as accessible icons. Discord
+   accepts server invite codes and invite URLs only. Site logos sit beside the
+   site name in generated headers. Processed still images and preserved
+   animated GIFs have a 5 MiB output limit; source imports remain capped at
+   150 MiB and published non-image files at 25 MiB.
    Substack `@` is ordinary editable text. Verify the refreshed fields in the
    WebKit desktop app.
    **Verification (2026-12-20):** focused settings, submissions, and Wrangler

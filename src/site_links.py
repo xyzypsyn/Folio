@@ -93,47 +93,35 @@ def site_social_links(site: dict) -> list[dict[str, str]]:
         url = _full_https_url(key, value)
         display = label
         display_text = label
-        if key == "discord" and url:
-            host = (urlsplit(url).hostname or "").lower()
-            if not (host == "discord.gg" or host.endswith(".discord.gg") or host == "discord.com" or host.endswith(".discord.com")):
-                raise SourceError("config.toml: site.social.discord must be a Discord invite or profile URL")
         if url is None:
             if key == "website":
                 raise SourceError("config.toml: site.social.website must be a full HTTPS URL")
             if key == "discord":
                 value = value.strip()
-                if value.startswith("https://"):
-                    parsed = urlsplit(value)
-                    if parsed.hostname and (parsed.hostname == "discord.gg" or parsed.hostname.endswith(".discord.gg")):
-                        url = value
-                    elif parsed.hostname in {"discord.com", "www.discord.com"}:
-                        url = value
-                    else:
-                        raise SourceError("config.toml: site.social.discord must be a Discord invite or profile URL")
-                elif value.startswith("@"):
-                    username = value[1:]
-                    if not re.fullmatch(r"[A-Za-z0-9_.]{2,32}", username):
-                        raise SourceError("config.toml: site.social.discord username is invalid")
-                    url = ""
-                    display_text = value
-                else:
-                    if not re.fullmatch(r"[A-Za-z0-9_-]{2,64}", value):
-                        raise SourceError("config.toml: site.social.discord must be an @ username, invite code, or link")
+                if re.fullmatch(r"[A-Za-z0-9_-]{2,100}", value):
                     url = f"https://discord.gg/{value}"
-                    display_text = f"discord.gg/{value}"
+                else:
+                    raise SourceError("config.toml: site.social.discord must be a server invite code or invite URL")
             else:
                 handle = _handle(key, value)
                 url = PROFILE_BASES[key].format(handle=handle)
+        elif key == "discord":
+            parsed = urlsplit(url)
+            host = (parsed.hostname or "").lower()
+            path = [part for part in parsed.path.split("/") if part]
+            if host == "discord.gg" and len(path) == 1:
+                invite_code = path[0]
+            elif host in {"discord.com", "www.discord.com", "discordapp.com", "www.discordapp.com"} and len(path) == 2 and path[0] == "invite":
+                invite_code = path[1]
+            else:
+                invite_code = ""
+            if not re.fullmatch(r"[A-Za-z0-9_-]{2,100}", invite_code):
+                raise SourceError("config.toml: site.social.discord must be a Discord server invite URL")
         if key in AT_HANDLE_PLATFORMS | {"substack"}:
             friendly = social_setting_value(key, value)
             if friendly.startswith("@"):
                 display_text = friendly
         elif key == "website" and url:
             display_text = (urlsplit(url).hostname or label).removeprefix("www.")
-        elif key == "discord" and url:
-            parsed = urlsplit(url)
-            path = parsed.path.strip("/")
-            if parsed.hostname == "discord.gg" and path:
-                display_text = f"discord.gg/{path}"
         links.append({"key": key, "label": display, "display": display_text, "url": url})
     return links

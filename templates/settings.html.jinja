@@ -55,7 +55,7 @@
           <p>A logo is set. Upload another image to replace it.</p>
           <label for="remove-site-logo"><input id="remove-site-logo" name="remove_logo" type="checkbox"> Remove logo</label>
           {% endif %}
-          <p>The logo appears at the right of the site header. Folio generates the website icon from the same image.</p>
+          <p>The logo appears beside the site name. Folio generates the website icon from the same image.</p>
           <label for="site-email">Email address</label>
           <input
             id="site-email"
@@ -82,7 +82,7 @@
 
         <fieldset>
           <legend>Social links</legend>
-          <p>Optional profile links appear below the site header. Enter an @ handle for each social platform; Website takes a full HTTPS address. Leave a field blank to hide it.</p>
+          <p>Optional profile links appear as icons in the site header. Enter an @ handle for each social platform; Discord takes a server invite code or invite URL. Website takes a full HTTPS address. Leave a field blank to hide it.</p>
           <input type="hidden" name="social_links_submitted" value="1">
           {% for key, label in social_platforms %}
           <label for="social-{{ key }}">{{ label }}</label>
@@ -91,7 +91,7 @@
                  placeholder="https://example.com" value="{{ settings.social_links.get(key, '') }}">
           {% else %}
           <input id="social-{{ key }}" name="social_{{ key }}" type="text" maxlength="300"
-                 placeholder="{% if key == 'discord' %}@username, invite code, or link{% elif key == 'substack' %}@publication{% else %}@handle{% endif %}" autocomplete="off" value="{{ settings.social_links.get(key, '') }}">
+                 placeholder="{% if key == 'discord' %}Server invite code or URL{% elif key == 'substack' %}@publication{% else %}@handle{% endif %}" autocomplete="off" value="{{ settings.social_links.get(key, '') }}">
           {% endif %}
           {% endfor %}
         </fieldset>

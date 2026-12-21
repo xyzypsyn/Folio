@@ -195,13 +195,14 @@ output = "build"
         self.assertEqual(social_setting_value("instagram", "https://instagram.com/writer"), "@writer")
         self.assertEqual(social_setting_value("substack", "writer.substack.com"), "@writer")
 
-    def test_discord_username_is_text_but_invite_code_is_link(self) -> None:
-        links = site_social_links({"social": {"discord": "@writer"}})
-        self.assertEqual(links[0]["label"], "Discord")
-        self.assertEqual(links[0]["display"], "@writer")
-        self.assertEqual(links[0]["url"], "")
+    def test_discord_accepts_server_invites_only(self) -> None:
         invite = site_social_links({"social": {"discord": "invite-code"}})
         self.assertEqual(invite[0]["url"], "https://discord.gg/invite-code")
+        invite_url = site_social_links({"social": {"discord": "https://discord.com/invite/example"}})
+        self.assertEqual(invite_url[0]["url"], "https://discord.com/invite/example")
+        for value in ("@writer", "https://discord.com/users/123", "https://discord.gg/"):
+            with self.subTest(value=value), self.assertRaisesRegex(SourceError, "server invite"):
+                site_social_links({"social": {"discord": value}})
 
     def test_rejects_unsafe_social_url_without_changing_config(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

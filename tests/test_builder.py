@@ -1,19 +1,35 @@
 import json
+import random
 import shutil
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from src.builder import build
+from PIL import Image
+
+from src.builder import _prepare_image_output, build
 from src.frontmatter import SourceError
-from src.limits import MAX_DEPLOYED_FILE_BYTES
+from src.limits import MAX_DEPLOYED_FILE_BYTES, MAX_PROCESSED_IMAGE_BYTES
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class BuilderTests(unittest.TestCase):
+    def test_build_prepares_large_still_image_under_image_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "photo.png"
+            pixels = random.Random(41).randbytes(2200 * 1600 * 3)
+            Image.frombytes("RGB", (2200, 1600), pixels).save(source)
+
+            _filename, prepared = _prepare_image_output(source, root / "prepared")
+
+            self.assertLessEqual(prepared.stat().st_size, MAX_PROCESSED_IMAGE_BYTES)
+            with Image.open(prepared) as image:
+                self.assertLessEqual(max(image.size), 2048)
+
     def test_build_renders_uniform_items_and_copies_registered_media(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -164,7 +180,8 @@ Draft details.
             self.assertIn('data-theme="light"', output)
             self.assertIn('aria-label="Social links"', output)
             self.assertIn('href="https://www.instagram.com/example/"', output)
-            self.assertIn('<span class="site-social-text">@example</span>', output)
+            self.assertIn('class="site-social-icon"', output)
+            self.assertNotIn('class="site-social-text"', output)
             self.assertIn('href="https://x.com/example"', output)
             self.assertIn(
                 'href="mailto:hello@example.test" target="_blank"', output
@@ -193,7 +210,8 @@ Draft details.
             self.assertNotIn('href="./submit.html">Submit</a>', output)
             submit_page = (root / "build/submit.html").read_text(encoding="utf-8")
             self.assertIn('href="https://x.com/example"', submit_page)
-            self.assertIn('<span class="site-social-text">@example</span>', submit_page)
+            self.assertIn('class="site-social-icon"', submit_page)
+            self.assertNotIn('class="site-social-text"', submit_page)
             self.assertIn('id="submit-name"', submit_page)
             self.assertNotIn('id="submit-anonymous"', submit_page)
             self.assertNotIn('id="submit-discord-invite"', submit_page)
@@ -299,19 +317,19 @@ Draft details.
             )
             boundary_media = root / "content/media/vv/00001.png"
             with boundary_media.open("wb") as handle:
-                handle.truncate(MAX_DEPLOYED_FILE_BYTES)
+                handle.truncate(MAX_PROCESSED_IMAGE_BYTES)
             self.assertEqual(build(root), (2, 1))
             self.assertEqual(
                 (root / "build/vv/00001.png").stat().st_size,
-                MAX_DEPLOYED_FILE_BYTES,
+                MAX_PROCESSED_IMAGE_BYTES,
             )
             boundary_index = (root / "build/index.html").read_bytes()
 
             with boundary_media.open("wb") as handle:
-                handle.truncate(MAX_DEPLOYED_FILE_BYTES + 1)
+                handle.truncate(MAX_PROCESSED_IMAGE_BYTES + 1)
             with self.assertRaisesRegex(
                 SourceError,
-                f"must not exceed {MAX_DEPLOYED_FILE_BYTES} bytes",
+                "image exceeds the 5242880-byte processed-image limit",
             ):
                 build(root)
             self.assertEqual(

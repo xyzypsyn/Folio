@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 import subprocess
+import random
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,12 +9,15 @@ from PIL import Image
 
 from src.frontmatter import SourceError
 from src.image_import import normalize_image
-from src.limits import MAX_DEPLOYED_FILE_BYTES
+from src.limits import MAX_DEPLOYED_FILE_BYTES, MAX_PROCESSED_IMAGE_BYTES
 
 
 class ImageImportTests(unittest.TestCase):
     def test_asset_limit_matches_cloudflare_pages_25_mib(self) -> None:
         self.assertEqual(MAX_DEPLOYED_FILE_BYTES, 25 * 1024 * 1024)
+
+    def test_processed_image_limit_is_five_mib(self) -> None:
+        self.assertEqual(MAX_PROCESSED_IMAGE_BYTES, 5 * 1024 * 1024)
 
     def test_bmp_is_converted_to_webp(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -27,6 +31,21 @@ class ImageImportTests(unittest.TestCase):
             with Image.open(converted) as image:
                 self.assertEqual(image.format, "WEBP")
                 self.assertEqual(image.size, (4, 3))
+
+    def test_oversized_still_image_is_converted_within_output_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "photo.png"
+            pixels = random.Random(41).randbytes(2200 * 1600 * 3)
+            Image.frombytes("RGB", (2200, 1600), pixels).save(source, format="PNG")
+            self.assertGreater(source.stat().st_size, MAX_PROCESSED_IMAGE_BYTES)
+
+            converted = normalize_image(source, root / "converted")
+
+            self.assertEqual(converted.suffix, ".webp")
+            self.assertLessEqual(converted.stat().st_size, MAX_PROCESSED_IMAGE_BYTES)
+            with Image.open(converted) as image:
+                self.assertLessEqual(max(image.size), 2048)
 
     def test_rejects_mismatched_image_extension(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
