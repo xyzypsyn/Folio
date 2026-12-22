@@ -1,4 +1,16 @@
 (() => {
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest(".document-expand-toggle");
+    if (!button) return;
+    const content = button.previousElementSibling;
+    if (!content?.matches(".document-content")) return;
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    content.classList.toggle("document-content--collapsed", !expanded);
+    button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = expanded ? "Show less" : "Read more";
+  });
+
   function setBanner(element, state, text) {
     if (!element) return;
     element.textContent = text;

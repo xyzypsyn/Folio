@@ -485,10 +485,42 @@ kbd {
 }
 
 .editor-toolbar button[aria-pressed="true"],
+.markdown-mode-switch button[aria-pressed="true"],
 .mode-tab[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
+}
+
+.markdown-mode-switch {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.15rem;
+}
+
+.markdown-editor textarea[data-role="markdown-source"] {
+  min-height: 12rem;
+  resize: vertical;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.markdown-live-preview {
+  min-height: 12rem;
+  margin-top: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.3rem;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.markdown-live-preview > :first-child {
+  margin-top: 0;
+}
+
+.markdown-live-preview > :last-child {
+  margin-bottom: 0;
 }
 
 .link-popover {
@@ -1055,7 +1087,8 @@ kbd {
   }
 
   .selected-file-row,
-  .existing-file-row {
+  .existing-file-row,
+  .youtube-video-row {
     grid-template-columns: 1fr;
   }
 }
@@ -1333,12 +1366,11 @@ kbd {
   display: inline-flex;
   align-items: center;
 }
-.youtube-video-list { display: grid; gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
-.youtube-video-row { display: grid; gap: 0.35rem; padding: 0.7rem; border: 1px solid var(--rule-strong); border-radius: 0.35rem; background: color-mix(in srgb, CanvasText 2.5%, Canvas); }
-.youtube-video-heading { margin: 0; font-size: 0.95rem; }
-.youtube-video-preview { margin: 0; }
-.youtube-video-row > button { width: fit-content; min-width: 0; margin: 0; }
-.youtube-add-video { width: fit-content; min-width: 0; margin-top: 0.65rem; }
+.youtube-video-list { display: grid; gap: 0; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.youtube-video-row { display: grid; grid-template-columns: minmax(4.5rem, auto) minmax(8rem, 0.8fr) minmax(12rem, 1.4fr) auto; gap: 0.65rem; align-items: center; padding: 0.55rem; margin: 0.45rem 0; border: 1px solid var(--rule); border-radius: 0.3rem; background: var(--surface-subtle); }
+.youtube-video-heading { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.youtube-video-row > input { min-width: 0; margin: 0 !important; }
+.youtube-add-video { width: fit-content; min-width: 0; margin-top: 0.4rem; }
 
 .desktop-preview-main { display: grid; align-content: start; gap: 0.85rem; }
 .preview-output-summary { margin: 0; color: var(--muted); }

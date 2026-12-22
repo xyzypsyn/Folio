@@ -56,13 +56,26 @@
         {% endfor %}
       </div>
       {% elif item.kind == "document" %}
-        {% if item.filename.endswith(".html") %}
-      <a class="download-link" href="./vv/{{ item.filename }}" target="_blank" rel="noopener noreferrer">{{ item.title or "Open HTML document" }}</a>
+        {% if item.filename.lower().endswith(".pdf") %}
+      <a class="download-link" href="./vv/{{ item.filename }}" target="_blank" rel="noopener">Open PDF</a>
           {% if item.description %}<p class="document-description">{{ item.description }}</p>{% endif %}
-        {% elif item.filename.endswith(".txt") %}
+        {% elif item.filename.lower().endswith((".txt", ".md", ".markdown", ".html", ".htm")) %}
+          {% if item.text_html|length > 1200 %}
+      <div class="document-content document-content--collapsed">{{ item.text_html | safe }}</div>
+      <button class="document-expand-toggle" type="button" aria-expanded="false">Read more</button>
+          {% else %}
       <div class="document-content">{{ item.text_html | safe }}</div>
+          {% endif %}
+          {% if item.filename.lower().endswith((".html", ".htm")) %}
+      <a class="download-link" href="./vv/{{ item.filename }}" target="_blank" rel="noopener noreferrer">Open original HTML</a>
+          {% elif item.filename.lower().endswith(".txt") %}
+      <a class="download-link" href="./vv/{{ item.filename }}" target="_blank" rel="noopener noreferrer">Open TXT</a>
+          {% else %}
+      <a class="download-link" href="./vv/{{ item.filename }}" target="_blank" rel="noopener noreferrer">Open MD</a>
+          {% endif %}
+          {% if item.description %}<p class="document-description">{{ item.description }}</p>{% endif %}
         {% else %}
-      <a class="download-link" href="./vv/{{ item.filename }}" target="_blank" rel="noopener">Open document</a>
+      <a class="download-link" href="./vv/{{ item.filename }}" download>{{ item.title or "Download document" }}</a>
           {% if item.description %}<p class="document-description">{{ item.description }}</p>{% endif %}
         {% endif %}
       {% endif %}

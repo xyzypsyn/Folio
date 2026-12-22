@@ -29,6 +29,8 @@
   const desktopMode = document.body.classList.contains("desktop-workspace");
 
   const outputDisplay = form.dataset.outputDisplay || "build";
+  const suggestFilenameLabels = form.dataset.suggestFilenameLabels !== "false";
+  const useImageFilenameAsAlt = form.dataset.useImageFilenameAsAlt === "true";
   let slugWasEdited = false;
   let isDirty = false;
   let nextItemId = 0;
@@ -45,7 +47,7 @@
   const accepts = {
     gallery: ".jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif,.avif,.mpo,.dng",
     audio: ".mp3,audio/mpeg",
-    document: ".txt,.pdf,.html",
+    document: ".txt,.md,.markdown,.pdf,.html,.htm,.epub,.mobi,.azw,.azw3,.doc,.docx,.docm,.dot,.dotx,.odt,.ott,.rtf,.ppt,.pptx,.pptm,.odp,.key,.xls,.xlsx,.xlsm,.ods,.numbers,.pages,.csv",
   };
 
   function setBanner(element, state, text) {
@@ -63,6 +65,15 @@
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function documentAction(filename) {
+    const extension = filename.slice(filename.lastIndexOf(".") + 1).toLowerCase();
+    if (extension === "pdf") return { label: "Open PDF", download: false };
+    if (extension === "txt") return { label: "Open TXT", download: false };
+    if (["md", "markdown"].includes(extension)) return { label: "Open MD", download: false };
+    if (["html", "htm"].includes(extension)) return { label: "Open HTML", download: false };
+    return { label: `Download ${extension.toUpperCase()}`, download: true };
   }
 
   function markDirty() {
@@ -330,7 +341,7 @@
     return null;
   }
 
-  function addTextEditor(parent, id) {
+  function addRichTextEditor(parent, id) {
     const toolbar = document.createElement("div");
     toolbar.className = "editor-toolbar";
     toolbar.setAttribute("role", "group");
@@ -487,9 +498,240 @@
     return editor;
   }
 
+  function escapeMarkdownText(value) {
+    return value.replace(/([\\`*_{}\[\]()#+.!|>~-])/g, "\\$1");
+  }
+
+  function clipboardHtmlToMarkdown(source) {
+    const root = document.createElement("div");
+    root.append(cleanClipboardHTML(source));
+
+    const plainInline = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return escapeMarkdownText(node.nodeValue || "");
+      if (!(node instanceof Element)) return Array.from(node.childNodes || []).map(plainInline).join("");
+      const children = Array.from(node.childNodes).map(plainInline).join("");
+      if (node.tagName === "BR") return "  \n";
+      if (node.tagName === "STRONG" || node.tagName === "B") return `**${children}**`;
+      if (node.tagName === "EM" || node.tagName === "I") return `*${children}*`;
+      if (node.tagName === "CODE") return `\`${children.replaceAll("`", "\\`")}\``;
+      if (node.tagName === "A") {
+        const href = safeUrlOrNull(node.getAttribute("href") || "");
+        return href ? `[${children}](${href.replace(/[()]/g, "\\$&")})` : children;
+      }
+      return children;
+    };
+
+    const blocks = (node, depth = 0) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = (node.nodeValue || "").trim();
+        return text ? escapeMarkdownText(text) : "";
+      }
+      if (!(node instanceof Element)) {
+        return Array.from(node.childNodes || []).map((child) => blocks(child, depth)).filter(Boolean).join("\n\n");
+      }
+      const tag = node.tagName;
+      if (tag === "BR") return "\n";
+      if (/^H[1-6]$/.test(tag)) {
+        return `${"#".repeat(Number(tag[1]))} ${Array.from(node.childNodes).map(plainInline).join("").trim()}`;
+      }
+      if (tag === "PRE") {
+        const code = node.textContent.replace(/^\n+|\n+$/g, "");
+        return `\`\`\`\n${code}\n\`\`\``;
+      }
+      if (tag === "BLOCKQUOTE") {
+        return Array.from(node.childNodes).map((child) => blocks(child, depth)).join("\n\n")
+          .split("\n").map((line) => `> ${line}`).join("\n");
+      }
+      if (tag === "UL" || tag === "OL") {
+        let index = 0;
+        return Array.from(node.children).filter((child) => child.tagName === "LI").map((item) => {
+          index += 1;
+          const marker = tag === "OL" ? `${index}.` : "-";
+          const inline = Array.from(item.childNodes)
+            .filter((child) => !(child instanceof Element && ["UL", "OL"].includes(child.tagName)))
+            .map(plainInline).join("").trim();
+          const nested = Array.from(item.children)
+            .filter((child) => child.tagName === "UL" || child.tagName === "OL")
+            .map((child) => blocks(child, depth + 1));
+          return `${"  ".repeat(depth)}${marker} ${inline}${nested.length ? `\n${nested.join("\n")}` : ""}`;
+        }).join("\n");
+      }
+      if (tag === "TABLE") {
+        const rows = Array.from(node.querySelectorAll("tr"));
+        if (!rows.length) return "";
+        const cells = rows.map((row) => Array.from(row.children)
+          .filter((cell) => cell.tagName === "TH" || cell.tagName === "TD")
+          .map((cell) => Array.from(cell.childNodes).map(plainInline).join("").replaceAll("|", "\\|").trim()));
+        const columns = Math.max(...cells.map((row) => row.length));
+        const renderRow = (row) => `| ${Array.from({ length: columns }, (_, i) => row[i] || "").join(" | ")} |`;
+        return [renderRow(cells[0]), renderRow(Array(columns).fill("---")), ...cells.slice(1).map(renderRow)].join("\n");
+      }
+      if (["P", "DT", "DD"].includes(tag)) {
+        return Array.from(node.childNodes).map(plainInline).join("").trim();
+      }
+      if (["DIV", "SECTION", "FIGURE", "DL"].includes(tag)) {
+        const children = Array.from(node.childNodes);
+        const hasBlockChildren = children.some((child) => child instanceof Element &&
+          ["P", "DIV", "SECTION", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "BLOCKQUOTE", "PRE", "TABLE"].includes(child.tagName));
+        if (!hasBlockChildren) return plainInline(node).trim();
+        return children.map((child) => blocks(child, depth)).filter(Boolean).join("\n\n");
+      }
+      return plainInline(node);
+    };
+
+    return Array.from(root.childNodes).map((node) => blocks(node)).filter(Boolean).join("\n\n").trim();
+  }
+
+  function addTextEditor(parent, id, initialItem) {
+    if (initialItem?.editor_format === "html") return addRichTextEditor(parent, id);
+
+    const container = document.createElement("div");
+    container.className = "markdown-editor";
+    const toolbar = document.createElement("div");
+    toolbar.className = "editor-toolbar markdown-toolbar";
+    toolbar.setAttribute("role", "group");
+    toolbar.setAttribute("aria-label", "Markdown formatting");
+    const modes = document.createElement("div");
+    modes.className = "markdown-mode-switch";
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Text editor view");
+
+    const source = document.createElement("textarea");
+    source.dataset.role = "markdown-source";
+    source.setAttribute("aria-label", "Text content in Markdown");
+    source.rows = 10;
+    source.spellcheck = true;
+    source.value = initialItem?.text || "";
+    source.placeholder = "Write in Markdown. Paste rich text to convert headings, lists, links, emphasis, and tables.";
+
+    const preview = document.createElement("div");
+    preview.className = "markdown-live-preview text-content";
+    preview.hidden = true;
+    preview.setAttribute("aria-label", "Rendered text preview");
+    preview.setAttribute("aria-live", "polite");
+    const previewStatus = document.createElement("p");
+    previewStatus.className = "hint markdown-preview-status";
+    previewStatus.setAttribute("role", "status");
+    previewStatus.hidden = true;
+
+    let previewRequest = 0;
+    let previewTimer = null;
+    const renderPreview = async () => {
+      const requestId = ++previewRequest;
+      previewStatus.textContent = "Rendering preview…";
+      const data = new FormData();
+      data.append("csrf_token", form.elements.csrf_token.value);
+      data.append("text", source.value);
+      try {
+        const response = await fetch("/api/markdown-preview", { method: "POST", body: data });
+        const result = await response.json();
+        if (requestId !== previewRequest) return;
+        if (!response.ok) throw new Error(result.error || "Unable to render preview.");
+        preview.innerHTML = result.html;
+        previewStatus.textContent = "Preview uses the generated site’s Markdown renderer.";
+      } catch (error) {
+        if (requestId !== previewRequest) return;
+        previewStatus.textContent = error.message || "Unable to render preview.";
+      }
+    };
+    const updatePreviewSoon = () => {
+      if (preview.hidden) return;
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(renderPreview, 250);
+    };
+
+    const setMode = (mode) => {
+      const showingPreview = mode === "preview";
+      source.hidden = showingPreview;
+      toolbar.hidden = showingPreview;
+      preview.hidden = !showingPreview;
+      previewStatus.hidden = !showingPreview;
+      writeButton.setAttribute("aria-pressed", String(!showingPreview));
+      previewButton.setAttribute("aria-pressed", String(showingPreview));
+      if (showingPreview) renderPreview();
+      else source.focus();
+    };
+
+    const writeButton = document.createElement("button");
+    writeButton.type = "button";
+    writeButton.textContent = "Write";
+    writeButton.setAttribute("aria-pressed", "true");
+    const previewButton = document.createElement("button");
+    previewButton.type = "button";
+    previewButton.textContent = "Preview";
+    previewButton.setAttribute("aria-pressed", "false");
+    writeButton.addEventListener("click", () => setMode("write"));
+    previewButton.addEventListener("click", () => setMode("preview"));
+    modes.append(writeButton, previewButton);
+
+    const applyInline = (before, after = before, fallback = "text") => {
+      const start = source.selectionStart;
+      const end = source.selectionEnd;
+      const selected = source.value.slice(start, end) || fallback;
+      source.setRangeText(`${before}${selected}${after}`, start, end, "select");
+      source.setSelectionRange(start + before.length, start + before.length + selected.length);
+      source.focus();
+      source.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const applyLinePrefix = (prefix) => {
+      const start = source.selectionStart;
+      const lineStart = source.value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+      source.setRangeText(prefix, lineStart, lineStart, "end");
+      source.focus();
+      source.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const applyLink = () => {
+      const start = source.selectionStart;
+      const end = source.selectionEnd;
+      const selected = source.value.slice(start, end) || "link text";
+      const url = "https://example.com";
+      const insertion = `[${selected}](${url})`;
+      source.setRangeText(insertion, start, end, "end");
+      const urlStart = start + selected.length + 3;
+      source.setSelectionRange(urlStart, urlStart + url.length);
+      source.focus();
+      source.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    for (const [label, action] of [
+      ["Bold", () => applyInline("**")],
+      ["Italic", () => applyInline("*")],
+      ["Link", applyLink],
+      ["Heading", () => applyLinePrefix("## ")],
+      ["Bulleted list", () => applyLinePrefix("- ")],
+      ["Quote", () => applyLinePrefix("> ")],
+      ["Code block", () => applyInline("```\n", "\n```", "code")],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.setAttribute("aria-label", `${label} in Markdown`);
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", action);
+      toolbar.append(button);
+    }
+
+    source.addEventListener("input", () => {
+      markDirty();
+      updatePreviewSoon();
+    });
+    source.addEventListener("paste", (event) => {
+      const html = event.clipboardData?.getData("text/html");
+      if (!html) return;
+      const converted = clipboardHtmlToMarkdown(html);
+      if (!converted) return;
+      event.preventDefault();
+      source.setRangeText(converted, source.selectionStart, source.selectionEnd, "end");
+      source.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    container.append(modes, toolbar, source, preview, previewStatus);
+    parent.append(container);
+    return source;
+  }
+
   function revokePreviewUrls(container) {
-    container.querySelectorAll("img[data-object-url]").forEach((img) => {
-      URL.revokeObjectURL(img.dataset.objectUrl);
+    container.querySelectorAll("[data-object-url]").forEach((element) => {
+      URL.revokeObjectURL(element.dataset.objectUrl);
     });
   }
 
@@ -548,7 +790,7 @@
         label.type = "text";
         label.className = "audio-file-label";
         label.value = block._audioLabels?.get(`${file.name}:${file.size}:${file.lastModified}`) || "";
-        label.placeholder = "Optional audio label";
+        label.placeholder = suggestFilenameLabels ? file.name : "Optional audio label";
         label.setAttribute("aria-label", `Optional label for ${file.name}`);
         label.addEventListener("input", () => {
           block._audioLabels?.set(`${file.name}:${file.size}:${file.lastModified}`, label.value);
@@ -569,6 +811,19 @@
         );
       } else {
         row.append(meta);
+        if (block.dataset.kind === "document") {
+          const objectUrl = URL.createObjectURL(file);
+          const action = documentAction(file.name);
+          const open = document.createElement("a");
+          open.className = "document-file-action";
+          open.href = objectUrl;
+          open.target = "_blank";
+          open.rel = "noopener noreferrer";
+          open.textContent = action.label;
+          open.dataset.objectUrl = objectUrl;
+          if (action.download) open.download = file.name;
+          row.append(open);
+        }
       }
       selectedList.append(row);
     });
@@ -589,40 +844,6 @@
       if (upButton) upButton.disabled = index === 0;
       if (downButton) downButton.disabled = index === total - 1;
     });
-  }
-
-  function parseYouTubePreview(raw) {
-    const value = raw.trim();
-    if (!value) return "";
-    if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
-    try {
-      const parsed = new URL(value);
-      const host = parsed.hostname.toLowerCase();
-      if (host === "youtu.be") {
-        const candidate = parsed.pathname.replace(/^\/+/, "").split("/")[0];
-        if (/^[A-Za-z0-9_-]{11}$/.test(candidate)) return candidate;
-      }
-      if (
-        host === "youtube.com" ||
-        host === "www.youtube.com" ||
-        host === "m.youtube.com" ||
-        host === "www.youtube-nocookie.com"
-      ) {
-        const v = parsed.searchParams.get("v");
-        if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
-        const segments = parsed.pathname.split("/").filter(Boolean);
-        if (
-          segments.length >= 2 &&
-          ["embed", "shorts", "live"].includes(segments[0]) &&
-          /^[A-Za-z0-9_-]{11}$/.test(segments[1])
-        ) {
-          return segments[1];
-        }
-      }
-    } catch {
-      return "";
-    }
-    return "";
   }
 
   function addItem(kind, initialItem = null, shouldFocus = true) {
@@ -684,6 +905,9 @@
     title.placeholder = kind === "document" ? "Optional link title" : "Optional heading for this block";
     title.addEventListener("input", markDirty);
     if (initialItem) title.value = initialItem.title || "";
+    if (kind === "document" && suggestFilenameLabels && initialItem?.file && !title.value) {
+      title.placeholder = initialItem.file;
+    }
 
     let primaryFocusTarget = title;
 
@@ -700,8 +924,8 @@
     }
 
     if (kind === "text") {
-      const editor = addTextEditor(block, id);
-      if (initialItem) editor.innerHTML = initialItem.editor_html || "";
+      const editor = addTextEditor(block, id, initialItem);
+      if (initialItem?.editor_format === "html") editor.innerHTML = initialItem.editor_html || "";
       primaryFocusTarget = editor;
     } else if (kind === "html") {
       const source = document.createElement("textarea");
@@ -737,38 +961,24 @@
         const rowId = ++videoRowId;
         const row = document.createElement("li");
         row.className = "youtube-video-row";
-        const heading = document.createElement("h3");
+        const heading = document.createElement("span");
         heading.className = "youtube-video-heading";
-        const videoTitle = makeTextControl(
-          row,
-          "Video title (optional)",
-          `item-youtube-${id}-title-${rowId}`,
-        );
+        const videoTitle = document.createElement("input");
+        videoTitle.type = "text";
+        videoTitle.id = `item-youtube-${id}-title-${rowId}`;
+        videoTitle.setAttribute("aria-label", `Video ${rowId} title (optional)`);
         videoTitle.placeholder = "Optional name for this video";
         videoTitle.className = "youtube-video-title";
         videoTitle.value = video.title || "";
         videoTitle.addEventListener("input", markDirty);
-        const videoUrl = makeTextControl(
-          row,
-          "YouTube video URL or ID",
-          `item-youtube-${id}-url-${rowId}`,
-        );
+        const videoUrl = document.createElement("input");
+        videoUrl.type = "text";
+        videoUrl.id = `item-youtube-${id}-url-${rowId}`;
+        videoUrl.setAttribute("aria-label", `Video ${rowId} YouTube URL or ID`);
         videoUrl.dataset.role = "youtube-url";
         videoUrl.placeholder = "Paste share link or 11-character video ID";
         videoUrl.value = video.video_url || "";
-        const ytPreview = document.createElement("p");
-        ytPreview.className = "hint youtube-video-preview";
-        const syncYtHint = () => {
-          const parsedId = parseYouTubePreview(videoUrl.value);
-          ytPreview.textContent = parsedId
-            ? `Video ID: ${parsedId} (embeds via youtube-nocookie.com)`
-            : "";
-        };
-        videoUrl.addEventListener("input", () => {
-          syncYtHint();
-          markDirty();
-        });
-        syncYtHint();
+        videoUrl.addEventListener("input", markDirty);
         const remove = makeButton(
           "Remove video",
           "Remove this YouTube video from the item",
@@ -780,7 +990,7 @@
           "danger-ghost",
         );
         remove.dataset.removeYoutubeVideo = "true";
-        row.append(heading, videoTitle.parentElement, videoUrl.parentElement, ytPreview, remove);
+        row.append(heading, videoTitle, videoUrl, remove);
         videoList.append(row);
         updateVideoRows();
         if (shouldFocus) videoUrl.focus();
@@ -817,7 +1027,7 @@
           ? "Choose or drop images (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF, MPO, DNG). Image imports up to 150 MiB; published output files must be 25 MiB or less."
           : kind === "audio"
             ? "Choose or drop one or more MP3 audio files (max 25 MiB each). Add an optional label to each file."
-            : "Choose or drop a TXT, PDF, or HTML document (max 25 MiB).";
+            : "Choose or drop Markdown, PDF, HTML, ebook, or office documents (max 25 MiB). Markdown displays in the post; EPUB and office files download.";
       dropzone.append(fileInput, dropHint);
       block.append(dropzone);
 
@@ -852,6 +1062,9 @@
       const mergeFiles = (incomingList) => {
         const incoming = Array.from(incomingList || []);
         if (!incoming.length) return;
+        if (kind === "document" && suggestFilenameLabels && !title.value.trim()) {
+          title.placeholder = incoming[0].name;
+        }
         if (kind === "audio" && (stagedFiles.length || initialAudioTracks.length)) {
           addSeparateAudioBatch(incoming);
           return;
@@ -881,6 +1094,9 @@
           mergeFiles(newlyPicked);
         } else {
           stagedFiles = Array.from(fileInput.files || []);
+          if (kind === "document" && suggestFilenameLabels && stagedFiles[0] && !title.value.trim()) {
+            title.placeholder = stagedFiles[0].name;
+          }
           refreshSelectedFiles(block, fileInput, selected, rememberRemainingFiles);
           markDirty();
         }
@@ -956,7 +1172,7 @@
           label.type = "text";
           label.className = "audio-existing-label";
           label.value = track.title || "";
-          label.placeholder = "Optional audio label";
+          label.placeholder = suggestFilenameLabels ? track.file : "Optional audio label";
           label.setAttribute("aria-label", `Optional label for ${track.file}`);
           label.addEventListener("input", markDirty);
           existingRow.append(
@@ -977,7 +1193,13 @@
         const text = document.createElement("p");
         text.className = "hint";
         text.textContent = `Current file: ${initialItem.file}. Choose a new file above to replace it.`;
-        existing.append(text);
+        const action = documentAction(initialItem.file);
+        const open = document.createElement("a");
+        open.className = "document-file-action";
+        open.href = `/preview/vv/${encodeURIComponent(initialItem.file)}`;
+        open.textContent = action.label;
+        if (action.download) open.download = initialItem.file;
+        existing.append(text, open);
         block.append(existing);
       }
       block.append(selected);
@@ -1383,13 +1605,17 @@
       const kind = block.dataset.kind;
       const title = block.querySelector('[data-role="item-title"]').value;
       if (kind === "text") {
-        const html = block.querySelector(".rich-editor").innerHTML;
-        if (!html.trim()) {
+        const markdown = block.querySelector('[data-role="markdown-source"]');
+        const editor = markdown || block.querySelector(".rich-editor");
+        const content = markdown ? markdown.value : editor.innerHTML;
+        if (!content.trim()) {
           setBanner(statusMessage, "error", "Text items cannot be empty.");
-          block.querySelector(".rich-editor").focus();
+          editor.focus();
           return;
         }
-        items.push({ type: "text", title, html });
+        items.push(markdown
+          ? { type: "text", title, text: content }
+          : { type: "text", title, html: content });
         continue;
       }
 
@@ -1445,7 +1671,7 @@
         files.forEach((file) => {
           const key = `asset-${fileIndex++}`;
           formData.append(key, file, file.name);
-          media.push({ file_key: key });
+          media.push({ file_key: key, alt: useImageFilenameAsAlt ? file.name : "" });
         });
         items.push({ type: kind, title, media });
         continue;

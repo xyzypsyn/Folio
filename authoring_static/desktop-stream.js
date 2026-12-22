@@ -200,7 +200,7 @@
     const time = document.createElement("time");
     time.dateTime = card.dataset.postTimestamp;
     time.textContent = post?.display_timestamp || (post?.timestamp ? formatTimestamp(post.timestamp) : "Unsaved post");
-    const initialStatus = post?.status || (post ? "published" : "draft");
+    const initialStatus = post?.status || "draft";
     const state = document.createElement("span");
     state.className = `post-status post-status--${initialStatus}`;
     state.textContent = initialStatus;

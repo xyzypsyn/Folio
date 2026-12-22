@@ -21,8 +21,11 @@ from .media import load_manifest
 from .parser import (
     MEDIA_FILENAME_PATTERN,
     IMAGE_EXTENSIONS,
+    HTML_DOCUMENT_EXTENSIONS,
+    RENDERED_DOCUMENT_EXTENSIONS,
     parse_post,
     render_markdown,
+    sanitize_document_html,
 )
 from .site_branding import render_logo_assets
 from .site_links import site_social_links
@@ -359,13 +362,7 @@ def _build_unlocked(
                 else [media.filename for media in subitem.audio]
                 if subitem.kind == "audio" and subitem.audio
                 else [subitem.filename]
-                if (
-                    subitem.kind == "audio"
-                    or (
-                        subitem.kind == "document"
-                        and subitem.filename.lower().endswith((".pdf", ".html"))
-                    )
-                )
+                if subitem.kind in {"audio", "document"}
                 else []
             )
         }
@@ -390,9 +387,20 @@ def _build_unlocked(
         for post in posts_to_render:
             enriched_subitems = []
             for subitem in post.subitems:
-                if subitem.kind == "document" and subitem.filename.lower().endswith(".txt"):
+                if (
+                    subitem.kind == "document"
+                    and Path(subitem.filename).suffix.lower() in RENDERED_DOCUMENT_EXTENSIONS
+                ):
                     text = references[subitem.filename].read_text(encoding="utf-8")
                     enriched_subitems.append(replace(subitem, text_html=render_markdown(text)))
+                elif (
+                    subitem.kind == "document"
+                    and Path(subitem.filename).suffix.lower() in HTML_DOCUMENT_EXTENSIONS
+                ):
+                    source_html = references[subitem.filename].read_text(encoding="utf-8")
+                    enriched_subitems.append(
+                        replace(subitem, text_html=sanitize_document_html(source_html))
+                    )
                 else:
                     enriched_subitems.append(subitem)
             enriched_posts.append(replace(post, subitems=tuple(enriched_subitems)))

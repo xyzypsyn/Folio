@@ -156,6 +156,28 @@ output = "build"
             self.assertEqual(settings["phone"], "+1 555 010 1234")
             self.assertTrue(settings["pages_enabled"])
 
+    def test_filename_label_suggestions_default_on_and_can_be_disabled(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            self.assertTrue(project_settings(root)["suggest_filename_labels"])
+            self.assertFalse(project_settings(root)["use_image_filename_as_alt"])
+
+            saved = save_project_settings(
+                root,
+                output="build",
+                pages_enabled=False,
+                project_name="",
+                branch="",
+                suggest_filename_labels=False,
+                use_image_filename_as_alt=True,
+            )
+
+            config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
+            self.assertFalse(saved["suggest_filename_labels"])
+            self.assertFalse(config["authoring"]["suggest_filename_labels"])
+            self.assertTrue(saved["use_image_filename_as_alt"])
+            self.assertTrue(config["authoring"]["use_image_filename_as_alt"])
+
     def test_social_handles_expand_to_profile_urls_and_website_stays_a_url(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))

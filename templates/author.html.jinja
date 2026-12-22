@@ -62,6 +62,8 @@
         class="composer-layout"
         data-edit-slug="{{ edit_slug }}"
         data-stream-item="{{ 'true' if stream_item else 'false' }}"
+        data-suggest-filename-labels="{{ 'true' if suggest_filename_labels else 'false' }}"
+        data-use-image-filename-as-alt="{{ 'true' if use_image_filename_as_alt else 'false' }}"
         data-initial-post="{{ initial_post|tojson|forceescape if editing else '' }}"
         data-output-display="{{ output_dir_display }}"
         data-index-exists="{{ 'true' if index_exists else 'false' }}"
@@ -142,7 +144,7 @@
 
             <div class="field-group">
               {% if stream_item %}
-              <input id="post-status" name="status" type="hidden" value="published">
+              <input id="post-status" name="status" type="hidden" value="{{ initial_post.status if initial_post else 'published' }}">
               {% else %}
               <label for="post-status">Status</label>
               <select id="post-status" name="status">

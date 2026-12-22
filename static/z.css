@@ -398,6 +398,36 @@ button:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.document-content--collapsed {
+  position: relative;
+  max-height: 16rem;
+  overflow: hidden;
+}
+
+.document-content--collapsed::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2.5rem;
+  background: linear-gradient(transparent, Canvas);
+  content: "";
+  pointer-events: none;
+}
+
+.document-expand-toggle {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: LinkText;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .document-content > :first-child {
   margin-top: 0;
 }
@@ -437,17 +467,20 @@ button:focus-visible,
 
 .lightbox-viewport {
   position: relative;
-  display: grid;
+  display: block;
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  place-items: center;
   touch-action: none;
+  overscroll-behavior: contain;
 }
 
 .lightbox-image {
   display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: auto;
   height: auto;
   min-width: 0;
@@ -455,6 +488,14 @@ button:focus-visible,
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  object-position: top left;
+  transform-origin: top left;
+  -webkit-user-drag: none;
+}
+
+.lightbox-image.is-positioned {
+  max-width: none;
+  max-height: none;
 }
 
 .lightbox.is-zoomed .lightbox-viewport {
@@ -467,9 +508,8 @@ button:focus-visible,
 }
 
 .lightbox.is-zoomed .lightbox-image {
-  max-width: none;
-  max-height: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .lightbox-toolbar {

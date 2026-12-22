@@ -1,6 +1,6 @@
 # Folio master roadmap
 
-Updated 2026-12-21 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
+Updated 2026-12-22 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
 around Folio's existing browser editor. [The package notes](packaging/ubuntu/README.md)
 record build commands and environment checks; this file sets product
 priorities and release gates.
@@ -97,6 +97,9 @@ starting a blank post. The sidebar has **New post**, and an edited post has a
 Published post headers keep the date and UTC time aligned to the right of the
 title, including on narrow windows.
 Settings now has a monospace font option for the generated blog and previews.
+New Text items use Markdown with a server-rendered Write/Preview switch and
+formatting toolbar; existing HTML-backed Text items remain editable as rich
+content. Pasted office formatting converts common blocks and tables to Markdown.
 Settings can enable `z.xml`, a static RSS feed of published post links with
 optional summaries; it has no media enclosures and omits drafts.
 Settings can also replace the published output with an empty index and
@@ -106,15 +109,36 @@ Audio titles are optional, and an image gallery can accumulate files from
 successive picker selections. The GTK shell already persists maximized state
 and window dimensions; restoring a window position is not portable across
 Wayland compositors.
+Generated pages now connect system media controls to the active audio element
+and refresh track metadata when playback starts or advances.
 
-Add an open-ended keyboard-first menu task: evaluate a GTK menubar or command
-menu for project open/switch, New and Close post, navigation, preview, and
-build, plus search, media, history, submissions, and settings. Every command
-and destination should work from the keyboard, with visible shortcut hints and
-standard Ubuntu access keys and accelerators (Alt for menu access and Ctrl
-shortcuts where appropriate). Keep post editing in the shared browser editor;
-the menu should invoke or navigate to those shared actions rather than add a
-second editor UI.
+Add a keyboard-first navigation and command structure for project open/switch,
+New and Close post, destinations, preview, build, search, media, history,
+submissions, and settings. Evaluate a GTK menubar or command menu with visible
+shortcut hints and standard Ubuntu access keys and accelerators (Alt for menu
+access and Ctrl shortcuts where appropriate). Add right-click context menus for
+relevant posts, media, and editing controls, with equivalent keyboard access.
+Keep the primary button-based interface streamlined: menus should expose
+secondary and contextual actions without hiding the common actions users need
+to find quickly. Keep post editing in the shared browser editor; commands should
+invoke or navigate to those shared actions rather than add a second editor UI.
+
+### Longer-term authoring direction
+
+Explore a more fully integrated, office-style text editor in the shared browser
+authoring interface, with a cohesive editing experience comparable in
+completeness to common in-browser document editors. Keep the default writing
+workspace focused and uncluttered, with formatting and document actions easy to
+find through a restrained toolbar, menus, and context menus. Prototype this
+direction before changing the stored post format; preserve existing Markdown
+and HTML-backed content and define a reversible compatibility or migration
+path for any format change.
+
+After the interaction and editor direction has settled, consider a longer-term
+refactor of the authoring front-end code to make its editing, navigation, and
+media workflows easier to maintain. Keep that work incremental, behavior
+preserving, and tied to demonstrated product needs rather than making a broad
+rewrite a prerequisite for UI improvements.
 
 **Completed in current worktree:** the desktop sidebar loads 30 post headers at
 a time and fetches older pages as the sidebar scrolls or when its accessible
@@ -293,8 +317,10 @@ resources. They do not block local site building.
 
 1. Resolve installed templates and static assets without the source checkout
    or a writable `/usr/share/folio`; use a private Python package identity.
-2. Choose and record the license and copyright holders; define versioning and
-   compatibility expectations.
+2. License and Debian copyright metadata are recorded as 0BSD for Folio's
+   program files. Define versioning and compatibility expectations; document
+   third-party notices if components are bundled into the package or site
+   output.
 3. Audit runtime dependencies and supported media formats using Ubuntu system
    Python, GTK, libadwaita, and WebKitGTK. Keep CLI and browser editor usable.
 4. Build from a clean tree; inspect package contents, maintainer scripts, and

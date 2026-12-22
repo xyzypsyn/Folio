@@ -1,13 +1,126 @@
 (() => {
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest(".document-expand-toggle");
+    if (!button) return;
+    const content = button.previousElementSibling;
+    if (!content?.matches(".document-content")) return;
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    content.classList.toggle("document-content--collapsed", !expanded);
+    button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = expanded ? "Show less" : "Read more";
+  });
+
+  const mediaSession = navigator.mediaSession || null;
+  let activeAudio = null;
+
+  function describeAudio(player) {
+    const track = player.closest(".audio-track");
+    const post = player.closest(".post");
+    const postTitle = post?.querySelector(".post-title")?.textContent.trim() || "";
+    const siteTitle = document.querySelector(".site-name")?.textContent.trim()
+      || document.title;
+    const tracksInGroup = track?.parentElement?.querySelectorAll("audio") || [];
+    const trackNumber = Array.from(tracksInGroup).indexOf(player) + 1;
+    const label = track?.querySelector(".audio-track-title")?.textContent.trim();
+    return {
+      title: label || (tracksInGroup.length > 1 ? `Track ${trackNumber}` : postTitle || "Audio track"),
+      artist: siteTitle,
+      album: postTitle || siteTitle,
+    };
+  }
+
+  function updateAudioPosition(player) {
+    if (!mediaSession?.setPositionState || player !== activeAudio) return;
+    if (!Number.isFinite(player.duration) || player.duration <= 0) return;
+    try {
+      mediaSession.setPositionState({
+        duration: player.duration,
+        playbackRate: Number.isFinite(player.playbackRate) ? player.playbackRate : 1,
+        position: Math.min(player.currentTime || 0, player.duration),
+      });
+    } catch {
+      // Some browsers reject position state while metadata is still loading.
+    }
+  }
+
+  function updateAudioSession(player, state) {
+    activeAudio = player;
+    if (!mediaSession) return;
+    try {
+      mediaSession.playbackState = state;
+    } catch {
+      // Keep audio playback working if a browser exposes only part of Media Session.
+    }
+    if (player && "MediaMetadata" in window) {
+      try {
+        mediaSession.metadata = new MediaMetadata(describeAudio(player));
+      } catch {
+        mediaSession.metadata = null;
+      }
+      updateAudioPosition(player);
+    }
+  }
+
+  function registerAudioAction(action, handler) {
+    if (!mediaSession?.setActionHandler) return;
+    try {
+      mediaSession.setActionHandler(action, handler);
+    } catch {
+      // Media Session actions vary across browsers and operating systems.
+    }
+  }
+
+  registerAudioAction("play", () => {
+    const playback = activeAudio?.play();
+    playback?.catch(() => {});
+  });
+  registerAudioAction("pause", () => activeAudio?.pause());
+  registerAudioAction("stop", () => {
+    if (!activeAudio) return;
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    updateAudioPosition(activeAudio);
+  });
+  registerAudioAction("seekbackward", (details) => {
+    if (!activeAudio) return;
+    const seekOffset = Number.isFinite(details?.seekOffset) && details.seekOffset > 0
+      ? details.seekOffset : 10;
+    activeAudio.currentTime = Math.max(0, activeAudio.currentTime - seekOffset);
+  });
+  registerAudioAction("seekforward", (details) => {
+    if (!activeAudio) return;
+    const seekOffset = Number.isFinite(details?.seekOffset) && details.seekOffset > 0
+      ? details.seekOffset : 10;
+    const upperBound = Number.isFinite(activeAudio.duration)
+      ? activeAudio.duration : activeAudio.currentTime + seekOffset;
+    activeAudio.currentTime = Math.min(upperBound, activeAudio.currentTime + seekOffset);
+  });
+  registerAudioAction("seekto", (details) => {
+    if (!activeAudio || !Number.isFinite(details?.seekTime)) return;
+    if (details.fastSeek && typeof activeAudio.fastSeek === "function") activeAudio.fastSeek(details.seekTime);
+    else activeAudio.currentTime = details.seekTime;
+  });
+
   document.addEventListener("play", (event) => {
     if (!(event.target instanceof HTMLAudioElement)) return;
+    updateAudioSession(event.target, "playing");
     document.querySelectorAll("audio").forEach((player) => {
       if (player !== event.target) player.pause();
     });
   }, true);
 
+  document.addEventListener("pause", (event) => {
+    if (event.target === activeAudio) updateAudioSession(activeAudio, "paused");
+  }, true);
+
+  document.addEventListener("timeupdate", (event) => {
+    if (event.target === activeAudio) updateAudioPosition(activeAudio);
+  }, true);
+
   document.addEventListener("ended", (event) => {
     if (!(event.target instanceof HTMLAudioElement)) return;
+    if (event.target === activeAudio) updateAudioSession(activeAudio, "paused");
     const players = Array.from(document.querySelectorAll("audio"));
     const currentIndex = players.indexOf(event.target);
     if (currentIndex < 0) return;
@@ -161,15 +274,10 @@
     }
     const zoomed = isZoomed();
     dialog.classList.toggle("is-zoomed", zoomed);
-    if (zoomed) {
-      image.style.width = `${renderedWidth}px`;
-      image.style.height = `${renderedHeight}px`;
-      image.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
-    } else {
-      image.style.width = "";
-      image.style.height = "";
-      image.style.transform = "";
-    }
+    image.style.width = `${renderedWidth}px`;
+    image.style.height = `${renderedHeight}px`;
+    image.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    image.classList.add("is-positioned");
     zoomLevel.textContent = `${Math.round(scale * 100)}%`;
   }
 
@@ -259,6 +367,7 @@
     image.style.width = "";
     image.style.height = "";
     image.style.transform = "";
+    image.classList.remove("is-positioned");
     zoomLevel.textContent = "";
     counter.textContent = `${currentIndex + 1} / ${gallery.length}`;
     const multiple = gallery.length > 1;

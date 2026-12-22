@@ -195,7 +195,7 @@
       }
       setMessage(
         "success",
-        "Settings saved. Site identity changes appear after the next build or deployment.",
+        "Settings saved.",
       );
     } catch (error) {
       setMessage("error", error.message || "Unable to save settings.");

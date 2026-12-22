@@ -157,15 +157,23 @@ rewrite published output; run **Build published site** when ready. The CLI
 equivalent is `.venv/bin/folio --project-dir "$HOME/blogs/f21p" delete my-post
 --yes`. Deleted media IDs remain reserved and are not reused.
 
-Text items support Markdown and show typed HTML tags literally on the site.
-The browser editor's **HTML code** item renders sanitized markup; formatted
-clipboard paste can also create rich content. The Ubuntu desktop shell hosts
-this same browser editor. The former GTK editor remains available only as an
-experimental option through `folio desktop --experimental-gtk`. Gallery image
-description controls are paused; existing saved descriptions are preserved.
-Audio must be MP3. TXT documents
-are rendered as post content; PDFs are linked. HTML documents open from a link
-in a new tab and can have an optional title and description. YouTube items use the
+New Text items use Markdown, with a **Write/Preview** switch and formatting
+toolbar. The preview uses Folio's site renderer. Pasting formatted text
+converts common headings, lists, links, emphasis, code blocks, and tables to
+Markdown. Existing rich HTML Text items stay in the rich editor so opening and
+saving them does not convert their stored content. The separate **HTML code**
+item renders sanitized markup. The Ubuntu desktop shell hosts this same browser
+editor. The former GTK editor remains available only as an experimental option
+through `folio desktop --experimental-gtk`. Gallery image description controls
+are paused; existing saved descriptions are preserved.
+Audio must be MP3. TXT, Markdown (`.md` or `.markdown`), and sanitized HTML
+documents render inline. Long inline documents start collapsed with **Read
+more** and can be expanded in place; TXT has an **Open TXT** link, Markdown
+has an **Open MD** link, and HTML has an **Open original HTML** link. PDFs open
+in a new tab with an **Open PDF** link; other supported document types, including EPUB,
+Word, OpenDocument, spreadsheet, and presentation files, download from the
+generated site. Document uploads are limited to 25 MiB. Documents can have an
+optional title and description. YouTube items use the
 privacy-enhanced `youtube-nocookie.com` embed, but still contact YouTube during
 playback. Unlisted videos can be watched by anyone with the link.
 
@@ -176,7 +184,15 @@ video to the current item; **Add YouTube video** creates a separate item.
 Selecting multiple MP3s together creates one audio item with a player and
 optional label for each track. A later file selection creates a separate audio
 item. In generated pages, **Download audio** saves the corresponding MP3; the
-desktop app places downloads in the user's Downloads folder.
+desktop app places downloads in the user's Downloads folder. **Settings →
+Authoring defaults** can show filenames as gray suggestions for document titles
+and audio labels. These suggestions stay optional and are not saved as labels.
+It can also use newly uploaded image filenames as fallback alt text when enabled.
+This setting is off by default; descriptive filenames work better than camera
+number filenames, and existing image descriptions are left unchanged. On
+browsers that support Media Session, system and lock-screen play, pause, and
+seek controls follow the active audio track, including when playback advances
+to the next track.
 
 Supported still images are JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF,
 MPO, and DNG (including iPhone ProRAW). BMP, TIFF, HEIC/HEIF, AVIF, MPO, and

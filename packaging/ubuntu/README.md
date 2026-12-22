@@ -48,9 +48,10 @@ this dependency aligned with the supported Ubuntu release.
    existing `~/.config/author/state.json` recent-project list.
 5. Audit supported image formats and runtime dependencies using Ubuntu system
    Python. Keep optional format support explicit in the UI and documentation.
-6. Add Debian copyright metadata, versioning and compatibility guidance.
-   Keep the command, application name, desktop file, icon, and help text
-   consistent.
+6. Define versioning and compatibility guidance. Keep the command,
+   application name, desktop file, icon, and help text consistent. The
+   program uses 0BSD; the package installs machine-readable Debian copyright
+   metadata at `/usr/share/doc/folio/copyright`.
 7. Build repeatably from a clean tree; inspect archive contents and maintainer
    scripts for project content, credentials, caches, development files, and
    network side effects.

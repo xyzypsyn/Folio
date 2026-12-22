@@ -390,14 +390,21 @@ branch = "main"
                         "title": "Unlisted test clip",
                         "video_url": "https://youtu.be/abcdefghijk",
                     },
+                    {
+                        "type": "document",
+                        "title": "Attached PDF",
+                        "file_key": "asset-1",
+                    },
                 ],
             }
+            pdf_buffer = io.BytesIO(b"%PDF-1.4\n% Folio test PDF\n%%EOF\n")
             response = client.post(
                 "/api/posts",
                 data={
                     "csrf_token": csrf_token,
                     "payload": json.dumps(payload),
                     "asset-0": (image_buffer, "purple.png"),
+                    "asset-1": (pdf_buffer, "attachment.pdf"),
                 },
                 content_type="multipart/form-data",
             )
@@ -421,6 +428,10 @@ branch = "main"
             self.assertEqual(published_preview_response.status_code, 200)
             self.assertIn(b"Purple square", published_preview_response.data)
             published_preview_response.close()
+            posts_page = client.get("/posts")
+            self.assertEqual(posts_page.status_code, 200)
+            self.assertIn(b">Open PDF</a>", posts_page.data)
+            posts_page.close()
             generated = (root / "build/index.html").read_text(encoding="utf-8")
             self.assertIn("12-16-26 17:05:14 UTC", generated)
             self.assertIn('alt="Purple square"', generated)
@@ -429,7 +440,15 @@ branch = "main"
                 generated,
             )
             self.assertIn('title="Unlisted test clip"', generated)
+            self.assertIn(
+                'href="./vv/00002.pdf" target="_blank" rel="noopener">Open PDF</a>',
+                generated,
+            )
             self.assertTrue((root / "content/media/vv/00001.png").is_file())
+            author_pdf = client.get("/author-media/00002.pdf")
+            self.assertEqual(author_pdf.status_code, 200)
+            self.assertEqual(author_pdf.data, b"%PDF-1.4\n% Folio test PDF\n%%EOF\n")
+            author_pdf.close()
 
             mismatched_image = io.BytesIO()
             Image.new("RGB", (3, 3), "orange").save(mismatched_image, format="PNG")
@@ -600,6 +619,9 @@ branch = "main"
                     "monospace_font": "on",
                     "rss_enabled_submitted": "1",
                     "rss_enabled": "on",
+                    "suggest_filename_labels_submitted": "1",
+                    "use_image_filename_as_alt_submitted": "1",
+                    "use_image_filename_as_alt": "on",
                     "pages_enabled": "on",
                     "project_name": "test-journal",
                     "branch": "main",
@@ -609,6 +631,8 @@ branch = "main"
             self.assertEqual(settings_response.json["settings"]["output"], "release")
             self.assertTrue(settings_response.json["settings"]["monospace_font"])
             self.assertTrue(settings_response.json["settings"]["rss_enabled"])
+            self.assertFalse(settings_response.json["settings"]["suggest_filename_labels"])
+            self.assertTrue(settings_response.json["settings"]["use_image_filename_as_alt"])
             self.assertEqual(settings_response.json["settings"]["social_links"]["instagram"], "@test_journal")
             self.assertEqual(
                 settings_response.json["settings"]["site_title"],

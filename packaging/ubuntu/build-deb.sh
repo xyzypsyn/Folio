@@ -11,6 +11,7 @@ trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
 
 app_dir="$stage/usr/share/folio"
 mkdir -p "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/share/applications" \
+    "$stage/usr/share/doc/folio" \
     "$stage/usr/share/icons/hicolor/scalable/apps" \
     "$app_dir/src" "$app_dir/templates" "$app_dir/static" \
     "$app_dir/authoring_static" "$app_dir/functions/api"
@@ -18,6 +19,7 @@ mkdir -p "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/share/applications" \
 install -m 755 "$source_root/packaging/ubuntu/folio" "$stage/usr/bin/folio"
 install -m 644 "$source_root/packaging/ubuntu/folio.desktop" "$stage/usr/share/applications/folio.desktop"
 install -m 644 "$source_root/packaging/ubuntu/folio.svg" "$stage/usr/share/icons/hicolor/scalable/apps/folio.svg"
+install -m 644 "$source_root/packaging/ubuntu/copyright" "$stage/usr/share/doc/folio/copyright"
 install -m 644 "$source_root"/src/*.py "$app_dir/src/"
 install -m 644 "$source_root"/templates/*.jinja "$app_dir/templates/"
 install -m 644 "$source_root"/static/* "$app_dir/static/"

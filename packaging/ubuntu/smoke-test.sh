@@ -18,6 +18,9 @@ app="$stage/package/usr/share/folio"
 test -f "$app/templates/index.html.jinja"
 test -f "$app/functions/api/submit.js"
 test -f "$stage/package/usr/share/applications/folio.desktop"
+test -f "$stage/package/usr/share/doc/folio/copyright"
+grep -q '^Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/$' "$stage/package/usr/share/doc/folio/copyright"
+grep -q '^License: 0BSD$' "$stage/package/usr/share/doc/folio/copyright"
 test -x "$launcher"
 test "$(dpkg-deb --field "$package" Package)" = folio
 test "$(dpkg-deb --field "$package" Architecture)" = all

@@ -83,6 +83,12 @@ items:
   - type: document
     title: Plain text form
     file: 00004.txt
+  - type: document
+    title: Markdown form
+    file: 00005.md
+  - type: document
+    title: PDF form
+    file: 00006.pdf
 ---
 """
             (root / "content/posts/2026-12-16-entry.txt").write_text(
@@ -127,6 +133,13 @@ Draft details.
                 "**Plain text body**",
                 encoding="utf-8",
             )
+            (root / "content/media/vv/00005.md").write_text(
+                "# Markdown source\n\n" + "A long Markdown paragraph. " * 80,
+                encoding="utf-8",
+            )
+            (root / "content/media/vv/00006.pdf").write_bytes(
+                b"%PDF-1.4\n% fixture\n%%EOF\n"
+            )
             (root / "content/media/manifest.json").write_text(
                 json.dumps(
                     {
@@ -153,6 +166,18 @@ Draft details.
                                 "file": "00004.txt",
                                 "type": "document",
                                 "title": "Plain text form",
+                                "post": "complete-entry",
+                            },
+                            {
+                                "file": "00005.md",
+                                "type": "document",
+                                "title": "Markdown form",
+                                "post": "complete-entry",
+                            },
+                            {
+                                "file": "00006.pdf",
+                                "type": "document",
+                                "title": "PDF form",
                                 "post": "complete-entry",
                             },
                         ]
@@ -230,18 +255,34 @@ Draft details.
             self.assertNotIn('href="./vv/00003.html" download', output)
             self.assertIn(
                 'href="./vv/00003.html" target="_blank" rel="noopener noreferrer">'
-                'Long form</a>',
+                'Open original HTML</a>',
                 output,
             )
             self.assertIn("Read the full article.", output)
-            self.assertNotIn("Rendered content.", output)
+            self.assertIn("Rendered content.", output)
             self.assertNotIn("bad()", output)
             self.assertIn("<strong>Plain text body</strong>", output)
+            self.assertIn('href="./vv/00004.txt" target="_blank" rel="noopener noreferrer">Open TXT</a>', output)
+            self.assertIn("document-content document-content--collapsed", output)
+            self.assertIn('aria-expanded="false">Read more</button>', output)
+            self.assertIn('href="./vv/00005.md" target="_blank" rel="noopener noreferrer">Open MD</a>', output)
+            self.assertIn('href="./vv/00006.pdf" target="_blank" rel="noopener">Open PDF</a>', output)
             self.assertEqual(
                 (root / "build/vv/00003.html").read_bytes(),
                 (root / "content/media/vv/00003.html").read_bytes(),
             )
-            self.assertFalse((root / "build/vv/00004.txt").exists())
+            self.assertEqual(
+                (root / "build/vv/00004.txt").read_bytes(),
+                (root / "content/media/vv/00004.txt").read_bytes(),
+            )
+            self.assertEqual(
+                (root / "build/vv/00005.md").read_bytes(),
+                (root / "content/media/vv/00005.md").read_bytes(),
+            )
+            self.assertEqual(
+                (root / "build/vv/00006.pdf").read_bytes(),
+                (root / "content/media/vv/00006.pdf").read_bytes(),
+            )
             self.assertTrue((root / "build/vv/00001.png").is_file())
             self.assertTrue((root / "build/vv/00002.mp3").is_file())
             self.assertTrue((root / "build/z.js").is_file())

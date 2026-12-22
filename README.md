@@ -62,6 +62,15 @@ directory:
 The project directory can also be selected through `folio setup`. Folio
 remembers the selected project for later use.
 
+## License
+
+Folio's program code and included program assets are licensed under the
+Zero-Clause BSD License (0BSD). See [LICENSE](LICENSE). Uploaded site content
+and other project files remain the property and responsibility of their
+respective owners; this license does not relicense them. Third-party
+components retain their own licenses, which are documented with the relevant
+distribution when bundled.
+
 ## Posts and media
 
 Posts are UTF-8 text files with YAML front matter and ordered content items.

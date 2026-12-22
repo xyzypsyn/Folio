@@ -515,6 +515,7 @@ def get_post_editor_record(project_root: Path, slug: str) -> dict[str, Any]:
     structured = "items" in metadata
     for index, item in enumerate(record["items"]):
         if item["type"] == "text":
+            item["editor_format"] = "html" if "html" in item else "markdown"
             if structured:
                 item["editor_html"] = post.subitems[index].text_html
             else:

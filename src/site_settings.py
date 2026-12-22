@@ -52,6 +52,7 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     site = config.get("site", {})
     paths = config.get("paths", {})
     deploy = config.get("deploy", {})
+    authoring = config.get("authoring", {})
     if not isinstance(site, dict):
         raise SourceError("config.toml: project requires a [site] table")
     site_title = site.get("title", "Journal")
@@ -93,6 +94,14 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         raise SourceError("config.toml: site.rss_enabled must be a boolean")
     if not isinstance(paths, dict):
         raise SourceError("config.toml: project requires a [paths] table")
+    if not isinstance(authoring, dict):
+        raise SourceError("config.toml: authoring must be a table")
+    suggest_filename_labels = authoring.get("suggest_filename_labels", True)
+    if not isinstance(suggest_filename_labels, bool):
+        raise SourceError("config.toml: authoring.suggest_filename_labels must be a boolean")
+    use_image_filename_as_alt = authoring.get("use_image_filename_as_alt", False)
+    if not isinstance(use_image_filename_as_alt, bool):
+        raise SourceError("config.toml: authoring.use_image_filename_as_alt must be a boolean")
     if not isinstance(deploy, dict):
         deploy = {}
     site_social_links(site)  # validate stored values, including legacy HTTPS URLs
@@ -115,6 +124,8 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "monospace_font": monospace_font,
         "show_submit_link": show_submit_link,
         "rss_enabled": rss_enabled,
+        "suggest_filename_labels": suggest_filename_labels,
+        "use_image_filename_as_alt": use_image_filename_as_alt,
         "has_logo": (project_root / LOGO_SOURCE).is_file(),
         "submissions_database": submission_database(project_root),
     }
@@ -148,6 +159,8 @@ def save_project_settings(
     monospace_font: bool | None = None,
     show_submit_link: bool | None = None,
     rss_enabled: bool | None = None,
+    suggest_filename_labels: bool | None = None,
+    use_image_filename_as_alt: bool | None = None,
     submissions_database: str | None = None,
 ) -> dict[str, Any]:
     root = project_root.resolve()
@@ -243,6 +256,18 @@ def save_project_settings(
         if not isinstance(site_table, Table):
             raise SourceError("config.toml: project requires a [site] table")
         site_table["rss_enabled"] = bool(rss_enabled)
+
+    if suggest_filename_labels is not None or use_image_filename_as_alt is not None:
+        authoring_table = document.get("authoring")
+        if authoring_table is None:
+            authoring_table = tomlkit.table()
+            document["authoring"] = authoring_table
+        if not isinstance(authoring_table, Table):
+            raise SourceError("config.toml: authoring must be a table")
+        if suggest_filename_labels is not None:
+            authoring_table["suggest_filename_labels"] = bool(suggest_filename_labels)
+        if use_image_filename_as_alt is not None:
+            authoring_table["use_image_filename_as_alt"] = bool(use_image_filename_as_alt)
 
     if site_title is not None:
         site_table = document.get("site")

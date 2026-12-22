@@ -178,6 +178,42 @@
         </fieldset>
 
         <fieldset>
+          <legend>Authoring defaults</legend>
+          <input type="hidden" name="suggest_filename_labels_submitted" value="1">
+          <label class="toggle-switch" for="settings-suggest-filename-labels">
+            <input
+              id="settings-suggest-filename-labels"
+              class="toggle-switch-input"
+              name="suggest_filename_labels"
+              type="checkbox"
+              role="switch"
+              {% if settings.suggest_filename_labels %}checked{% endif %}
+            >
+            <span class="toggle-switch-track" aria-hidden="true">
+              <span class="toggle-switch-thumb"></span>
+            </span>
+            <span class="toggle-switch-label">Suggest filenames for document and audio labels</span>
+          </label>
+          <p>Shows the selected filename as a placeholder. It does not fill or save the title or track label.</p>
+          <input type="hidden" name="use_image_filename_as_alt_submitted" value="1">
+          <label class="toggle-switch" for="settings-image-filename-alt">
+            <input
+              id="settings-image-filename-alt"
+              class="toggle-switch-input"
+              name="use_image_filename_as_alt"
+              type="checkbox"
+              role="switch"
+              {% if settings.use_image_filename_as_alt %}checked{% endif %}
+            >
+            <span class="toggle-switch-track" aria-hidden="true">
+              <span class="toggle-switch-thumb"></span>
+            </span>
+            <span class="toggle-switch-label">Use image filenames as fallback alt text</span>
+          </label>
+          <p>Uses the uploaded filename for newly added images. Existing image descriptions stay unchanged. Filenames may not describe an image well; use descriptive filenames for better accessibility.</p>
+        </fieldset>
+
+        <fieldset>
           <legend>Visitor submissions</legend>
           <label for="submissions-database">Submissions D1 database</label>
           <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64">

@@ -30,7 +30,19 @@ HEADING_PATTERN = re.compile(r"^##[ \t]+(.+?)\s*$", re.MULTILINE)
 IMAGE_PATTERN = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
 MEDIA_FILENAME_PATTERN = re.compile(r"^[0-9]{5}\.[a-z0-9]+$")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-DOCUMENT_EXTENSIONS = {".html", ".pdf", ".txt"}
+RENDERED_DOCUMENT_EXTENSIONS = {".md", ".markdown", ".txt"}
+HTML_DOCUMENT_EXTENSIONS = {".htm", ".html"}
+BROWSER_DOCUMENT_EXTENSIONS = HTML_DOCUMENT_EXTENSIONS | {".pdf"}
+DOWNLOAD_DOCUMENT_EXTENSIONS = {
+    ".azw", ".azw3", ".csv", ".doc", ".docm", ".docx", ".dot", ".dotx",
+    ".epub", ".key", ".mobi", ".numbers", ".odp", ".ods", ".odt", ".ott",
+    ".pages", ".ppt", ".pptm", ".pptx", ".rtf", ".xls", ".xlsm", ".xlsx",
+}
+DOCUMENT_EXTENSIONS = (
+    RENDERED_DOCUMENT_EXTENSIONS
+    | BROWSER_DOCUMENT_EXTENSIONS
+    | DOWNLOAD_DOCUMENT_EXTENSIONS
+)
 SUBITEM_KINDS = {"gallery", "audio", "text", "document", "youtube"}
 ALLOWED_DOCUMENT_TAGS = {
     "p", "br", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -196,12 +208,56 @@ def extract_images(body: str, source: Path) -> tuple[ImageReference, ...]:
 
 
 def render_markdown(source_text: str) -> str:
-    escaped = re.sub(
-        r"<[^>]*>",
-        lambda match: html.escape(match.group(0)),
-        source_text,
+    raw_html_pattern = re.compile(r"<[^>]*>")
+    opening_fence_pattern = re.compile(
+        r"^(?P<indent> {0,3})(?P<fence>`{3,}|~{3,})(?P<info>[^\r\n]*)(?:\r?\n|$)"
     )
-    return markdown.markdown(escaped, extensions=[SafeContentExtension()])
+    lines = source_text.splitlines(keepends=True)
+    escaped_parts: list[str] = []
+    plain_lines: list[str] = []
+
+    def escape_raw_html(value: str) -> str:
+        return raw_html_pattern.sub(
+            lambda match: html.escape(match.group(0)),
+            value,
+        )
+
+    def flush_plain_lines() -> None:
+        if plain_lines:
+            escaped_parts.append(escape_raw_html("".join(plain_lines)))
+            plain_lines.clear()
+
+    line_index = 0
+    while line_index < len(lines):
+        opening = opening_fence_pattern.match(lines[line_index])
+        if not opening or (
+            opening.group("fence").startswith("`") and "`" in opening.group("info")
+        ):
+            plain_lines.append(lines[line_index])
+            line_index += 1
+            continue
+
+        flush_plain_lines()
+        fence = opening.group("fence")
+        closing_pattern = re.compile(
+            rf"^ {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*(?:\r?\n|$)"
+        )
+        end_index = line_index + 1
+        while end_index < len(lines) and not closing_pattern.match(lines[end_index]):
+            end_index += 1
+        if end_index < len(lines):
+            end_index += 1
+        else:
+            end_index = len(lines)
+        escaped_parts.append("".join(lines[line_index:end_index]))
+        line_index = end_index
+
+    flush_plain_lines()
+    escaped = "".join(escaped_parts)
+    return markdown.markdown(
+        escaped,
+        extensions=["fenced_code", "tables", SafeContentExtension()],
+    )
 
 
 def _require_item_text(item: dict[str, object], key: str, source: Path) -> str:

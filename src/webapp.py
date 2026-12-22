@@ -49,7 +49,15 @@ from .deployment import deploy_pages, deploy_pages_stream, list_pages_projects
 from .frontmatter import SourceError
 from .image_import import normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
-from .parser import parse_post, render_markdown
+from .parser import (
+    DOCUMENT_EXTENSIONS,
+    HTML_DOCUMENT_EXTENSIONS,
+    MEDIA_FILENAME_PATTERN,
+    RENDERED_DOCUMENT_EXTENSIONS,
+    parse_post,
+    render_markdown,
+    sanitize_document_html,
+)
 from .site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
 from .site_branding import LOGO_SOURCE, save_logo
 from .site_clear import clear_site
@@ -59,7 +67,6 @@ from .workspaces import APPLICATION_ROOT
 from .youtube import extract_youtube_video_id
 
 
-DOCUMENT_EXTENSIONS = {".html", ".pdf", ".txt"}
 DESKTOP_POST_PAGE_SIZE = 30
 DESKTOP_STREAM_PAGE_SIZE = 8
 
@@ -281,6 +288,8 @@ def create_app(project_root: Path) -> Flask:
             "pages_project_name": settings["project_name"],
             "pages_branch": settings["branch"],
             "blog_dark_mode": settings["dark_mode"],
+            "suggest_filename_labels": settings["suggest_filename_labels"],
+            "use_image_filename_as_alt": settings["use_image_filename_as_alt"],
         }
 
     def author_output_summary() -> dict[str, object]:
@@ -620,6 +629,14 @@ def create_app(project_root: Path) -> Flask:
                 rss_enabled: bool | None = request.form.get("rss_enabled") in {"on", "true", "1"}
             else:
                 rss_enabled = None
+            if "suggest_filename_labels_submitted" in request.form or "suggest_filename_labels" in request.form:
+                suggest_filename_labels: bool | None = request.form.get("suggest_filename_labels") in {"on", "true", "1"}
+            else:
+                suggest_filename_labels = None
+            if "use_image_filename_as_alt_submitted" in request.form or "use_image_filename_as_alt" in request.form:
+                use_image_filename_as_alt: bool | None = request.form.get("use_image_filename_as_alt") in {"on", "true", "1"}
+            else:
+                use_image_filename_as_alt = None
             settings = save_project_settings(
                 project_root,
                 output=request.form.get("output", ""),
@@ -635,6 +652,8 @@ def create_app(project_root: Path) -> Flask:
                 monospace_font=monospace_font,
                 show_submit_link=show_submit_link,
                 rss_enabled=rss_enabled,
+                suggest_filename_labels=suggest_filename_labels,
+                use_image_filename_as_alt=use_image_filename_as_alt,
                 submissions_database=request.form.get("submissions_database"),
             )
             logo_upload = request.files.get("logo")
@@ -693,6 +712,14 @@ def create_app(project_root: Path) -> Flask:
             output_stale=summary["output_stale"],
             output_file_count=summary["output_file_count"],
         )
+
+    @app.post("/api/markdown-preview")
+    def markdown_preview_api():
+        require_local_csrf()
+        source = request.form.get("text", "")
+        if len(source) > 200_000:
+            return jsonify(error="Text preview is limited to 200,000 characters."), 413
+        return jsonify(html=render_markdown(source))
 
     @app.get("/history/<slug>")
     def post_history_page(slug: str):
@@ -818,10 +845,23 @@ def create_app(project_root: Path) -> Flask:
                 post = parse_post(source)
                 subitems = []
                 for item in post.subitems:
-                    if item.kind == "document" and item.filename.lower().endswith(".txt"):
+                    if (
+                        item.kind == "document"
+                        and Path(item.filename).suffix.lower() in RENDERED_DOCUMENT_EXTENSIONS
+                    ):
                         item = replace(
                             item,
                             text_html=render_markdown(
+                                (media_dir / item.filename).read_text(encoding="utf-8")
+                            ),
+                        )
+                    elif (
+                        item.kind == "document"
+                        and Path(item.filename).suffix.lower() in HTML_DOCUMENT_EXTENSIONS
+                    ):
+                        item = replace(
+                            item,
+                            text_html=sanitize_document_html(
                                 (media_dir / item.filename).read_text(encoding="utf-8")
                             ),
                         )
@@ -1028,7 +1068,7 @@ def create_app(project_root: Path) -> Flask:
                         raise SourceError(f"{upload.filename}: audio must be an MP3.")
                     if kind == "document" and suffix not in DOCUMENT_EXTENSIONS:
                         raise SourceError(
-                            f"{upload.filename}: documents must be TXT, PDF, or HTML."
+                            f"{upload.filename}: unsupported document type '{suffix}'."
                         )
                     return path
 
@@ -1336,6 +1376,16 @@ def create_app(project_root: Path) -> Flask:
     @app.get("/preview/<path:filename>")
     def preview_asset(filename: str):
         return send_from_directory(preview_dir, filename)
+
+    @app.get("/author-media/<path:filename>")
+    def author_document_asset(filename: str):
+        if (
+            Path(filename).name != filename
+            or MEDIA_FILENAME_PATTERN.fullmatch(filename) is None
+            or Path(filename).suffix.lower() not in DOCUMENT_EXTENSIONS
+        ):
+            abort(404)
+        return send_from_directory(media_dir, filename)
 
     @app.get("/published-preview")
     def published_preview_redirect():
