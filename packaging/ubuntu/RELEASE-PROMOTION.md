@@ -26,10 +26,18 @@ candidate remains local on `dev/ubuntu-deb`; it does not publish or change
 
 ## Promote the candidate
 
-With authorization to change the branch, update local `main` by fast-forward:
+With authorization to change the branch, update local `main` by fast-forward.
+This checkout currently has no local `main` branch, so create it from the
+fetched remote tracking branch first:
 
 ```bash
-git switch main
+git switch --track -c main origin/main
+```
+
+If a local `main` branch exists when the procedure is run, use `git switch
+main` instead. Then run:
+
+```bash
 git pull --ff-only origin main
 git merge --ff-only dev/ubuntu-deb
 git log -1 --format='%H %s'
