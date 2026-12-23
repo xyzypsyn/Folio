@@ -380,6 +380,10 @@ button:disabled {
   cursor: not-allowed;
 }
 
+#dedicated-preview-open-browser[hidden] {
+  display: none;
+}
+
 button.primary {
   border: 2px solid var(--accent);
   background: var(--accent);

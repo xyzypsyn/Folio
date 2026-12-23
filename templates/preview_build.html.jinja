@@ -27,7 +27,7 @@
         </div>
       </div>
     </header>
-    <main id="main-content" class="desktop-preview-main" data-csrf-token="{{ csrf_token }}" data-project-name="{{ pages_project_name }}" data-branch="{{ pages_branch }}" data-output="{{ output_dir_display }}">
+    <main id="main-content" class="desktop-preview-main" data-csrf-token="{{ csrf_token }}" data-project-name="{{ pages_project_name }}" data-branch="{{ pages_branch }}" data-output="{{ output_dir_display }}" data-index-exists="{{ 'true' if index_exists else 'false' }}" data-output-stale="{{ 'true' if output_stale else 'false' }}">
       <p class="preview-output-summary" id="preview-output-summary" role="status" aria-live="polite">
         {% if not index_exists %}{{ output_dir_display }}/index.html has not been built yet.{% elif output_stale %}{{ output_dir_display }}/index.html needs a build — {{ published_count }} published post(s), {{ draft_count }} draft(s).{% else %}{{ output_dir_display }}/index.html is up to date — {{ published_count }} published post(s), {{ draft_count }} draft(s).{% endif %}
       </p>

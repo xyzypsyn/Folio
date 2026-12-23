@@ -15,6 +15,7 @@
   const confirmDeployButton = document.querySelector("#dedicated-deploy-confirm");
   const csrf = main.dataset.csrfToken;
   let mode = "draft";
+  let previewRequest = 0;
   let deploymentRunning = false;
   let deploymentFinished = false;
 
@@ -29,15 +30,42 @@
   }
 
   async function showMode(nextMode) {
+    const requestId = ++previewRequest;
     mode = nextMode === "published" ? "published" : "draft";
     document.querySelectorAll("[data-preview-mode]").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.previewMode === mode));
     });
-    description.textContent = mode === "published"
-      ? `Published output from ${main.dataset.output}/index.html. Drafts are excluded.`
-      : "Draft preview includes drafts and published posts. Drafts are excluded from the published site.";
     const previewPath = mode === "published" ? "/published-preview/" : "/preview/";
     const refreshButton = document.querySelector("#dedicated-preview-refresh");
+    if (mode === "published") {
+      const hasOutput = main.dataset.indexExists === "true";
+      const outputIsStale = main.dataset.outputStale === "true";
+      description.textContent = hasOutput
+        ? `Last built published output from ${main.dataset.output}/index.html. Drafts are excluded.`
+        : `No published output exists at ${main.dataset.output}/index.html. Build the published site first.`;
+      if (openBrowserLink) {
+        openBrowserLink.href = previewPath;
+        openBrowserLink.hidden = !hasOutput;
+      }
+      if (refreshButton) refreshButton.disabled = false;
+      if (hasOutput) {
+        frame.src = `${previewPath}?refresh=${Date.now()}`;
+        status(buildStatus, outputIsStale ? "" : "success", outputIsStale
+          ? "Showing the last published build. Source changes need a build."
+          : "Showing the last published build.");
+      } else {
+        frame.src = "about:blank";
+        status(buildStatus, "error", `Build ${main.dataset.output}/ before previewing published output.`);
+      }
+      return;
+    }
+
+    description.textContent = "Draft preview includes drafts and published posts. Drafts are excluded from the published site.";
+    if (openBrowserLink) {
+      openBrowserLink.href = previewPath;
+      openBrowserLink.hidden = false;
+    }
+    frame.src = "about:blank";
     if (refreshButton) refreshButton.disabled = true;
     status(buildStatus, "busy", `Refreshing ${mode} preview…`);
     const body = new FormData();
@@ -48,15 +76,15 @@
       const response = await fetch("/api/built-site-preview", { method: "POST", body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Preview refresh failed.");
+      if (requestId !== previewRequest) return;
       frame.src = `${previewPath}?refresh=${Date.now()}`;
-      if (openBrowserLink) openBrowserLink.href = previewPath;
-      status(buildStatus, "success", mode === "draft"
-        ? "Draft preview refreshed."
-        : `Published preview refreshed from ${main.dataset.output}/index.html.`);
+      status(buildStatus, "success", "Draft preview refreshed.");
     } catch (error) {
-      status(buildStatus, "error", error.message || "Preview refresh failed.");
+      if (requestId === previewRequest) {
+        status(buildStatus, "error", error.message || "Preview refresh failed.");
+      }
     } finally {
-      if (refreshButton) refreshButton.disabled = false;
+      if (requestId === previewRequest && refreshButton) refreshButton.disabled = false;
     }
   }
 
@@ -75,9 +103,13 @@
       const response = await fetch("/api/build", { method: "POST", body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Build failed.");
-      summary.textContent = `${result.output_display}/index.html is up to date — ${result.published} published post(s), ${result.drafts} draft(s).`;
+      main.dataset.indexExists = String(result.index_exists !== false);
+      main.dataset.outputStale = String(Boolean(result.output_stale));
+      summary.textContent = result.output_stale
+        ? `${result.output_display}/index.html needs a build — ${result.published} published post(s), ${result.drafts} draft(s).`
+        : `${result.output_display}/index.html is up to date — ${result.published} published post(s), ${result.drafts} draft(s).`;
       status(buildStatus, "success", `Built published site to ${result.output}.`);
-      if (mode === "published") showMode("published");
+      if (mode === "published") await showMode("published");
     } catch (error) {
       status(buildStatus, "error", error.message || "Build failed.");
     } finally {

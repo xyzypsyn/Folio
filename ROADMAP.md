@@ -118,7 +118,20 @@ ordered reliability gates below before considering promotion to `main`:
    uploaded after Clear site. Settings confirmation, CLI prompts and help, and
    the user guide explain that the empty index and message are temporary. No live
    Cloudflare request was made.
-6. Reconcile preview refresh, build status, and server shutdown behavior.
+6. **Preview refresh and build status — implemented and verified
+   (2026-12-23).** Browser Refresh now rebuilds the draft-inclusive preview
+   through the existing local preview API, including newly added media.
+   Published output selection displays the last built artifact or explains
+   that Build is needed; it does not trigger a build. A single Build click
+   sends one request, and request generations prevent a late preview response
+   from replacing a newer mode. Freshness compares source times with the
+   completed output directory, so rebuilding an older post no longer leaves a
+   cached index falsely marked stale. Five new Preview & Build Chromium checks
+   cover draft refresh, missing output, failed and rapid mode changes, empty
+   output, and one-click builds; seven existing stream Chromium checks passed.
+   The WebKitGTK Preview & Build page was opened and exercised in a disposable
+   project. Quickstart and user-guide instructions now match these behaviors.
+   Hosted deployment remains unverified.
 7. Stabilize desktop lifecycle and error recovery.
 8. Qualify the Ubuntu installation package.
 9. Prepare promotion to `main` after the release gates pass.

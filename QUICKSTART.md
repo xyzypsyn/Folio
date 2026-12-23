@@ -50,11 +50,11 @@ build.
 In the editor, create an entry and add text or media. Keep its status as
 **Draft** while composing; drafts appear in the local preview but are excluded
 from the published build. Set the status to **Published** when it should appear
-in the next published build. Saving refreshes the local preview but does not
-build or deploy the published output.
-
-Use **Build published site** to generate output without deploying. To deploy,
-configure Wrangler and the Pages project in Settings, then choose **Publish,
-build & deploy** on Preview, Build & Deploy and confirm. This builds posts
-already marked Published; it does not change post statuses. See the [User
-Guide](USER_GUIDE.md) for detailed setup and usage.
+in the next published build. Saving writes the project without rebuilding
+generated output. Choose **Refresh** to rebuild the local
+draft-inclusive preview with saved changes, or use **Build published site** to
+update the deployable output without deploying it. To deploy, configure
+Wrangler and the Pages project in Settings, then choose **Publish, build &
+deploy** on Preview, Build & Deploy and confirm. This builds posts already
+marked Published; it does not change post statuses. See the [User Guide](USER_GUIDE.md)
+for detailed setup and usage.

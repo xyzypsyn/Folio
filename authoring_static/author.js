@@ -138,6 +138,7 @@
     const drafts = summary.drafts;
     const fileCount = summary.output_file_count;
     const indexExists = summary.index_exists !== false;
+    outputSummaryEl.dataset.indexExists = String(indexExists);
 
     if (
       typeof published === "number" &&
@@ -166,18 +167,22 @@
     if (openPreviewLink) openPreviewLink.href = targetUrl;
     if (previewFrame) previewFrame.src = targetUrl;
     if (previewMessage) {
+      const hasPublishedOutput = outputSummaryEl?.dataset.indexExists !== "false";
       previewMessage.textContent = isPublished
-        ? `Previewing the last built ${outputDisplay}/index.html — build again to include recent post changes.`
+        ? hasPublishedOutput
+          ? `Previewing the last built ${outputDisplay}/index.html — build again to include recent post changes.`
+          : `No published output exists at ${outputDisplay}/index.html. Build the published site first.`
         : `Previewing drafts and published posts. Build the published output separately when it is ready.`;
     }
   }
 
   if (desktopMode && openPreviewLink) {
-    openPreviewLink.addEventListener("click", () => {
-      const baseUrl = activePreviewMode === "published"
-        ? "/published-preview/"
-        : "/preview/";
-      if (previewFrame) previewFrame.src = `${baseUrl}?refresh=${Date.now()}`;
+    openPreviewLink.addEventListener("click", (event) => {
+      if (activePreviewMode === "published") {
+        setPreviewMode("published", true);
+      } else {
+        buildAndOpenSite(event.currentTarget, true, false);
+      }
       document.querySelector("#preview-section")?.scrollIntoView({
         behavior: "smooth",
         block: "start",
@@ -1291,7 +1296,13 @@
     publishedModeButton.addEventListener("click", () => setPreviewMode("published", true));
   }
   if (refreshPreviewButton) {
-    refreshPreviewButton.addEventListener("click", () => setPreviewMode(activePreviewMode, true));
+    refreshPreviewButton.addEventListener("click", (event) => {
+      if (activePreviewMode === "published") {
+        setPreviewMode("published", true);
+      } else {
+        buildAndOpenSite(event.currentTarget, true, false);
+      }
+    });
   }
   if (darkModeToggle) {
     darkModeToggle.addEventListener("change", async () => {
@@ -1437,18 +1448,20 @@
     });
   }
 
-  async function buildAndOpenSite(button, includeDrafts) {
+  async function buildAndOpenSite(button, includeDrafts, openAfterBuild = true) {
     // WebKitGTK 6 on Ubuntu 26.04 aborts inside WindowFeatures while
     // synchronously handling this popup. Desktop mode uses the existing
     // in-page preview pane instead; browser mode keeps its separate window.
-    const previewWindow = desktopMode ? null : window.open("about:blank", "_blank");
+    const previewWindow = desktopMode || !openAfterBuild
+      ? null
+      : window.open("about:blank", "_blank");
     if (previewWindow) previewWindow.opener = null;
 
     const builtSiteMessage = document.querySelector("#built-site-message");
     const formData = new FormData();
     formData.append("csrf_token", form.elements.csrf_token.value);
     formData.append("include_drafts", includeDrafts ? "yes" : "no");
-    if (desktopMode) formData.append("inline_preview", "yes");
+    if (desktopMode || !openAfterBuild) formData.append("inline_preview", "yes");
     const siteType = includeDrafts ? "draft-inclusive preview" : "published site";
     button.disabled = true;
     setBanner(builtSiteMessage, "busy", `Building the ${siteType}…`);
@@ -1480,6 +1493,13 @@
           builtSiteMessage,
           "success",
           `Built the ${siteType} in ${result.output} and opened it in Folio's preview pane.`,
+        );
+      } else if (!openAfterBuild) {
+        setPreviewMode(includeDrafts ? "draft" : "published", true);
+        setBanner(
+          builtSiteMessage,
+          "success",
+          `Refreshed the ${siteType} in ${result.output}.`,
         );
       } else if (previewWindow) {
         previewWindow.location.replace(result.url);

@@ -357,19 +357,22 @@ another relative or absolute directory if desired. Drafts are excluded. The
 build validates posts and media before replacing output, so a failed build
 leaves the existing output unchanged.
 
-Saving in the browser updates the source post and refreshes the draft-inclusive
-local preview. It does not build or deploy the published output. The **Browse
-existing posts** page provides an overview with search, filters, preview links,
-and edit links. Build separately to update the deployable output; a full build
-keeps ordering and media references consistent.
+Saving in the browser updates the source post but does not rebuild generated
+pages. Use **Refresh** to rebuild the draft-inclusive local preview with saved
+changes. It does not update or deploy published output. The **Browse existing
+posts** page provides an overview with search, filters, preview links, and edit
+links. Build separately to update the deployable output; a full build keeps
+ordering and media references consistent.
 
 On the Folio page, **Build and open published site** rebuilds the configured
 output directory and opens `index.html` in a new browser window. It uses a
 Python HTTP server bound to `127.0.0.1`; drafts are excluded.
 **Build and open draft preview** instead includes drafts in `.author-preview`.
 That preview is also served only on `127.0.0.1` and is never deployed.
-Use **Build published site** when you want to rebuild without opening a
-browser. It is available on both the Folio and Browse existing posts pages;
+On **Preview & Build**, **Refresh preview** rebuilds the draft preview. Switching
+to **Published output** displays the last built artifact, including an empty
+index, and does not build again. Use **Build published site** to replace that
+artifact. It is available on the Folio and Browse existing posts pages;
 building never deploys automatically. The CLI equivalents are `folio preview`
 for a draft-inclusive preview and `folio build` for published output.
 

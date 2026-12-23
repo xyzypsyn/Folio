@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -9,15 +10,72 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from src.authoring import get_post_history, get_post_record
+from src.authoring import create_post, get_post_history, get_post_record, update_post
 from src.builder import build
 from src.webapp import create_app
+from src.workspaces import initialize_author_project
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class WebAuthoringTests(unittest.TestCase):
+    def test_cached_older_post_build_reports_output_fresh(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = initialize_author_project(Path(temporary) / "Journal")
+            with patch.dict(
+                os.environ,
+                {"XDG_CACHE_HOME": str(Path(temporary) / "cache")},
+            ):
+                for index in range(11):
+                    create_post(
+                        root,
+                        slug=f"entry-{index:02d}",
+                        title=f"Entry {index:02d}",
+                        status="published",
+                        timestamp=f"2026-12-20T00:00:{index:02d}Z",
+                        items=[{"type": "text", "text": f"Body {index:02d}."}],
+                    )
+
+                app = create_app(root)
+                app.testing = True
+                client = app.test_client()
+                page = client.get("/preview-build?desktop=1")
+                self.assertIn(b"has not been built yet", page.data)
+                with client.session_transaction() as session:
+                    csrf_token = session["csrf_token"]
+
+                first_build = client.post("/api/build", data={"csrf_token": csrf_token})
+                self.assertEqual(first_build.status_code, 200)
+                self.assertFalse(first_build.json["output_stale"])
+                index_path = root / "build/index.html"
+                index_mtime = index_path.stat().st_mtime_ns
+
+                update_post(
+                    root,
+                    slug="entry-00",
+                    title="Updated oldest entry",
+                    timestamp="2026-12-20T00:00:00Z",
+                    status="published",
+                    summary="",
+                    items=[{"type": "text", "text": "Updated old content."}],
+                )
+                stale_page = client.get("/preview-build?desktop=1")
+                self.assertIn(b"needs a build", stale_page.data)
+
+                updated_build = client.post(
+                    "/api/build",
+                    data={"csrf_token": csrf_token},
+                )
+                self.assertEqual(updated_build.status_code, 200)
+                self.assertFalse(updated_build.json["output_stale"])
+                self.assertEqual(index_path.stat().st_mtime_ns, index_mtime)
+                self.assertIn(
+                    "Updated oldest entry",
+                    (root / "build/older-001.html").read_text(encoding="utf-8"),
+                )
+                app.extensions["author_built_site_preview"].stop()
+
     def test_save_post_accepts_markdown_text_items_and_builds_them(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

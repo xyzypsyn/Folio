@@ -305,7 +305,6 @@ def create_app(project_root: Path) -> Flask:
         index_exists = index_path.is_file()
         output_stale = not index_exists
         if index_exists:
-            index_mtime = index_path.stat().st_mtime_ns
             source_paths = [
                 project_root / "config.toml",
                 posts_dir,
@@ -316,21 +315,31 @@ def create_app(project_root: Path) -> Flask:
                 project_root / config.get("paths", {}).get("templates", "templates"),
                 project_root / config.get("paths", {}).get("static", "static"),
             ]
-            output_stale = False
-            for source in source_paths:
-                candidates = [source]
-                if source.is_dir():
-                    candidates.extend(path for path in source.rglob("*") if path.is_file())
-                for candidate in candidates:
-                    try:
-                        if candidate.exists() and candidate.stat().st_mtime_ns > index_mtime:
+            try:
+                output_mtime = output_dir.stat().st_mtime_ns
+            except OSError:
+                output_stale = True
+            else:
+                output_stale = False
+                for source in source_paths:
+                    candidates = [source]
+                    if source.is_dir():
+                        candidates.extend(
+                            path for path in source.rglob("*") if path.is_file()
+                        )
+                    for candidate in candidates:
+                        try:
+                            if (
+                                candidate.exists()
+                                and candidate.stat().st_mtime_ns > output_mtime
+                            ):
+                                output_stale = True
+                                break
+                        except OSError:
                             output_stale = True
                             break
-                    except OSError:
-                        output_stale = True
+                    if output_stale:
                         break
-                if output_stale:
-                    break
         output_file_count = (
             sum(1 for path in output_dir.rglob("*") if path.is_file())
             if output_dir.is_dir()
