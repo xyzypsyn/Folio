@@ -101,6 +101,30 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         self.page.locator('.stream-post[data-new="true"]').wait_for()
         self.assert_beta_edit_preserved()
 
+    def test_project_path_chip_does_not_wrap_or_overflow(self) -> None:
+        page = self.browser.new_page(viewport={"width": 850, "height": 620})
+        self.addCleanup(page.close)
+        page.goto(self.server.url + "settings?desktop=1")
+        chip = page.locator(".workspace-meta .meta-chip")
+        chip.wait_for()
+        metrics = chip.evaluate(
+            """element => {
+              const code = element.querySelector('code');
+              const rect = element.getBoundingClientRect();
+              return {
+                whiteSpace: getComputedStyle(element).whiteSpace,
+                codeOverflow: getComputedStyle(code).textOverflow,
+                right: rect.right,
+                viewport: document.documentElement.clientWidth,
+                title: element.title,
+              };
+            }"""
+        )
+        self.assertEqual(metrics["whiteSpace"], "nowrap")
+        self.assertEqual(metrics["codeOverflow"], "ellipsis")
+        self.assertLessEqual(metrics["right"], metrics["viewport"])
+        self.assertIn("Project directory:", metrics["title"])
+
     def test_gallery_picker_matches_installed_dng_capability(self) -> None:
         editor = self.editor("alpha")
         editor.locator('[data-add="gallery"]').click()
@@ -166,7 +190,8 @@ class DesktopStreamBrowserTests(unittest.TestCase):
             ]
         )
         audio_block.locator(".audio-file-label").nth(0).fill("First track")
-        audio_block.locator(".audio-file-label").nth(1).fill("Second track")
+        second_audio_block = alpha.locator('.item-card[data-kind="audio"]').nth(1)
+        second_audio_block.locator(".audio-file-label").fill("Second track")
 
         alpha.locator('[data-add="document"]').click()
         alpha.locator(
@@ -180,9 +205,12 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         self.assertTrue(first_save.value.ok, first_save.value.status)
         saved_items = get_post_record(self.root, "alpha")["items"]
         self.assertEqual(len(saved_items[1]["media"]), 2)
-        self.assertEqual(len(saved_items[2]["media"]), 2)
+        self.assertEqual(saved_items[2]["type"], "audio")
+        self.assertEqual(saved_items[3]["type"], "audio")
+        self.assertEqual(len(saved_items[2]["media"]), 1)
+        self.assertEqual(len(saved_items[3]["media"]), 1)
         self.assertEqual(
-            [track.get("title") for track in saved_items[2]["media"]],
+            [saved_items[2]["media"][0].get("title"), saved_items[3]["media"][0].get("title")],
             ["First track", "Second track"],
         )
 
@@ -201,6 +229,30 @@ class DesktopStreamBrowserTests(unittest.TestCase):
             [1, 2, 3, 4, 5],
         )
         self.assertEqual(audit_media(self.root), [])
+
+    def test_successive_mp3_selections_create_one_audio_item_per_file(self) -> None:
+        alpha = self.editor("alpha")
+        alpha.locator('[data-add="audio"]').click()
+        audio_blocks = alpha.locator('.item-card[data-kind="audio"]')
+        audio_blocks.nth(0).locator('input[type="file"]').set_input_files(
+            {"name": "first.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3 first"}
+        )
+        audio_blocks.nth(0).locator('input[type="file"]').set_input_files(
+            {"name": "second.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3 second"}
+        )
+        self.assertEqual(audio_blocks.count(), 2)
+        self.assertEqual(
+            [block.locator(".audio-file-label").count() for block in audio_blocks.all()],
+            [1, 1],
+        )
+
+        with self.page.expect_response("**/api/posts/alpha") as saved:
+            alpha.locator("[data-save-post]").first.click()
+        self.assertTrue(saved.value.ok, saved.value.status)
+        items = get_post_record(self.root, "alpha")["items"]
+        audio_items = [item for item in items if item["type"] == "audio"]
+        self.assertEqual(len(audio_items), 2)
+        self.assertEqual([len(item["media"]) for item in audio_items], [1, 1])
 
     def test_edits_during_save_stay_dirty_and_ctrl_s_does_not_overlap(self) -> None:
         from src import webapp

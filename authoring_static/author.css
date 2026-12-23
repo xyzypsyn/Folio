@@ -1204,7 +1204,8 @@ kbd {
 .desktop-workspace .header-subtitle { font-size: 0.82rem; }
 .close-post-link { display: inline-block; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 650; }
 .desktop-workspace .workspace-meta { justify-content: flex-end; }
-.desktop-workspace .meta-chip { max-width: 21rem; }
+.desktop-workspace .meta-chip { max-width: 21rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-workspace .meta-chip code { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desktop-workspace .app-nav { display: none; }
 .desktop-workspace #main-content {
   grid-area: main;

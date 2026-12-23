@@ -203,9 +203,10 @@ A YouTube item can group multiple videos under one optional item heading.
 Each video can have its own optional title. Use **Add another video** to add a
 video to the current item; **Add YouTube video** creates a separate item.
 
-Selecting multiple MP3s together creates one audio item with a player and
-optional label for each track. A later file selection creates a separate audio
-item. In generated pages, **Download audio** saves the corresponding MP3; the
+Selecting multiple MP3s creates one audio item per file, each with an optional
+label. Selecting more files later creates additional audio items. Existing
+posts that contain grouped audio tracks remain editable. In generated pages,
+**Download audio** saves the corresponding MP3; the
 desktop app places downloads in the user's Downloads folder. **Settings →
 Authoring defaults** can show filenames as gray suggestions for document titles
 and audio labels. These suggestions stay optional and are not saved as labels.

@@ -8,7 +8,8 @@ published and no public download is available yet.
 - A GTK 4 desktop window hosting Folio's shared WebKitGTK authoring interface.
 - Local project creation and selection, post editing, media management,
   revisions, preview, and published-site builds.
-- Markdown text, galleries, MP3 audio, document items, and YouTube embeds.
+- Markdown text, galleries, one MP3 audio item per file, document items, and
+  YouTube embeds.
 - Reliability fixes for Markdown saves, multiple unsaved post editors,
   overlapping saves and media registration, and builds during concurrent edits.
 - Recoverable Clear site failures, safer cached output replacement, and

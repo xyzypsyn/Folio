@@ -46,11 +46,16 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
 
 1. **Extracted payload checked.** The Ubuntu 26.04.1 amd64 system Python
    launched the GTK/WebKitGTK shell on a Unicode project path with spaces,
-   served its published preview, and closed both local ports. The desktop
-   launcher from a clean dpkg install and application menu remains unverified.
-2. **Open.** Check an installed package in a disposable graphical system for
-   preview links, media playback, external links, keyboard behavior, and
-   shutdown.
+   served its published preview, and closed both local ports. Source GTK runs
+   also exercised the project picker, Posts stream, media editing, Preview &
+   Build, settings, project switching, build failure recovery, and shutdown.
+   The package launcher from a clean dpkg install and application menu remains
+   unverified.
+2. **Manual review remains.** The GTK test automated dialog choices and
+   exercised Chromium keyboard save tests, but did not visually review native
+   dialogs/toasts, revision history, screen-reader output, or real clipboard
+   content from office applications. Complete these checks on the installed
+   package using the disposable-system procedure below.
 3. **Checked in the extracted payload.** Resources resolve under
    `/usr/share/folio`, and packaged modules use the private `folio_app` name.
 4. **Partly checked.** The XDG recent-project state path remains
@@ -61,12 +66,15 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    DNG is hidden without `rawpy`. No real HEIC or DNG fixture was available.
 6. **Version candidate.** The local release candidate is `0.1.1`, which Debian
    orders after `0.1.0`. The primary development machine still has `0.1.0`;
-   do not install a candidate over that copy during qualification.
+   it has not been changed during qualification.
 7. **Partly checked.** The smoke test rejects development and user files, the
    package has no maintainer scripts, and repeated builds with a fixed source
-   epoch match. Repeat the final build from the committed clean candidate.
-8. **Open.** Install, upgrade, removal and purge need a disposable Ubuntu
-   system. Compare a real project and its revision history before and after.
+   epoch match. The committed 0.1.1 candidate still needs its final clean build
+   and smoke test.
+8. **Release blocker.** Genuine apt installation, upgrade from the 0.1.0
+   package, removal, and purge have not been checked because no disposable
+   Ubuntu VM/container runtime is available on the primary system. Do not run
+   this lifecycle on the primary system, which has Folio 0.1.0 installed.
 
 ## Debian package
 
@@ -97,3 +105,68 @@ must have Folio's dependencies installed; use the development virtual
 environment until system dependencies are installed. An alternate package
 artifact can be passed as the second argument when qualifying a build outside
 the checkout's `dist` directory.
+
+## Disposable Ubuntu installation and upgrade check
+
+Use a clean graphical Ubuntu 26.04 LTS amd64 virtual machine. Take a VM
+snapshot first. Do not perform this procedure on a system whose Folio install
+or user data must be preserved. Copy in the previous `folio_0.1.0_all.deb`,
+the candidate `folio_0.1.1_all.deb`, and both checksum files. Verify each file:
+
+```bash
+sha256sum --check folio_0.1.0_all.deb.sha256
+sha256sum --check folio_0.1.1_all.deb.sha256
+```
+
+Install the previous package and make a disposable project through the
+application or CLI. Add a post, upload a small image and MP3, save an edit so
+the project has revision history, and set a non-default site title. Close the
+application. Record the project and state paths, then make a content snapshot:
+
+```bash
+project="$HOME/Folio qualification project"
+state="$HOME/.config/author"
+tar --sort=name --mtime='UTC 2000-01-01' --owner=0 --group=0 --numeric-owner \
+  -cf "$HOME/folio-project-before.tar" -C "$project" .
+if [ -d "$state" ]; then
+  tar --sort=name --mtime='UTC 2000-01-01' --owner=0 --group=0 --numeric-owner \
+    -cf "$HOME/folio-xdg-before.tar" -C "$state" .
+fi
+```
+
+Also record the installed version and project file list:
+
+```bash
+dpkg-query -W -f='${Version}\n' folio
+find "$project" -type f -printf '%P\n' | sort
+```
+
+Upgrade in place, open Folio from the applications menu, open the saved
+project, inspect the post and revision history, save another edit, and build
+the published site. Confirm the title, image, and audio still work. Then
+compare project files and state with the recorded snapshot/list. Revisions
+created by the intentional new edit should be the only expected additions.
+
+```bash
+sudo apt install ./folio_0.1.1_all.deb
+dpkg-query -W -f='${Version}\n' folio
+find "$project" -type f -printf '%P\n' | sort
+```
+
+Finally close Folio and remove it, checking the project and XDG state after
+each operation:
+
+```bash
+sudo apt remove folio
+test -f "$project/config.toml"
+test -d "$project/.author-history"
+sudo apt purge folio
+test -f "$project/config.toml"
+test -d "$project/.author-history"
+```
+
+Record Ubuntu release and architecture, package hashes, apt/dpkg output,
+desktop launch result, project comparison, build result, and the state of
+project media and revisions after remove and purge. Restore or discard the VM
+snapshot when finished. This procedure checks only local installation and
+authoring; Pages and D1 require their own isolated service qualification.

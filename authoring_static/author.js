@@ -1035,7 +1035,7 @@
         kind === "gallery"
           ? `Choose or drop images (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF, MPO${dngUploadSupported ? ", DNG" : ""}). Image imports up to 150 MiB; published output files must be 25 MiB or less.`
           : kind === "audio"
-            ? "Choose or drop one or more MP3 audio files (max 25 MiB each). Add an optional label to each file."
+            ? "Choose or drop one or more MP3 audio files (max 25 MiB each). Each file becomes its own audio item with an optional label."
             : "Choose or drop Markdown, PDF, HTML, ebook, or office documents (max 25 MiB). Markdown displays in the post; EPUB and office files download.";
       dropzone.append(fileInput, dropHint);
       block.append(dropzone);
@@ -1050,14 +1050,16 @@
         : [];
       block._audioLabels = new Map();
       const rememberRemainingFiles = (files) => { stagedFiles = files; };
-      const addSeparateAudioBatch = (incoming) => {
+      const addSeparateAudioItems = (incoming) => {
         const previousFiles = [...stagedFiles];
-        const nextBlock = addItem("audio", null, false);
-        const nextInput = nextBlock.querySelector('input[type="file"]');
-        const transfer = new DataTransfer();
-        incoming.forEach((file) => transfer.items.add(file));
-        nextInput.files = transfer.files;
-        nextInput.dispatchEvent(new Event("change", { bubbles: true }));
+        incoming.forEach((file) => {
+          const nextBlock = addItem("audio", null, false);
+          const nextInput = nextBlock.querySelector('input[type="file"]');
+          const transfer = new DataTransfer();
+          transfer.items.add(file);
+          nextInput.files = transfer.files;
+          nextInput.dispatchEvent(new Event("change", { bubbles: true }));
+        });
         if (previousFiles.length) {
           const restore = new DataTransfer();
           previousFiles.forEach((file) => restore.items.add(file));
@@ -1074,11 +1076,23 @@
         if (kind === "document" && suggestFilenameLabels && !title.value.trim()) {
           title.placeholder = incoming[0].name;
         }
-        if (kind === "audio" && (stagedFiles.length || initialAudioTracks.length)) {
-          addSeparateAudioBatch(incoming);
+        if (kind === "audio") {
+          if (stagedFiles.length || initialAudioTracks.length) {
+            addSeparateAudioItems(incoming);
+            return;
+          }
+          const [first, ...additional] = incoming;
+          if (!first) return;
+          const transfer = new DataTransfer();
+          transfer.items.add(first);
+          fileInput.files = transfer.files;
+          stagedFiles = [first];
+          refreshSelectedFiles(block, fileInput, selected, rememberRemainingFiles);
+          markDirty();
+          if (additional.length) addSeparateAudioItems(additional);
           return;
         }
-        if (kind === "gallery" || kind === "audio") {
+        if (kind === "gallery") {
           const transfer = new DataTransfer();
           const combined = [...stagedFiles, ...incoming];
           combined.forEach((f) => transfer.items.add(f));
@@ -1096,8 +1110,8 @@
       };
 
       fileInput.addEventListener("change", () => {
-        if (kind === "audio" && (stagedFiles.length || initialAudioTracks.length)) {
-          addSeparateAudioBatch(Array.from(fileInput.files || []));
+        if (kind === "audio") {
+          mergeFiles(Array.from(fileInput.files || []));
         } else if (kind === "gallery" && stagedFiles.length) {
           const newlyPicked = Array.from(fileInput.files || []);
           mergeFiles(newlyPicked);

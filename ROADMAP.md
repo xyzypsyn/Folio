@@ -88,7 +88,7 @@ ordered reliability gates below before considering promotion to `main`:
    project-switch and close-cancel checks remain unverified.
 3. **Successive and concurrent saves — implementation and checks passed
    (2026-12-23).** Saved uploads now reuse their server-assigned media IDs on
-   later saves; gallery order, grouped audio labels, and documents retain their
+   later saves; gallery order, audio labels, and documents retain their
    references. A project advisory lock serializes create, update, delete,
    restore, and Clear site mutations across threads and local processes. Save
    responses return only media references, and edits made during a save remain
@@ -147,8 +147,10 @@ ordered reliability gates below before considering promotion to `main`:
    port closure and template-error recovery. No screenshot-based visual review
    of the toast and error dialog was made; user review remains useful. No
    installed-package lifecycle check was made.
-8. **Ubuntu package — source and extracted-payload qualification completed;
-   installation lifecycle open (2026-12-23).** On Ubuntu 26.04.1 amd64 with
+8. **Ubuntu package — 0.1.1 candidate and extracted-payload qualification;
+   installation lifecycle open (2026-12-23).** The authoritative version in
+   `pyproject.toml` is now `0.1.1`, and Debian orders it after `0.1.0`. On
+   Ubuntu 26.04.1 amd64 with
    system Python 3.14.3, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
    the package builds as `Architecture: all`; its launcher and CLI smoke test
    passed from outside the checkout using a Unicode project path with spaces.
@@ -160,31 +162,42 @@ ordered reliability gates below before considering promotion to `main`:
    on exit. Runtime dependencies include the tested libheif HEVC and AV1
    decoder plugins. A real generated AVIF fixture converted to WebP through
    the package fallback; DNG is omitted when system Python lacks `rawpy`.
-   No real HEIC or DNG fixture was available. The machine already has Folio
-   `0.1.0` installed, so no package was installed over it; genuine install,
-   app-menu, upgrade, removal and purge checks remain unverified. The current
-   package candidate is also `0.1.0`, so no upgrade is claimed.
-9. Prepare promotion to `main` after the release gates pass.
+   No real HEIC or DNG fixture was available. The primary machine still has
+   Folio `0.1.0` installed, so it was preserved; genuine apt installation,
+   app-menu launch, upgrade, removal, and purge remain unverified. The
+   repeatable disposable-system procedure is in `packaging/ubuntu/README.md`.
+9. **Promotion procedure prepared; promotion not performed.** The candidate
+   remains on `dev/ubuntu-deb`. A history-preserving fast-forward, rollback,
+   tagging, checksums, and release asset procedure is in
+   `packaging/ubuntu/RELEASE-PROMOTION.md`. No push, merge, tag, release, or
+   deployment was made.
 
-The desktop post list, revision comparison, and multi-file audio workflow are
-implemented in the current worktree. The remaining next steps are:
+### Remaining release gates
 
-1. Finish visual verification in the updated checkout or a rebuilt package.
-   The desktop now has a chronological multi-post stream, bounded loading,
-   per-post editor state, and a separate Preview & Build destination. A live
-   WebKitGTK view exercised paging, multiple editor frames, new-post creation,
-   and the unsaved-navigation guard. Check narrow-window layout, keyboard and
-   focus behavior, project switching, and shutdown in the full GTK shell. The
-   installed `0.1.0` package does not contain these latest fixes. Stream editor
-   frames now size from the form content instead of the embedded document's
-   viewport scroll height, and reloaded site previews reset to the top. These
-   screenshot-driven layout fixes still need visual recheck in the updated
-   checkout or a rebuilt package.
-2. Verify rich paste with representative office and note-taking content in the
-   browser editor and WebKitGTK. Sanitized HTML paste and plain-text fallback
-   are implemented. A live WebKitGTK clipboard check preserved bold text and a
-   table while removing script and image tags; office and note-taking app
-   clipboard compatibility remains to be checked.
+1. **Disposable Ubuntu package lifecycle — release blocker.** A clean Ubuntu
+   26.04 amd64 graphical VM is needed to install the previous `0.1.0` package,
+   prepare a real project and history, upgrade to `0.1.1`, launch from the
+   application menu, then remove and purge Folio while comparing project and
+   user state. No VM/container runtime is available on this host, and the
+   installed `0.1.0` package was deliberately left untouched.
+2. **Manual desktop review — still needed before a public release.** The
+   updated source GTK/WebKitGTK app was exercised with disposable projects and
+   screenshots at 850 pixels; GTK window allocation was checked at maximized
+   and restored sizes. Startup, post editing and
+   reopen, simultaneous edits, save protection, Markdown paste sanitization,
+   gallery additions, per-file MP3 items, documents, build/draft isolation,
+   settings, project switching, build error recovery, and shutdown passed.
+   Dialog choices were automated in this run; actual dialog/toast appearance,
+   revision-history interaction, keyboard traversal and focus, screen-reader
+   output, and real clipboard data from office/note-taking applications still
+   need a person to review them in the installed package.
+3. **Optional image-format samples.** No real HEIC or DNG fixture was available.
+   AVIF system-converter fallback was checked. DNG remains unavailable in the
+   Ubuntu package without optional `rawpy`.
+
+Cloudflare Pages and D1 remain separate service gates and are not needed for
+local authoring or building. New editor, menu, context-menu, theme, and broad
+front-end work stays deferred until after this release.
 
 **Workspace updates:** the desktop now opens the Posts workspace instead of
 starting a blank post. The sidebar has **New post**, and an edited post has a
@@ -239,9 +252,9 @@ rewrite a prerequisite for UI improvements.
 a time and fetches older pages as the sidebar scrolls or when its accessible
 button is activated; search queries the paginated endpoint. Revision history
 can show a unified comparison against the current post, and the user guide now
-states that history is retained until post deletion or manual removal. An audio
-item now groups every MP3 selected together and provides an optional label per
-track; a separate selection creates a separate item. Older consecutive audio
+states that history is retained until post deletion or manual removal. Every
+newly selected MP3 creates its own audio item with an optional label;
+existing grouped audio records remain editable. Older consecutive audio
 records are presented as a group because their source format did not retain
 selection-batch identity. Post actions appear both above and below the editor.
 The WebKit shell routes audio downloads to the user's Downloads folder and
@@ -379,11 +392,11 @@ close the app without leaving its local server running.
 7. Apply incremental loading to submissions across result pages, with clear
    loading, empty, unavailable, and error states. The desktop currently streams
    the active D1 page; loading older pages remains open.
-8. Accept multiple MP3 files in one selection and group them under one audio
-   item, with an optional label per track. **Implemented** in the browser
-   editor. A later selection remains a separate item. Site pages pause other
-    audio players when a new one starts, including players that load later.
-    When a track ends, playback advances to the next audio track on the page.
+8. Create one audio item per selected MP3 file, with an optional label for
+   each. **Implemented** in the browser editor. Existing saved grouped tracks
+   remain editable. Site pages pause other audio players when a new one starts,
+   including players that load later. When a track ends, playback advances to
+   the next audio track on the page.
 9. Verify sanitized rich text paste with office and note-taking apps. The
    editor currently accepts HTML paste and falls back to plain text; retain
    supported structure and formatting and fix gaps found in compatibility
