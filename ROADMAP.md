@@ -80,7 +80,12 @@ ordered reliability gates below before considering promotion to `main`:
    400, then verifies saved Markdown source and generated preview output. The
    full automated suite passes (117 tests). The separately prepared release
    plan and check script were not present in the checkout during this pass.
-2. Protect unsaved edits when creating or saving posts in the desktop stream.
+2. **Posts stream unsaved work — implementation and Chromium checks passed
+   (2026-12-23).** Card insertion and post-save ordering now position only the
+   new or saved card, so neighboring iframe editors stay attached. Optional
+   Playwright coverage passes for New post, saving another post, Ctrl+S,
+   loading more than eight posts, search, and collapse/reopen. Interactive GTK
+   project-switch and close-cancel checks remain unverified.
 3. Stabilize successive and concurrent saves, including uploaded media.
 4. Make builds consistent and recoverable during concurrent edits and failures.
 5. Protect project data during Clear site operations.

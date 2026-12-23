@@ -55,8 +55,11 @@
     sidebarList.prepend(row);
   }
 
-  function sortCards() {
-    const cards = [...stream.querySelectorAll(".stream-post")];
+  function positionCard(card) {
+    const cards = [...stream.querySelectorAll(".stream-post")].filter(
+      (candidate) => candidate !== card,
+    );
+    cards.push(card);
     cards.sort((a, b) => {
       const timeA = Date.parse(a.dataset.postTimestamp || "") || 0;
       const timeB = Date.parse(b.dataset.postTimestamp || "") || 0;
@@ -64,7 +67,12 @@
       if (b.dataset.new === "true" && b.dataset.postSlug === "") return 1;
       return timeB - timeA || (a.dataset.postSlug || "").localeCompare(b.dataset.postSlug || "");
     });
-    cards.forEach((card) => stream.append(card));
+    const nextCard = cards[cards.indexOf(card) + 1] || null;
+    const insertionPoint = nextCard || (
+      loadButton?.parentElement === stream ? loadButton : null
+    );
+    if (card.parentElement === stream && card.nextElementSibling === insertionPoint) return;
+    stream.insertBefore(card, insertionPoint);
   }
 
   function shouldKeepEditorOpen(card, frame) {
@@ -240,9 +248,8 @@
     frame.dataset.editorUrl = frame.src;
     frame.loading = "lazy";
     card.append(header, frame);
-    stream.prepend(card);
     watchCard(card);
-    sortCards();
+    positionCard(card);
     return card;
   }
 
@@ -402,7 +409,7 @@
       }
     }
     if (event.data.saved) {
-      sortCards();
+      positionCard(card);
       collapseCard(card);
     }
   });
