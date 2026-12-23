@@ -145,12 +145,12 @@ ordered reliability gates below before considering promotion to `main`:
    malformed-template build. A disposable GTK 4/WebKitGTK 6 interaction run
    exercised failed and successful switches, stale callbacks, close blocking,
    port closure and template-error recovery. No screenshot-based visual review
-   of the toast and error dialog was made; user review remains useful. No
-   installed-package lifecycle check was made.
-8. **Ubuntu package — 0.1.1 candidate and extracted-payload qualification;
-   installation lifecycle open (2026-12-23).** The authoritative version in
-   `pyproject.toml` is now `0.1.1`, and Debian orders it after `0.1.0`. On
-   Ubuntu 26.04.1 amd64 with
+   of the toast and error dialog was made; user review remains useful. The
+   installed-package lifecycle results are recorded in step 8.
+8. **Ubuntu package — 0.1.1 candidate, extracted GTK, and apt lifecycle
+   qualified; graphical installation open (2026-12-23).** The authoritative
+   version in `pyproject.toml` is now `0.1.1`, and Debian orders it after
+   `0.1.0`. On Ubuntu 26.04.1 amd64 with
    system Python 3.14.3, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
    the final clean candidate package reports `Architecture: all`. The package
    launcher and CLI smoke test passed from outside the checkout under

@@ -49,8 +49,9 @@ system-managed directories; it does not install or modify your site projects.
 To upgrade, download the newer package and run
 `sudo apt install ./folio_VERSION_all.deb`. To remove the program but keep project folders, run
 `sudo apt remove folio`. Purging the package also leaves project folders you
-stored elsewhere intact. Package removal and purge have not yet been verified
-in a disposable Ubuntu installation for this candidate.
+stored elsewhere intact. Upgrade, removal, and purge were checked in a
+disposable Ubuntu 26.04.1 Server VM. Launch from the applications menu still
+needs checking on a graphical Ubuntu installation.
 
 ### Developer and source installation
 
