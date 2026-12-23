@@ -129,6 +129,7 @@ def _clear_site(
     stage_dirs: dict[Path, Path] = {}
     moved: list[tuple[Path, Path]] = []
     manifest_staged: Path | None = None
+    manifest_write_started = False
     created_directories: list[Path] = []
 
     def ensure_directory(directory: Path) -> None:
@@ -161,8 +162,10 @@ def _clear_site(
 
         ensure_directory(manifest_path.parent)
         if manifest_path.exists():
-            manifest_staged = stage_for(manifest_path.parent) / "manifest.json.original"
-            manifest_path.rename(manifest_staged)
+            staged_manifest = stage_for(manifest_path.parent) / "manifest.json.original"
+            manifest_path.rename(staged_manifest)
+            manifest_staged = staged_manifest
+        manifest_write_started = True
         manifest_path.write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -172,21 +175,55 @@ def _clear_site(
             ensure_directory(directory)
         build(root, empty_site=True, empty_message=message)
     except Exception as exc:
-        manifest_path.unlink(missing_ok=True)
+        rollback_errors: list[tuple[str, OSError]] = []
+        if manifest_write_started:
+            try:
+                manifest_path.unlink(missing_ok=True)
+            except OSError as rollback_exc:
+                rollback_errors.append((str(manifest_path), rollback_exc))
         if manifest_staged is not None and manifest_staged.exists():
-            ensure_directory(manifest_path.parent)
-            manifest_staged.rename(manifest_path)
+            try:
+                ensure_directory(manifest_path.parent)
+                manifest_staged.rename(manifest_path)
+            except OSError as rollback_exc:
+                rollback_errors.append((str(manifest_staged), rollback_exc))
         for staged, original in reversed(moved):
-            ensure_directory(original.parent)
-            if staged.exists():
-                staged.rename(original)
+            try:
+                ensure_directory(original.parent)
+                if staged.exists():
+                    staged.rename(original)
+            except OSError as rollback_exc:
+                rollback_errors.append((str(staged), rollback_exc))
+        recovery_directories: list[Path] = []
         for stage_dir in stage_dirs.values():
-            shutil.rmtree(stage_dir, ignore_errors=True)
+            if not stage_dir.exists():
+                continue
+            try:
+                if any(stage_dir.iterdir()):
+                    recovery_directories.append(stage_dir)
+                else:
+                    stage_dir.rmdir()
+            except OSError as rollback_exc:
+                recovery_directories.append(stage_dir)
+                rollback_errors.append((str(stage_dir), rollback_exc))
         for directory in reversed(created_directories):
             try:
                 directory.rmdir()
             except OSError:
                 pass
+        if recovery_directories or rollback_errors:
+            locations = ", ".join(str(path) for path in recovery_directories)
+            failures = "; ".join(
+                f"{path}: {error}" for path, error in rollback_errors
+            )
+            detail = (
+                "Staged recovery data may remain at " + locations
+                if locations
+                else ""
+            )
+            if failures:
+                detail += (". " if detail else "") + f"Restoration also failed: {failures}"
+            raise SourceError(f"Clear site failed: {exc}. {detail}") from exc
         raise
 
     for stage_dir in stage_dirs.values():

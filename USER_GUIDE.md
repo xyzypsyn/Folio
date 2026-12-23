@@ -272,6 +272,13 @@ posts, media, and revisions after building the empty site successfully.
 `--keep-data` remains available for clarity. The optional message is
 HTML-escaped before it appears on the generated index. Clearing the site never
 deploys automatically.
+
+This empty index is a one-time local build. A later normal **Deploy** rebuilds
+from the project files. If you kept source data, every post still marked
+**Published** returns in that build and is included in the deployment. The
+optional empty-index message is not saved as a deployment setting. Check the
+published output preview to see the local empty build; it does not preview the
+new build that a later Deploy will upload.
 To retire the Cloudflare Pages project itself instead, delete it in the
 dashboard under **Workers & Pages → project → Settings → General → Delete
 project**. Cloudflare says this permanently deletes the project and its

@@ -241,6 +241,17 @@ items:
         self.assertIn("preview", output.getvalue())
         self.assertIn("add-post", output.getvalue())
 
+    def test_empty_site_help_explains_normal_deploy_rebuild(self) -> None:
+        output = StringIO()
+        with redirect_stdout(output):
+            with self.assertRaises(SystemExit) as raised:
+                author_main(["empty-site", "--help"])
+
+        self.assertEqual(raised.exception.code, 0)
+        help_text = " ".join(output.getvalue().split())
+        self.assertIn("A later normal Deploy rebuilds from project files", help_text)
+        self.assertIn("uploads retained Published posts", help_text)
+
     def test_create_post_rejects_duplicate_file(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

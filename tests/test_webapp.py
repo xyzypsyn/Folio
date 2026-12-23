@@ -97,6 +97,18 @@ class WebAuthoringTests(unittest.TestCase):
             self.assertEqual(page.status_code, 200)
             self.assertIn(b"Keep posts, media, and revision history", page.data)
             self.assertIn(b"Optional message on the empty index", page.data)
+            settings_script = client.get("/authoring-static/settings.js")
+            self.assertEqual(settings_script.status_code, 200)
+            settings_script_text = settings_script.get_data(as_text=True)
+            settings_script.close()
+            self.assertIn(
+                "uploads all posts still marked Published",
+                settings_script_text,
+            )
+            self.assertIn(
+                "This temporary empty index and message are not deployed",
+                settings_script_text,
+            )
             with client.session_transaction() as session:
                 csrf = session["csrf_token"]
 

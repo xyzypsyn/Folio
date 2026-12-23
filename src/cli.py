@@ -121,9 +121,13 @@ def run_cli_menu(project_root: Path, input_fn=input) -> int:
                 "Keep source posts, media, and revisions? [Y/n]: "
             ).strip().lower() not in {"n", "no"}
             message = input_fn("Optional message for the empty index (press Enter to skip): ").strip()
-            confirm = input_fn(
-                "Build an empty site" + (" and delete source content" if not keep_data else " while keeping source content") + "? [y/N]: "
-            ).strip().lower()
+            confirmation = (
+                "Build an empty site"
+                + (" and delete source content" if not keep_data else " while keeping source content")
+                + ". A later Deploy rebuilds from source and uploads retained Published posts. "
+                "This temporary empty index and its message are not deployed. Continue? [y/N]: "
+            )
+            confirm = input_fn(confirmation).strip().lower()
             if confirm in {"y", "yes"}:
                 command = ["empty-site", "--yes"]
                 if keep_data:
@@ -237,7 +241,9 @@ def author_main(argv: list[str] | None = None) -> int:
         help="replace the published site with an empty index",
         description=(
             "Build an empty published index. Source posts, media, and revisions "
-            "are kept unless --delete-data is specified."
+            "are kept unless --delete-data is specified. A later normal Deploy "
+            "rebuilds from project files and uploads retained Published posts; "
+            "the temporary empty index and its message are not deployed."
         ),
     )
     add_project_dir_option(empty_site_parser)

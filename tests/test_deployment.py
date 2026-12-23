@@ -6,9 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from src.authoring import create_post
 from src.builder import build
 from src.deployment import create_pages_project, deploy_pages, list_pages_projects
 from src.frontmatter import SourceError
+from src.site_clear import clear_site
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +97,40 @@ branch = "main"
                 ],
             )
             self.assertEqual(run.call_args.kwargs["cwd"], root)
+
+    def test_deploy_rebuilds_retained_published_posts_after_empty_site(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.make_project(root)
+            create_post(
+                root,
+                slug="retained-post",
+                title="Retained published post",
+                status="published",
+                timestamp="2026-12-20T00:00:00Z",
+                items=[{"type": "text", "text": "Post source remains."}],
+            )
+            clear_site(root, keep_data=True, message="Temporarily empty")
+            index_path = root / "release/site/index.html"
+            self.assertIn("Temporarily empty", index_path.read_text(encoding="utf-8"))
+            self.assertNotIn("Retained published post", index_path.read_text(encoding="utf-8"))
+            completed = subprocess.CompletedProcess(
+                args=["wrangler"],
+                returncode=0,
+                stdout="Deployment complete",
+                stderr="",
+            )
+
+            with (
+                patch("src.deployment._wrangler_executable", return_value="/usr/bin/wrangler"),
+                patch("src.deployment.subprocess.run", return_value=completed) as run,
+            ):
+                deploy_pages(root)
+
+            deployed_index = index_path.read_text(encoding="utf-8")
+            self.assertIn("Retained published post", deployed_index)
+            self.assertNotIn("Temporarily empty", deployed_index)
+            self.assertEqual(run.call_args.args[0][1:3], ["pages", "deploy"])
 
     def test_reports_wrangler_failures(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

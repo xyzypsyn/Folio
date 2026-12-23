@@ -108,7 +108,16 @@ ordered reliability gates below before considering promotion to `main`:
    pass. Eight builder tests cover failed rendering, copy fallback, draft-only
    media separation, cache reuse, and equality between a cached older-post
    update and a clean rebuild. The supplied build-failure regression passes.
-5. Protect project data during Clear site operations.
+5. **Clear site recovery and Deploy consequences — implemented and verified
+   (2026-12-23).** Rollback now removes a replacement manifest only after
+   Folio began writing it, restores only entries actually staged, and keeps
+   recovery staging directories when restoration fails. Symlink refusal,
+   manifest-staging failure, failed empty build, and failed restoration checks
+   preserve or report posts, media, history, manifest, and prior output. A
+   stubbed normal Deploy rebuild confirms that retained Published posts are
+   uploaded after Clear site. Settings confirmation, CLI prompts and help, and
+   the user guide explain that the empty index and message are temporary. No live
+   Cloudflare request was made.
 6. Reconcile preview refresh, build status, and server shutdown behavior.
 7. Stabilize desktop lifecycle and error recovery.
 8. Qualify the Ubuntu installation package.

@@ -44,7 +44,8 @@
       : "This deletes all source posts, media, and their revision history, then replaces the local published build with an empty index. Site settings and branding remain.";
     const messageText = emptySiteMessage.value.trim();
     const messageLine = messageText ? ` The empty index will display: “${messageText}”.` : "";
-    if (!window.confirm(`${consequences}${messageLine} The live Cloudflare site will not change until you deploy. Continue?`)) return;
+    const deployConsequence = " A later Deploy rebuilds from source and uploads all posts still marked Published. This temporary empty index and message are not deployed.";
+    if (!window.confirm(`${consequences}${messageLine} The live Cloudflare site will not change until you deploy.${deployConsequence} Continue?`)) return;
 
     const data = new FormData();
     data.append("csrf_token", form.elements.csrf_token.value);
