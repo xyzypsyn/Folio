@@ -114,6 +114,16 @@ def start_authoring_server(project: Path) -> AuthoringServer:
     return server
 
 
+def _desktop_build_result(
+    project: Path,
+) -> tuple[tuple[int, int, Path] | None, str | None]:
+    """Return a build result or an error string for the GTK callback."""
+    try:
+        return build_published_site(project), None
+    except Exception as exc:
+        return None, str(exc).strip() or type(exc).__name__
+
+
 def run_desktop(project: Path | None = None) -> int:
     try:
         import gi
@@ -335,7 +345,8 @@ def run_desktop(project: Path | None = None) -> int:
             write_error = _project_write_error(selected)
             if write_error:
                 self.project_status.set_text(write_error)
-                self.content.set_visible_child_name("project-picker")
+                if self.project is None:
+                    self.content.set_visible_child_name("project-picker")
                 self.show_error("Project is not writable", write_error)
                 return
             if self.project is not None and selected == self.project:
@@ -354,7 +365,6 @@ def run_desktop(project: Path | None = None) -> int:
                     selected,
                 )
                 return
-            remember_workspace(selected)
             self.load_editor(selected)
 
         def confirm_project_switch(self, selected, *, discard_unsaved=False):
@@ -388,13 +398,39 @@ def run_desktop(project: Path | None = None) -> int:
         def switch_project_choice(self, dialog, result, selected):
             try:
                 if dialog.choose_finish(result) == 1:
-                    remember_workspace(selected)
                     self.load_editor(selected)
             except GLib.Error:
                 return
 
         def load_editor(self, selected):
-            self.stop_server()
+            selected = selected.expanduser().resolve()
+            try:
+                next_server = start_authoring_server(selected)
+            except (OSError, RuntimeError, SourceError, ValueError) as exc:
+                message = str(exc)
+                self.project_status.set_text(message)
+                self.show_error("Could not start the local editor", message)
+                if self.project is None:
+                    self.window.set_title("Folio")
+                    self.project_name_label.set_text("Choose a project")
+                    self.folder_button.set_sensitive(False)
+                    self.build_button.set_sensitive(False)
+                    self.content.set_visible_child_name("project-picker")
+                return
+            try:
+                remember_workspace(selected)
+            except (OSError, SourceError, ValueError) as exc:
+                next_server.stop()
+                message = f"Could not remember the project: {exc}"
+                self.project_status.set_text(message)
+                self.show_error("Could not open the project", message)
+                if self.project is None:
+                    self.content.set_visible_child_name("project-picker")
+                return
+
+            previous_server = self.server
+            self.retire_webview()
+            self.server = next_server
             self.project = selected
             self.project_status.set_text("")
             self.window.set_title(f"Folio — {selected.name or selected}")
@@ -402,18 +438,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.folder_button.set_sensitive(True)
             self.build_button.set_sensitive(False)
             self.content.set_visible_child_name("loading")
-            try:
-                self.server = start_authoring_server(selected)
-            except (OSError, RuntimeError, SourceError, ValueError) as exc:
-                self.stop_server()
-                self.project = None
-                self.window.set_title("Folio")
-                self.project_name_label.set_text("Choose a project")
-                self.folder_button.set_sensitive(False)
-                self.project_status.set_text(str(exc))
-                self.content.set_visible_child_name("project-picker")
-                self.show_error("Could not start the local editor", str(exc))
-                return
+            if previous_server is not None:
+                previous_server.stop()
 
             self.webview = WebKit.WebView(hexpand=True, vexpand=True)
             self.webview.connect("decide-policy", self.decide_navigation)
@@ -429,13 +455,28 @@ def run_desktop(project: Path | None = None) -> int:
             # context. Browser users continue to get the normal web layout.
             self.webview.load_uri(f"{self.server.url.rstrip('/')}/posts?desktop=1")
 
-        def editor_load_changed(self, _webview, load_event):
+        def retire_webview(self):
+            previous = self.webview
+            self.webview = None
+            if previous is None:
+                return
+            previous.stop_loading()
+            page = previous.get_parent()
+            if page is not None and page.get_parent() is self.content:
+                self.content.remove(page)
+
+        def editor_load_changed(self, webview, load_event):
+            if webview is not self.webview:
+                return
             if load_event == WebKit.LoadEvent.FINISHED:
                 self.content.set_visible_child(self.webview.get_parent())
                 self.build_button.set_sensitive(True)
 
-        def editor_load_failed(self, _webview, _event, uri, error):
+        def editor_load_failed(self, webview, _event, uri, error):
+            if webview is not self.webview:
+                return True
             self.stop_server()
+            self.retire_webview()
             self.project = None
             self.window.set_title("Folio")
             self.project_name_label.set_text("Choose a project")
@@ -530,6 +571,14 @@ def run_desktop(project: Path | None = None) -> int:
             except GLib.Error as exc:
                 self.show_error("Could not open the project folder", str(exc))
 
+        def show_editor_or_project_picker(self):
+            if self.webview is not None:
+                page = self.webview.get_parent()
+                if page is not None:
+                    self.content.set_visible_child(page)
+                    return
+            self.content.set_visible_child_name("project-picker")
+
         def build_site(self, _button):
             if self.project is None or self.build_in_progress:
                 return
@@ -564,11 +613,7 @@ def run_desktop(project: Path | None = None) -> int:
             ).start()
 
         def build_worker(self, project_path):
-            try:
-                result = build_published_site(project_path)
-                error = None
-            except (OSError, SourceError, UnicodeError, ValueError) as exc:
-                result, error = None, str(exc)
+            result, error = _desktop_build_result(project_path)
             GLib.idle_add(self.build_finished, result, error)
 
         def build_finished(self, result, error):
@@ -576,11 +621,11 @@ def run_desktop(project: Path | None = None) -> int:
             self.open_button.set_sensitive(True)
             self.build_button.set_sensitive(self.project is not None)
             if error:
-                self.content.set_visible_child(self.webview.get_parent())
+                self.show_editor_or_project_picker()
                 self.show_error("Build failed", error)
                 return GLib.SOURCE_REMOVE
             published, drafts, output_dir = result
-            self.content.set_visible_child(self.webview.get_parent())
+            self.show_editor_or_project_picker()
             dialog = Gtk.AlertDialog(
                 message="Published site built",
                 detail=(
@@ -641,6 +686,9 @@ def run_desktop(project: Path | None = None) -> int:
             if self.close_allowed:
                 self.finish_close()
                 return False
+            if self.build_in_progress:
+                self.show_toast("Wait for the build to finish before closing Folio.")
+                return True
             if self.webview is None:
                 self.finish_close()
                 return False

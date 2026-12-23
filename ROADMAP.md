@@ -132,7 +132,21 @@ ordered reliability gates below before considering promotion to `main`:
    The WebKitGTK Preview & Build page was opened and exercised in a disposable
    project. Quickstart and user-guide instructions now match these behaviors.
    Hosted deployment remains unverified.
-7. Stabilize desktop lifecycle and error recovery.
+7. **Desktop lifecycle and error recovery — implemented and behaviorally
+   verified (2026-12-23).** `AuthoringServer` now owns its Flask app and stops
+   its separately opened built-site preview server as well as its authoring
+   port. Repeated stop and two-project switch checks confirm both loopback
+   ports close. The GTK shell starts a replacement server before retiring the
+   current WebView, keeps the current project usable if replacement startup
+   fails, removes retired WebViews, and ignores late callbacks from them. The
+   build worker reports template exceptions and completion restores Build for
+   retry; the shell blocks window close while a build is running. Ten desktop
+   unit tests passed, including real separate-preview port checks and a
+   malformed-template build. A disposable GTK 4/WebKitGTK 6 interaction run
+   exercised failed and successful switches, stale callbacks, close blocking,
+   port closure and template-error recovery. No screenshot-based visual review
+   of the toast and error dialog was made; user review remains useful. No
+   installed-package lifecycle check was made.
 8. Qualify the Ubuntu installation package.
 9. Prepare promotion to `main` after the release gates pass.
 

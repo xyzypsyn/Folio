@@ -1446,14 +1446,20 @@ class AuthoringServer:
     def __init__(self, project_root: Path, port: int = 0) -> None:
         if not 0 <= port <= 65_535:
             raise ValueError("port must be between 0 and 65535")
+        self._app = create_app(project_root)
         self._server = make_server(
-            "127.0.0.1", port, create_app(project_root), threaded=True,
+            "127.0.0.1", port, self._app, threaded=True,
         )
         self._thread = Thread(
             target=self._server.serve_forever,
             name="folio-authoring-server",
             daemon=True,
         )
+
+    @property
+    def app(self) -> Flask:
+        """The app owned by this server, including its preview lifecycle."""
+        return self._app
 
     @property
     def url(self) -> str:
@@ -1463,7 +1469,12 @@ class AuthoringServer:
         self._thread.start()
 
     def stop(self) -> None:
-        if self._thread.is_alive():
-            self._server.shutdown()
-            self._thread.join(timeout=5)
-        self._server.server_close()
+        try:
+            if self._thread.is_alive():
+                self._server.shutdown()
+                self._thread.join(timeout=5)
+        finally:
+            try:
+                self._server.server_close()
+            finally:
+                self._app.extensions["author_built_site_preview"].stop()
