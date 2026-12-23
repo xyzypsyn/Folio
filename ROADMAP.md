@@ -152,15 +152,16 @@ ordered reliability gates below before considering promotion to `main`:
    `pyproject.toml` is now `0.1.1`, and Debian orders it after `0.1.0`. On
    Ubuntu 26.04.1 amd64 with
    system Python 3.14.3, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
-   the package builds as `Architecture: all`; its launcher and CLI smoke test
-   passed from outside the checkout using a Unicode project path with spaces.
-   The installed payload uses a private `folio_app` package and resolves
-   templates from its packaged root. Two builds with a fixed source epoch
-   produced matching SHA-256 values; the build script now defaults to the
-   source commit time. An extracted-payload GTK/WebKitGTK interaction opened
-   that project, served the published preview, and closed both loopback ports
-   on exit. Runtime dependencies include the tested libheif HEVC and AV1
-   decoder plugins. A real generated AVIF fixture converted to WebP through
+   the final clean candidate package reports `Architecture: all`. The package
+   launcher and CLI smoke test passed from outside the checkout under
+   `/usr/bin/python3` using a Unicode project path with spaces. The extracted
+   payload uses a private `folio_app` package and resolves templates from its
+   packaged root. Two builds were byte-identical. The checksum, desktop entry,
+   icon XML, 0BSD copyright, dependencies, archive contents, and absence of
+   maintainer scripts were checked. The extracted payload opened the GTK/
+   WebKitGTK Posts workspace on a Unicode project and closed its loopback
+   server on exit. Runtime dependencies include the tested libheif HEVC and
+   AV1 decoder plugins. A real generated AVIF fixture converted to WebP through
    the package fallback; DNG is omitted when system Python lacks `rawpy`.
    No real HEIC or DNG fixture was available. The primary machine still has
    Folio `0.1.0` installed, so it was preserved; genuine apt installation,
@@ -194,6 +195,11 @@ ordered reliability gates below before considering promotion to `main`:
 3. **Optional image-format samples.** No real HEIC or DNG fixture was available.
    AVIF system-converter fallback was checked. DNG remains unavailable in the
    Ubuntu package without optional `rawpy`.
+
+**Automated verification (2026-12-23):** the complete suite passed 148 tests
+with Chromium enabled and no skips. The independent release checks passed all
+13 core and Chromium checks. The desktop stream Chromium class passed all 10
+tests, including per-file MP3 selection and narrow project-path layout.
 
 Cloudflare Pages and D1 remain separate service gates and are not needed for
 local authoring or building. New editor, menu, context-menu, theme, and broad

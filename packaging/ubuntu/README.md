@@ -49,6 +49,7 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    served its published preview, and closed both local ports. Source GTK runs
    also exercised the project picker, Posts stream, media editing, Preview &
    Build, settings, project switching, build failure recovery, and shutdown.
+   The 0.1.1 extracted payload opened Posts and closed its authoring server.
    The package launcher from a clean dpkg install and application menu remains
    unverified.
 2. **Manual review remains.** The GTK test automated dialog choices and
@@ -67,10 +68,10 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
 6. **Version candidate.** The local release candidate is `0.1.1`, which Debian
    orders after `0.1.0`. The primary development machine still has `0.1.0`;
    it has not been changed during qualification.
-7. **Partly checked.** The smoke test rejects development and user files, the
-   package has no maintainer scripts, and repeated builds with a fixed source
-   epoch match. The committed 0.1.1 candidate still needs its final clean build
-   and smoke test.
+7. **Checked for the local candidate.** The smoke test rejects development and
+   user files. The package has no maintainer scripts. Two clean builds were
+   byte-identical; the checksum, archive contents, desktop entry, icon XML,
+   0BSD copyright, dependencies, launcher, CLI setup, and build passed checks.
 8. **Release blocker.** Genuine apt installation, upgrade from the 0.1.0
    package, removal, and purge have not been checked because no disposable
    Ubuntu VM/container runtime is available on the primary system. Do not run
