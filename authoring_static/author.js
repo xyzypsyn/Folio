@@ -33,6 +33,8 @@
   const useImageFilenameAsAlt = form.dataset.useImageFilenameAsAlt === "true";
   let slugWasEdited = false;
   let isDirty = false;
+  let isSaving = false;
+  let changeVersion = 0;
   let nextItemId = 0;
   let activePreviewMode = "draft";
 
@@ -77,6 +79,7 @@
   }
 
   function markDirty() {
+    changeVersion += 1;
     isDirty = true;
     notifyStreamParent();
   }
@@ -1595,6 +1598,7 @@
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (isSaving) return;
     updateGeneratedSlug();
     if (!form.reportValidity()) return;
 
@@ -1602,6 +1606,7 @@
     formData.append("csrf_token", form.elements.csrf_token.value);
     const timestamp = timestampFromLocal(postTime.value);
     const items = [];
+    const pendingUploads = [];
     let fileIndex = 0;
 
     for (const row of itemList.children) {
@@ -1673,8 +1678,20 @@
           return;
         }
         files.forEach((file) => {
+          const savedFile = block._savedUploadRefs?.get(file);
+          if (savedFile) {
+            media.push({ file: savedFile, alt: useImageFilenameAsAlt ? file.name : "" });
+            return;
+          }
           const key = `asset-${fileIndex++}`;
           formData.append(key, file, file.name);
+          pendingUploads.push({
+            block,
+            file,
+            itemIndex: items.length,
+            mediaIndex: media.length,
+            kind: "gallery",
+          });
           media.push({ file_key: key, alt: useImageFilenameAsAlt ? file.name : "" });
         });
         items.push({ type: kind, title, media });
@@ -1685,11 +1702,25 @@
         if (files.length) {
           const labels = Array.from(block.querySelectorAll(".audio-file-label"));
           files.forEach((file, index) => {
+            const savedFile = block._savedUploadRefs?.get(file);
+            const label = labels[index]?.value.trim();
+            if (savedFile) {
+              const track = { file: savedFile };
+              if (label) track.title = label;
+              media.push(track);
+              return;
+            }
             const key = `asset-${fileIndex++}`;
             formData.append(key, file, file.name);
             const track = { file_key: key };
-            const label = labels[index]?.value.trim();
             if (label) track.title = label;
+            pendingUploads.push({
+              block,
+              file,
+              itemIndex: items.length,
+              mediaIndex: media.length,
+              kind: "audio",
+            });
             media.push(track);
           });
         } else {
@@ -1715,14 +1746,30 @@
         return;
       }
       if (files.length) {
-        const key = `asset-${fileIndex++}`;
-        formData.append(key, files[0], files[0].name);
-        items.push({
-          type: kind,
-          title,
-          description: block.querySelector('[data-role="item-description"]')?.value || "",
-          file_key: key,
-        });
+        const savedFile = block._savedUploadRefs?.get(files[0]);
+        if (savedFile) {
+          items.push({
+            type: kind,
+            title,
+            description: block.querySelector('[data-role="item-description"]')?.value || "",
+            file: savedFile,
+          });
+        } else {
+          const key = `asset-${fileIndex++}`;
+          formData.append(key, files[0], files[0].name);
+          pendingUploads.push({
+            block,
+            file: files[0],
+            itemIndex: items.length,
+            kind: "document",
+          });
+          items.push({
+            type: kind,
+            title,
+            description: block.querySelector('[data-role="item-description"]')?.value || "",
+            file_key: key,
+          });
+        }
       } else {
         items.push({
           type: kind,
@@ -1750,6 +1797,8 @@
         items,
       }),
     );
+    const submittedVersion = changeVersion;
+    isSaving = true;
     saveButtons.forEach((button) => { button.disabled = true; });
     if (saveProgress) saveProgress.hidden = false;
     if (saveProgressBar) saveProgressBar.removeAttribute("value");
@@ -1812,11 +1861,20 @@
       if (result.error) {
         throw new Error(result.error || result.build_error || "Unable to save post.");
       }
+      for (const pending of pendingUploads) {
+        const savedItem = result.item_references?.[pending.itemIndex];
+        const savedFile = pending.kind === "document"
+          ? savedItem?.file
+          : savedItem?.media?.[pending.mediaIndex]?.file;
+        if (typeof savedFile !== "string") continue;
+        pending.block._savedUploadRefs ||= new Map();
+        pending.block._savedUploadRefs.set(pending.file, savedFile);
+      }
       if (result.revision) form.dataset.revision = result.revision;
       if (!form.dataset.editSlug && result.slug) form.dataset.editSlug = result.slug;
       updateStatusControls();
-      isDirty = false;
-      notifyStreamParent(true);
+      isDirty = changeVersion !== submittedVersion;
+      notifyStreamParent(!isDirty);
 
       const savedPublished = form.elements.status.value === "published";
       const previewNotice = "Refresh preview to include this change.";
@@ -1837,6 +1895,7 @@
     } catch (error) {
       setBanner(statusMessage, "error", error.message || "Unable to save post.");
     } finally {
+      isSaving = false;
       saveButtons.forEach((button) => { button.disabled = false; });
       if (saveProgress) saveProgress.hidden = true;
     }

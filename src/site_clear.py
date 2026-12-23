@@ -11,6 +11,7 @@ from typing import Any
 from .builder import build, build_transaction
 from .config import load_config, output_directory
 from .frontmatter import SourceError
+from .project_lock import project_mutation_lock
 
 
 def clear_site(
@@ -20,12 +21,13 @@ def clear_site(
     message: str | None = None,
 ) -> dict[str, Any]:
     """Build an empty published index, preserving source content by default."""
-    with build_transaction():
-        return _clear_site(
-            project_root,
-            keep_data=keep_data,
-            message=message,
-        )
+    with project_mutation_lock(project_root):
+        with build_transaction():
+            return _clear_site(
+                project_root,
+                keep_data=keep_data,
+                message=message,
+            )
 
 
 def _clear_site(

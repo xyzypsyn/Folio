@@ -3,12 +3,16 @@
 Run with Playwright installed and FOLIO_TEST_CHROMIUM set to a browser binary.
 Playwright is intentionally not an application dependency.
 """
+import io
+import json
 import os
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from src.authoring import create_post, get_post_record
+from src.authoring import audit_media, create_post, get_post_record
 from src.webapp import AuthoringServer
 from src.workspaces import initialize_author_project
 
@@ -66,7 +70,13 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         self.editor("alpha").locator("#post-title").wait_for()
         self.editor("beta").locator("#post-title").wait_for()
         self.editor("beta").locator("#post-title").fill("Beta unsaved revision")
-        self.page.wait_for_function("window.__folioHasUnsavedStreamPosts === true")
+        from playwright.sync_api import expect
+
+        expect(
+            self.page.locator(
+                '.stream-post[data-post-slug="beta"] .stream-post-save-state'
+            )
+        ).to_have_text("Unsaved changes")
 
     def editor(self, slug: str):
         return self.page.frame_locator(
@@ -79,7 +89,11 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         expect(self.editor("beta").locator("#post-title")).to_have_value(
             "Beta unsaved revision"
         )
-        self.assertTrue(self.page.evaluate("Boolean(window.__folioHasUnsavedStreamPosts)"))
+        expect(
+            self.page.locator(
+                '.stream-post[data-post-slug="beta"] .stream-post-save-state'
+            )
+        ).to_have_text("Unsaved changes")
 
     def test_new_post_keeps_unsaved_neighbor(self) -> None:
         self.page.locator("#desktop-new-post").click()
@@ -109,7 +123,112 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         expect(self.editor("beta").locator("#post-title")).to_have_value(
             "Beta unsaved revision"
         )
-        self.assertTrue(self.page.evaluate("Boolean(window.__folioHasUnsavedStreamPosts)"))
+        expect(
+            self.page.locator(
+                '.stream-post[data-post-slug="beta"] .stream-post-save-state'
+            )
+        ).to_have_text("Unsaved changes")
+
+    def test_successive_mixed_media_saves_reuse_uploaded_ids(self) -> None:
+        alpha = self.editor("alpha")
+        alpha.locator('[data-add="gallery"]').click()
+        from PIL import Image
+
+        image_buffer = io.BytesIO()
+        Image.new("RGB", (3, 3), "purple").save(image_buffer, format="PNG")
+        image_bytes = image_buffer.getvalue()
+        alpha.locator(
+            '.item-card[data-kind="gallery"] input[type="file"]'
+        ).set_input_files(
+            [
+                {"name": "first.png", "mimeType": "image/png", "buffer": image_bytes},
+                {"name": "second.png", "mimeType": "image/png", "buffer": image_bytes},
+            ]
+        )
+
+        alpha.locator('[data-add="audio"]').click()
+        audio_block = alpha.locator('.item-card[data-kind="audio"]')
+        audio_block.locator('input[type="file"]').set_input_files(
+            [
+                {"name": "one.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3 one"},
+                {"name": "two.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3 two"},
+            ]
+        )
+        audio_block.locator(".audio-file-label").nth(0).fill("First track")
+        audio_block.locator(".audio-file-label").nth(1).fill("Second track")
+
+        alpha.locator('[data-add="document"]').click()
+        alpha.locator(
+            '.item-card[data-kind="document"] input[type="file"]'
+        ).set_input_files(
+            {"name": "notes.txt", "mimeType": "text/plain", "buffer": b"A document"}
+        )
+
+        with self.page.expect_response("**/api/posts/alpha") as first_save:
+            alpha.locator("[data-save-post]").first.click()
+        self.assertTrue(first_save.value.ok, first_save.value.status)
+        saved_items = get_post_record(self.root, "alpha")["items"]
+        self.assertEqual(len(saved_items[1]["media"]), 2)
+        self.assertEqual(len(saved_items[2]["media"]), 2)
+        self.assertEqual(
+            [track.get("title") for track in saved_items[2]["media"]],
+            ["First track", "Second track"],
+        )
+
+        alpha.locator("#post-title").fill("Alpha media title edit")
+        with self.page.expect_response("**/api/posts/alpha") as second_save:
+            alpha.locator("[data-save-post]").first.click()
+        self.assertTrue(second_save.value.ok, second_save.value.status)
+        self.assertEqual(
+            get_post_record(self.root, "alpha")["title"], "Alpha media title edit"
+        )
+        manifest = self.root / "content/media/manifest.json"
+        assets = json.loads(manifest.read_text(encoding="utf-8"))["assets"]
+        self.assertEqual(len(assets), 5)
+        self.assertEqual(
+            [int(asset["file"].split(".", 1)[0]) for asset in assets],
+            [1, 2, 3, 4, 5],
+        )
+        self.assertEqual(audit_media(self.root), [])
+
+    def test_edits_during_save_stay_dirty_and_ctrl_s_does_not_overlap(self) -> None:
+        from src import webapp
+
+        alpha = self.editor("alpha")
+        entered = threading.Event()
+        release = threading.Event()
+        calls = []
+        original_update = webapp.update_post
+
+        def delayed_update(*args, **kwargs):
+            calls.append(None)
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("Browser save test synchronization timed out")
+            return original_update(*args, **kwargs)
+
+        with patch("src.webapp.update_post", side_effect=delayed_update):
+            alpha.locator("#post-title").fill("Submitted title")
+            with self.page.expect_response("**/api/posts/alpha") as first_save:
+                alpha.locator("[data-save-post]").first.click()
+                try:
+                    self.assertTrue(entered.wait(3), "save request did not reach the server")
+                    alpha.locator("#post-title").fill("Typed during save")
+                    alpha.locator("#post-title").press("Control+s")
+                    self.assertEqual(len(calls), 1, "Ctrl+S started an overlapping save")
+                finally:
+                    release.set()
+            self.assertTrue(first_save.value.ok, first_save.value.status)
+
+        self.assertEqual(alpha.locator("#post-title").input_value(), "Typed during save")
+        from playwright.sync_api import expect
+
+        expect(
+            self.page.locator(
+                '.stream-post[data-post-slug="alpha"] .stream-post-save-state'
+            )
+        ).to_have_text("Unsaved changes")
+        self.assertEqual(get_post_record(self.root, "alpha")["title"], "Submitted title")
 
     def add_older_posts(self) -> None:
         from playwright.sync_api import expect
@@ -118,7 +237,13 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         with self.page.expect_response("**/api/posts/beta") as beta_saved:
             beta.locator("[data-save-post]").first.click()
         self.assertTrue(beta_saved.value.ok, beta_saved.value.status)
-        self.page.wait_for_function("window.__folioHasUnsavedStreamPosts === false")
+        from playwright.sync_api import expect
+
+        expect(
+            self.page.locator(
+                '.stream-post[data-post-slug="beta"] .stream-post-save-state'
+            )
+        ).to_have_text("Saved")
 
         for index in range(10):
             create_post(
@@ -158,11 +283,12 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         self.page.locator("#main-content").evaluate(
             "element => { element.scrollTop = element.scrollHeight; }"
         )
-        collapsed = self.page.locator(
+        self.page.locator(
             '.stream-post[data-post-slug="alpha"] .stream-post-collapsed'
+        ).wait_for(state="visible")
+        self.page.locator("#main-content").evaluate(
+            "element => { element.scrollTop = 0; }"
         )
-        collapsed.wait_for(state="visible")
-        collapsed.get_by_role("button", name="Reopen editor").click()
         expect(self.editor("alpha").locator("#post-title")).to_have_value("Alpha")
 
 

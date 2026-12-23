@@ -58,6 +58,7 @@ from .parser import (
     render_markdown,
     sanitize_document_html,
 )
+from .project_lock import project_mutation_lock
 from .site_settings import create_and_configure_pages_project, project_settings, save_project_settings, save_site_dark_mode
 from .site_branding import LOGO_SOURCE, save_logo
 from .site_clear import clear_site
@@ -1211,38 +1212,52 @@ def create_app(project_root: Path) -> Flask:
                     else:
                         raise SourceError(f"Unsupported content item type: {item_type}")
 
-                if slug is None:
-                    post_path = create_post(
-                        project_root,
-                        title=payload.get("title", ""),
-                        slug=payload.get("slug", ""),
-                        timestamp=payload.get("timestamp"),
-                        status=payload.get("status", "draft"),
-                        summary=payload.get("summary", ""),
-                        items=normalized_items,
-                    )
-                    post_slug = payload.get("slug", "")
-                else:
-                    revision_token = payload.get("revision")
-                    if not isinstance(revision_token, str):
-                        raise SourceError("Reload the post before editing it.")
-                    post_path = update_post(
-                        project_root,
-                        title=payload.get("title", ""),
-                        slug=slug,
-                        timestamp=payload.get("timestamp"),
-                        status=payload.get("status", "draft"),
-                        summary=payload.get("summary", ""),
-                        items=normalized_items,
-                        expected_revision=revision_token,
-                    )
-                    post_slug = slug
-                revision = get_post_record(project_root, post_slug)["_revision"]
+                with project_mutation_lock(project_root):
+                    if slug is None:
+                        post_path = create_post(
+                            project_root,
+                            title=payload.get("title", ""),
+                            slug=payload.get("slug", ""),
+                            timestamp=payload.get("timestamp"),
+                            status=payload.get("status", "draft"),
+                            summary=payload.get("summary", ""),
+                            items=normalized_items,
+                        )
+                        post_slug = payload.get("slug", "")
+                    else:
+                        revision_token = payload.get("revision")
+                        if not isinstance(revision_token, str):
+                            raise SourceError("Reload the post before editing it.")
+                        post_path = update_post(
+                            project_root,
+                            title=payload.get("title", ""),
+                            slug=slug,
+                            timestamp=payload.get("timestamp"),
+                            status=payload.get("status", "draft"),
+                            summary=payload.get("summary", ""),
+                            items=normalized_items,
+                            expected_revision=revision_token,
+                        )
+                        post_slug = slug
+                    saved_record = get_post_record(project_root, post_slug)
+                    revision = saved_record["_revision"]
+                    item_references = []
+                    for saved_item in saved_record["items"]:
+                        reference = {}
+                        if saved_item["type"] in {"gallery", "audio"}:
+                            reference["media"] = [
+                                {"file": media_item["file"]}
+                                for media_item in saved_item["media"]
+                            ]
+                        elif saved_item["type"] == "document":
+                            reference["file"] = saved_item["file"]
+                        item_references.append(reference)
             return jsonify(
                 saved=True,
                 post=post_path.relative_to(project_root).as_posix(),
                 slug=post_slug,
                 revision=revision,
+                item_references=item_references,
                 preview_stale=True,
             ), 201 if slug is None else 200
         except KeyError as exc:

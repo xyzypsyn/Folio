@@ -1,8 +1,14 @@
 import json
+import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from src import authoring
 from src.authoring import (
     audit_media,
     create_post,
@@ -13,12 +19,113 @@ from src.authoring import (
     restore_post_revision,
     update_post,
 )
+from src.builder import build
 from src.frontmatter import SourceError
 from src.limits import MAX_DEPLOYED_FILE_BYTES
 from src.parser import parse_post
+from src.workspaces import initialize_author_project
 
 
 class AuthoringTests(unittest.TestCase):
+    def test_concurrent_update_and_create_preserve_media_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = initialize_author_project(Path(temporary) / "Journal")
+            document = root.parent / "attachment.txt"
+            document.write_text("Concurrent attachment", encoding="utf-8")
+            create_post(
+                root,
+                slug="text-save",
+                post_date="2026-12-15",
+                items=[{"type": "text", "text": "Original text."}],
+            )
+
+            manifest_read = authoring._read_manifest
+            manifest_loaded = threading.Event()
+            release_update = threading.Event()
+            update_errors: list[BaseException] = []
+            child_started = root.parent / "child-started"
+
+            def pause_after_manifest_read(path: Path):
+                result = manifest_read(path)
+                if threading.current_thread().name == "text-save":
+                    manifest_loaded.set()
+                    if not release_update.wait(5):
+                        raise TimeoutError(
+                            "Concurrent-save test synchronization timed out"
+                        )
+                return result
+
+            def save_text() -> None:
+                try:
+                    update_post(
+                        root,
+                        slug="text-save",
+                        timestamp="2026-12-15T00:00:00Z",
+                        status="draft",
+                        summary="",
+                        items=[{"type": "text", "text": "Updated text."}],
+                    )
+                except BaseException as exc:
+                    update_errors.append(exc)
+
+            command = [
+                sys.executable,
+                "-c",
+                (
+                    "import sys; from pathlib import Path; "
+                    "from src.authoring import create_post; "
+                    "Path(sys.argv[3]).write_text('started'); "
+                    "create_post(Path(sys.argv[1]), slug='document-save', "
+                    "post_date='2026-12-16', "
+                    "items=[{'type': 'document', 'path': Path(sys.argv[2])}])"
+                ),
+                str(root),
+                str(document),
+                str(child_started),
+            ]
+            with patch("src.authoring._read_manifest", side_effect=pause_after_manifest_read):
+                update_thread = threading.Thread(target=save_text, name="text-save")
+                update_thread.start()
+                self.assertTrue(
+                    manifest_loaded.wait(3),
+                    "text update did not reach manifest read",
+                )
+                create_process = subprocess.Popen(
+                    command,
+                    cwd=Path(__file__).resolve().parents[1],
+                )
+                try:
+                    deadline = time.monotonic() + 5
+                    while not child_started.exists() and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(
+                        child_started.exists(), "separate process did not start"
+                    )
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        create_process.wait(timeout=0.3)
+                finally:
+                    release_update.set()
+                update_thread.join(5)
+                self.assertFalse(update_thread.is_alive(), "text update did not finish")
+                self.assertEqual(create_process.wait(timeout=8), 0)
+
+            self.assertEqual(update_errors, [])
+            text_record = get_post_record(root, "text-save")
+            document_record = get_post_record(root, "document-save")
+            self.assertEqual(text_record["items"][0]["text"], "Updated text.")
+            self.assertEqual(document_record["items"][0]["file"], "00001.txt")
+            manifest = json.loads(
+                (root / "content/media/manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manifest["last_allocated_id"], 1)
+            self.assertEqual(
+                [(asset["file"], asset["post"]) for asset in manifest["assets"]],
+                [("00001.txt", "document-save")],
+            )
+            self.assertEqual(audit_media(root), [])
+
+            build(root)
+
     def test_delete_post_removes_owned_media_history_and_manifest_entries(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

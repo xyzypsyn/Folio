@@ -86,7 +86,18 @@ ordered reliability gates below before considering promotion to `main`:
    Playwright coverage passes for New post, saving another post, Ctrl+S,
    loading more than eight posts, search, and collapse/reopen. Interactive GTK
    project-switch and close-cancel checks remain unverified.
-3. Stabilize successive and concurrent saves, including uploaded media.
+3. **Successive and concurrent saves — implementation and checks passed
+   (2026-12-23).** Saved uploads now reuse their server-assigned media IDs on
+   later saves; gallery order, grouped audio labels, and documents retain their
+   references. A project advisory lock serializes create, update, delete,
+   restore, and Clear site mutations across threads and local processes. Save
+   responses return only media references, and edits made during a save remain
+   dirty. Deterministic thread/process, stale-revision, media-audit, build,
+   mixed-media Chromium, and WebKitGTK checks passed. The complete suite passed
+   118 tests with 7 optional Playwright tests skipped; all 7 optional Chromium
+   tests passed separately. The WebKitGTK check used the actual desktop editor
+   endpoint in a disposable GTK window; full GTK shell lifecycle checks remain
+   outside this step.
 4. Make builds consistent and recoverable during concurrent edits and failures.
 5. Protect project data during Clear site operations.
 6. Reconcile preview refresh, build status, and server shutdown behavior.

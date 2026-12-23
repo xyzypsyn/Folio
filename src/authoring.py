@@ -21,6 +21,7 @@ from .parser import (
     parse_post,
     render_markdown,
 )
+from .project_lock import serialize_project_mutation
 from .youtube import extract_youtube_video_id
 
 
@@ -235,6 +236,7 @@ def _allocate_media(
     return item_copy, staged_assets, last_id
 
 
+@serialize_project_mutation
 def create_post(
     project_root: Path,
     *,
@@ -551,6 +553,7 @@ def _validate_existing_media(
     return filename
 
 
+@serialize_project_mutation
 def update_post(
     project_root: Path,
     *,
@@ -835,6 +838,7 @@ def update_post(
     return destination
 
 
+@serialize_project_mutation
 def set_post_status(
     project_root: Path,
     *,
@@ -865,6 +869,7 @@ def set_post_status(
     )
 
 
+@serialize_project_mutation
 def delete_post(project_root: Path, *, slug: str) -> tuple[Path, int]:
     """Delete a post, its owned media, and its saved revisions transactionally."""
     if not isinstance(slug, str) or SLUG_PATTERN.fullmatch(slug) is None:
@@ -1051,6 +1056,7 @@ def get_post_history(project_root: Path, slug: str) -> list[dict[str, str]]:
     return sorted(revisions, key=lambda value: value["created_at"], reverse=True)
 
 
+@serialize_project_mutation
 def restore_post_revision(
     project_root: Path,
     *,
