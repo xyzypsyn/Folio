@@ -85,6 +85,22 @@ def _file_signature(path: Path) -> list[int]:
     ]
 
 
+def _parse_stable_post(
+    source: Path,
+    *,
+    render_text: bool,
+    expected_signature: list[int] | None = None,
+):
+    before = _file_signature(source)
+    if expected_signature is not None and before != expected_signature:
+        raise SourceError(f"{source}: post changed during the build; retry the build")
+    post = parse_post(source, render_text=render_text)
+    after = _file_signature(source)
+    if before != after or (expected_signature is not None and after != expected_signature):
+        raise SourceError(f"{source}: post changed during the build; retry the build")
+    return post, after
+
+
 def _load_build_cache(
     path: Path,
 ) -> tuple[dict[str, dict[str, object]], dict[str, dict[str, object]]]:
@@ -425,11 +441,16 @@ def _build_unlocked(
 
     all_posts = []
     post_sources: dict[str, Path] = {}
+    post_source_signatures: dict[str, list[int]] = {}
     if not empty_site:
         for source in sorted(posts_dir.glob("*.txt")):
-            post = parse_post(source, render_text=False)
+            post, post_signature = _parse_stable_post(
+                source,
+                render_text=False,
+            )
             all_posts.append(post)
             post_sources[post.slug] = source
+            post_source_signatures[post.slug] = post_signature
     slugs = [post.slug for post in all_posts]
     if len(slugs) != len(set(slugs)):
         raise SourceError(f"{posts_dir}: duplicate post slugs are not allowed")
@@ -555,7 +576,7 @@ def _build_unlocked(
             post_input_keys[post.slug] = _input_fingerprint(
                 [
                     source.relative_to(project_root).as_posix(),
-                    _file_signature(source),
+                    post_source_signatures[post.slug],
                     post_dependencies,
                 ]
             )
@@ -605,7 +626,11 @@ def _build_unlocked(
         def enrich_posts(posts: list) -> list:
             enriched = []
             for lightweight_post in posts:
-                post = parse_post(post_sources[lightweight_post.slug])
+                post, _source_signature = _parse_stable_post(
+                    post_sources[lightweight_post.slug],
+                    render_text=True,
+                    expected_signature=post_source_signatures[lightweight_post.slug],
+                )
                 enriched_subitems = []
                 for subitem in post.subitems:
                     if (

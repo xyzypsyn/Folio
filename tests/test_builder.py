@@ -1,4 +1,5 @@
 import json
+import os
 import random
 import shutil
 import tempfile
@@ -9,16 +10,87 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from src import builder
+from src.authoring import create_post, update_post
 from src.builder import _prepare_image_output, build
 from src.frontmatter import SourceError
 from src.limits import MAX_DEPLOYED_FILE_BYTES, MAX_PROCESSED_IMAGE_BYTES
 from src.parser import render_markdown as parser_render_markdown
+from src.workspaces import initialize_author_project
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class BuilderTests(unittest.TestCase):
+    def test_build_rejects_post_changed_during_metadata_scan(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = initialize_author_project(Path(temporary) / "Journal")
+            create_post(
+                root,
+                slug="alpha",
+                title="Alpha",
+                status="published",
+                timestamp="2026-12-20T00:00:00Z",
+                items=[{"type": "text", "text": "Published text."}],
+            )
+            with patch.dict(
+                os.environ,
+                {"XDG_CACHE_HOME": str(Path(temporary) / "cache")},
+            ):
+                build(root)
+                output = root / "build"
+                previous_output = {
+                    path.relative_to(output).as_posix(): path.read_bytes()
+                    for path in output.rglob("*")
+                    if path.is_file()
+                }
+                original_parse = builder.parse_post
+                marker = "ONLY_IN_THE_REVISED_DRAFT"
+                edited = False
+
+                def update_after_metadata_read(path: Path, **kwargs):
+                    nonlocal edited
+                    post = original_parse(path, **kwargs)
+                    if kwargs.get("render_text") is False and not edited:
+                        edited = True
+                        update_post(
+                            root,
+                            slug="alpha",
+                            title="New draft",
+                            timestamp="2026-12-20T00:00:00Z",
+                            status="draft",
+                            summary="",
+                            items=[{"type": "text", "text": marker}],
+                        )
+                    return post
+
+                with patch.object(
+                    builder,
+                    "parse_post",
+                    side_effect=update_after_metadata_read,
+                ):
+                    with self.assertRaisesRegex(
+                        SourceError,
+                        "post changed during the build",
+                    ):
+                        build(root)
+
+                self.assertTrue(edited)
+                self.assertEqual(
+                    previous_output,
+                    {
+                        path.relative_to(output).as_posix(): path.read_bytes()
+                        for path in output.rglob("*")
+                        if path.is_file()
+                    },
+                )
+                build(root)
+                self.assertNotIn(
+                    marker,
+                    (output / "index.html").read_text(encoding="utf-8"),
+                )
+
     def test_build_prepares_large_still_image_under_image_limit(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -98,7 +98,14 @@ ordered reliability gates below before considering promotion to `main`:
    tests passed separately. The WebKitGTK check used the actual desktop editor
    endpoint in a disposable GTK window; full GTK shell lifecycle checks remain
    outside this step.
-4. Make builds consistent and recoverable during concurrent edits and failures.
+4. **Published build consistency — implemented and verified (2026-12-23);
+   cached-output rollback remains open.** The builder now checks that post
+   source signatures stay stable during metadata and full-content reads, and
+   keys cached pages to the captured revision. If a post changes between
+   selection and rendering, the build stops before replacing the last output.
+   The controlled published-to-draft interleaving and all 6 builder tests pass.
+   The separate cached hard-link collision reproduction still fails and is the
+   next change in this gate.
 5. Protect project data during Clear site operations.
 6. Reconcile preview refresh, build status, and server shutdown behavior.
 7. Stabilize desktop lifecycle and error recovery.
