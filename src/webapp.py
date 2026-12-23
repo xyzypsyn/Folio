@@ -1229,33 +1229,12 @@ def create_app(project_root: Path) -> Flask:
                     )
                     post_slug = slug
                 revision = get_post_record(project_root, post_slug)["_revision"]
-
-            try:
-                build(project_root, include_drafts=True)
-            except (SourceError, FileNotFoundError) as exc:
-                return jsonify(
-                    saved=True,
-                    post=post_path.relative_to(project_root).as_posix(),
-                    slug=post_slug,
-                    revision=revision,
-                    preview_error=str(exc),
-                ), 422
-
-            summary = author_output_summary()
             return jsonify(
                 saved=True,
                 post=post_path.relative_to(project_root).as_posix(),
                 slug=post_slug,
                 revision=revision,
-                published=summary["published_count"],
-                drafts=summary["draft_count"],
-                preview="/preview/",
-                published_preview="/published-preview/",
-                output=summary["output_dir"],
-                output_display=summary["output_dir_display"],
-                index_exists=summary["index_exists"],
-                output_stale=summary["output_stale"],
-                output_file_count=summary["output_file_count"],
+                preview_stale=True,
             ), 201 if slug is None else 200
         except KeyError as exc:
             return jsonify(error=f"Missing form field: {exc.args[0]}"), 400
@@ -1363,9 +1342,9 @@ def create_app(project_root: Path) -> Flask:
 
     @app.get("/preview/")
     def preview_index():
-        # Authoring mutations rebuild this preview already. Serving it should
-        # not repeat a potentially expensive full-site build every time the
-        # Preview & Build iframe opens or reloads.
+        # The first direct preview visit needs an initial artifact. Later
+        # refreshes go through /api/built-site-preview so build progress and
+        # errors are reported by the authoring UI.
         if not (preview_dir / "index.html").is_file():
             try:
                 build(project_root, include_drafts=True)

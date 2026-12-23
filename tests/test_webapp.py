@@ -154,11 +154,22 @@ class WebAuthoringTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
                 self.assertEqual(response.json["slug"], slug)
+                self.assertTrue(response.json["preview_stale"])
 
             self.assertEqual(get_post_record(root, "stream-17")["title"], "Newest edited independently")
             self.assertEqual(get_post_record(root, "stream-16")["title"], "Draft edited independently")
+            self.assertFalse((root / ".author-preview/index.html").exists())
             with client.session_transaction() as session:
                 csrf = session["csrf_token"]
+            refreshed = client.post(
+                "/api/built-site-preview",
+                data={
+                    "csrf_token": csrf,
+                    "include_drafts": "yes",
+                    "inline_preview": "yes",
+                },
+            )
+            self.assertEqual(refreshed.status_code, 200, refreshed.get_data(as_text=True))
             client.post("/api/build", data={"csrf_token": csrf})
             published = (root / "build/index.html").read_text(encoding="utf-8")
             draft_preview = (root / ".author-preview/index.html").read_text(encoding="utf-8")
@@ -410,9 +421,8 @@ branch = "main"
             )
 
             self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
-            self.assertEqual(response.json["output_display"], "build")
-            self.assertFalse(response.json["index_exists"])
-            self.assertTrue(response.json["output_stale"])
+            self.assertTrue(response.json["preview_stale"])
+            self.assertFalse((root / ".author-preview/index.html").exists())
             preview_response = client.get("/preview/")
             self.assertEqual(preview_response.status_code, 200)
             self.assertIn(
@@ -526,7 +536,7 @@ branch = "main"
             )
             updated_source = next((root / "content/posts").glob("*-web-entry.txt"))
             self.assertIn("title: Edited browser entry", updated_source.read_text())
-            self.assertTrue(edit_response.json["output_stale"])
+            self.assertTrue(edit_response.json["preview_stale"])
             client.post("/api/build", data={"csrf_token": csrf_token})
             self.assertIn('alt="Updated alt"', (root / "build/index.html").read_text())
 
@@ -587,7 +597,21 @@ branch = "main"
                 201,
                 draft_response.get_data(as_text=True),
             )
+            self.assertTrue(draft_response.json["preview_stale"])
             public_site = (root / "build/index.html").read_text(encoding="utf-8")
+            refreshed_preview = client.post(
+                "/api/built-site-preview",
+                data={
+                    "csrf_token": csrf_token,
+                    "include_drafts": "yes",
+                    "inline_preview": "yes",
+                },
+            )
+            self.assertEqual(
+                refreshed_preview.status_code,
+                200,
+                refreshed_preview.get_data(as_text=True),
+            )
             private_preview = (root / ".author-preview/index.html").read_text(
                 encoding="utf-8"
             )

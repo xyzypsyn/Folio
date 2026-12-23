@@ -5,12 +5,14 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
 from src.builder import _prepare_image_output, build
 from src.frontmatter import SourceError
 from src.limits import MAX_DEPLOYED_FILE_BYTES, MAX_PROCESSED_IMAGE_BYTES
+from src.parser import render_markdown as parser_render_markdown
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +31,188 @@ class BuilderTests(unittest.TestCase):
             self.assertLessEqual(prepared.stat().st_size, MAX_PROCESSED_IMAGE_BYTES)
             with Image.open(prepared) as image:
                 self.assertLessEqual(max(image.size), 2048)
+
+    def test_build_reuses_unchanged_media_and_drops_unreferenced_media(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "content/posts").mkdir(parents=True)
+            media_dir = root / "content/media/vv"
+            media_dir.mkdir(parents=True)
+            shutil.copytree(PROJECT_ROOT / "templates", root / "templates")
+            shutil.copytree(PROJECT_ROOT / "static", root / "static")
+            (root / "config.toml").write_text(
+                '[site]\ntitle = "Cache test"\nlanguage = "en"\n'
+                '[paths]\nposts = "content/posts"\nmedia = "content/media/vv"\n'
+                'media_manifest = "content/media/manifest.json"\n'
+                'templates = "templates"\nstatic = "static"\noutput = "build"\n',
+                encoding="utf-8",
+            )
+            (root / "content/posts/2026-12-20-cache-entry.txt").write_text(
+                "---\ndate: 2026-12-20\ntimestamp: '2026-12-20T12:00:00Z'\n"
+                "slug: cache-entry\nstatus: published\nitems:\n"
+                "- type: gallery\n  media:\n  - file: 00001.jpg\n    alt: test\n---\n",
+                encoding="utf-8",
+            )
+            (root / "content/media/manifest.json").write_text(
+                json.dumps(
+                    {
+                        "assets": [
+                            {"file": "00001.jpg", "type": "image", "post": "cache-entry"}
+                        ],
+                        "last_allocated_id": 1,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            source = media_dir / "00001.jpg"
+            Image.new("RGB", (80, 80), "red").save(source)
+
+            with patch.dict("os.environ", {"XDG_CACHE_HOME": str(root / "cache")}):
+                with patch(
+                    "src.builder._prepare_image_output",
+                    wraps=_prepare_image_output,
+                ) as prepare_image:
+                    self.assertEqual(build(root), (1, 0))
+                    first_output = root / "build/vv/00001.jpg"
+                    first_inode = first_output.stat().st_ino
+                    self.assertEqual(prepare_image.call_count, 1)
+
+                    self.assertEqual(build(root), (1, 0))
+                    self.assertEqual(prepare_image.call_count, 1)
+                    self.assertEqual((root / "build/vv/00001.jpg").stat().st_ino, first_inode)
+
+                    Image.new("RGB", (80, 80), "green").save(media_dir / "00002.jpg")
+                    (root / "content/posts/2026-12-20-cache-entry.txt").write_text(
+                        "---\ndate: 2026-12-20\ntimestamp: '2026-12-20T12:00:00Z'\n"
+                        "slug: cache-entry\nstatus: published\nitems:\n"
+                        "- type: gallery\n  media:\n  - file: 00001.jpg\n    alt: test\n"
+                        "  - file: 00002.jpg\n    alt: new\n---\n",
+                        encoding="utf-8",
+                    )
+                    (root / "content/media/manifest.json").write_text(
+                        json.dumps(
+                            {
+                                "assets": [
+                                    {"file": "00001.jpg", "type": "image", "post": "cache-entry"},
+                                    {"file": "00002.jpg", "type": "image", "post": "cache-entry"},
+                                ],
+                                "last_allocated_id": 2,
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    self.assertEqual(build(root), (1, 0))
+                    self.assertEqual(prepare_image.call_count, 2)
+                    self.assertTrue((root / "build/vv/00002.jpg").is_file())
+
+                    Image.new("RGB", (80, 80), "blue").save(source)
+                    self.assertEqual(build(root), (1, 0))
+                    self.assertEqual(prepare_image.call_count, 3)
+                    with Image.open(root / "build/vv/00001.jpg") as image:
+                        self.assertEqual(image.getpixel((20, 20))[2], 254)
+
+                    (root / "content/posts/2026-12-20-cache-entry.txt").unlink()
+                    self.assertEqual(build(root), (0, 0))
+                    self.assertFalse((root / "build/vv/00001.jpg").exists())
+
+    def test_build_reuses_unchanged_pages_and_renders_changed_archive_only(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            posts_dir = root / "content/posts"
+            media_dir = root / "content/media/vv"
+            posts_dir.mkdir(parents=True)
+            media_dir.mkdir(parents=True)
+            shutil.copytree(PROJECT_ROOT / "templates", root / "templates")
+            shutil.copytree(PROJECT_ROOT / "static", root / "static")
+            (root / "config.toml").write_text(
+                '[site]\ntitle = "Page cache test"\nlanguage = "en"\n'
+                '[paths]\nposts = "content/posts"\nmedia = "content/media/vv"\n'
+                'media_manifest = "content/media/manifest.json"\n'
+                'templates = "templates"\nstatic = "static"\noutput = "build"\n',
+                encoding="utf-8",
+            )
+            (root / "content/media/manifest.json").write_text(
+                json.dumps({"assets": [], "last_allocated_id": 0}),
+                encoding="utf-8",
+            )
+            for index in range(1, 22):
+                slug = f"entry-{index:02d}"
+                (posts_dir / f"2026-12-20-{slug}.txt").write_text(
+                    "---\n"
+                    f"title: Entry {index:02d}\n"
+                    "date: 2026-12-20\n"
+                    f"timestamp: '2026-12-20T00:00:{index:02d}Z'\n"
+                    f"slug: {slug}\n"
+                    "status: published\n"
+                    "items:\n"
+                    "- type: text\n"
+                    f"  text: Body for entry {index:02d}\n"
+                    "---\n",
+                    encoding="utf-8",
+                )
+
+            with (
+                patch.dict("os.environ", {"XDG_CACHE_HOME": str(root / "cache")}),
+                patch(
+                    "src.parser.render_markdown",
+                    wraps=parser_render_markdown,
+                ) as markdown_render,
+            ):
+                self.assertEqual(build(root), (21, 0))
+                index_path = root / "build/index.html"
+                submit_path = root / "build/submit.html"
+                first_archive = root / "build/older-001.html"
+                second_archive = root / "build/older-002.html"
+                initial_inodes = {
+                    path: path.stat().st_ino
+                    for path in (index_path, submit_path, first_archive, second_archive)
+                }
+                self.assertEqual(markdown_render.call_count, 21)
+
+                markdown_render.reset_mock()
+                self.assertEqual(build(root), (21, 0))
+                self.assertEqual(markdown_render.call_count, 0)
+                self.assertEqual(
+                    {path: path.stat().st_ino for path in initial_inodes},
+                    initial_inodes,
+                )
+
+                edited_post = posts_dir / "2026-12-20-entry-10.txt"
+                edited_post.write_text(
+                    edited_post.read_text(encoding="utf-8").replace(
+                        "title: Entry 10", "title: Updated entry 10"
+                    ),
+                    encoding="utf-8",
+                )
+                markdown_render.reset_mock()
+                self.assertEqual(build(root), (21, 0))
+                self.assertEqual(markdown_render.call_count, 10)
+                self.assertEqual(index_path.stat().st_ino, initial_inodes[index_path])
+                self.assertEqual(submit_path.stat().st_ino, initial_inodes[submit_path])
+                self.assertNotEqual(
+                    first_archive.stat().st_ino,
+                    initial_inodes[first_archive],
+                )
+                self.assertEqual(
+                    second_archive.stat().st_ino,
+                    initial_inodes[second_archive],
+                )
+                self.assertIn(
+                    "Updated entry 10",
+                    first_archive.read_text(encoding="utf-8"),
+                )
+
+                config_path = root / "config.toml"
+                config_path.write_text(
+                    config_path.read_text(encoding="utf-8").replace(
+                        "Page cache test", "Changed site title"
+                    ),
+                    encoding="utf-8",
+                )
+                markdown_render.reset_mock()
+                self.assertEqual(build(root), (21, 0))
+                self.assertEqual(markdown_render.call_count, 21)
+                self.assertIn("Changed site title", index_path.read_text(encoding="utf-8"))
 
     def test_build_renders_uniform_items_and_copies_registered_media(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

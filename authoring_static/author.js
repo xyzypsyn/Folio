@@ -1461,6 +1461,10 @@
       }
       if (!includeDrafts) {
         updateOutputSummary(result);
+      } else if (outputSummaryEl) {
+        outputSummaryEl.textContent =
+          `Draft-inclusive preview rebuilt with ${result.published} published post(s) and ${result.drafts} draft(s). ` +
+          `Published output in ${outputDisplay}/ stays separate until Build.`;
       }
 
       if (desktopMode) {
@@ -1753,12 +1757,12 @@
     if (saveProgressLabel) {
       saveProgressLabel.textContent = hasUploads
         ? "Preparing media upload…"
-        : "Saving post and refreshing local preview…";
+        : "Saving post…";
     }
     setBanner(
       statusMessage,
       "busy",
-      "Saving post and refreshing local preview…",
+      "Saving post…",
     );
 
     try {
@@ -1779,8 +1783,8 @@
           if (saveProgressBar) saveProgressBar.removeAttribute("value");
           if (saveProgressLabel) {
             saveProgressLabel.textContent = hasUploads
-              ? "Upload complete; processing images and refreshing local preview…"
-              : "Saving post and refreshing local preview…";
+              ? "Upload complete; saving post…"
+              : "Saving post…";
           }
         });
         request.addEventListener("load", () => {
@@ -1814,26 +1818,22 @@
       isDirty = false;
       notifyStreamParent(true);
 
-      if (result.preview_error) {
-        setBanner(
-          statusMessage,
-          "error",
-          `Post saved, but refreshing the draft-inclusive preview failed: ${result.preview_error}`,
-        );
-        return;
-      }
-
-      updateOutputSummary(result);
       const savedPublished = form.elements.status.value === "published";
+      const previewNotice = "Refresh preview to include this change.";
+      if (previewMessage) {
+        previewMessage.textContent = `Post saved to the project. ${previewNotice}`;
+      }
+      if (outputSummaryEl) {
+        outputSummaryEl.textContent =
+          "Save writes to the project without rebuilding generated pages. Refresh the draft preview or Build the published site to update generated output.";
+      }
       setBanner(
         statusMessage,
         "success",
         savedPublished
-          ? `Saved ${result.post} as Published in the project. Build ${result.output_display || outputDisplay}/ to update the published site; nothing was deployed.`
-          : `Saved draft ${result.post} to local preview (${result.drafts} draft(s)); it remains excluded from the published build.`,
+          ? `Saved ${result.post} as Published in the project. Refresh the preview or build ${outputDisplay}/ to update generated output; nothing was deployed.`
+          : `Saved draft ${result.post} to the project. Refresh the draft preview to see it; drafts are excluded from the next published build.`,
       );
-
-      setPreviewMode("draft", true);
     } catch (error) {
       setBanner(statusMessage, "error", error.message || "Unable to save post.");
     } finally {

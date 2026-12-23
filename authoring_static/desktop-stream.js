@@ -68,8 +68,27 @@
   }
 
   function shouldKeepEditorOpen(card, frame) {
+    const mainRect = main.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const visible = cardRect.bottom > mainRect.top && cardRect.top < mainRect.bottom;
     return card.dataset.new === "true" || card.dataset.nearby === "true" ||
-      card === activeCard || dirtyFrames.has(frame);
+      visible || card === activeCard || dirtyFrames.has(frame);
+  }
+
+  function preserveScrollAnchor(card, update) {
+    const mainRect = main.getBoundingClientRect();
+    const point = mainRect.top + Math.min(180, mainRect.height * 0.2);
+    const anchor = [...stream.querySelectorAll(".stream-post")]
+      .map((candidate) => ({ candidate, rect: candidate.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.bottom > mainRect.top && rect.top < mainRect.bottom)
+      .sort((a, b) => Math.min(Math.abs(a.rect.top - point), Math.abs(a.rect.bottom - point)) -
+        Math.min(Math.abs(b.rect.top - point), Math.abs(b.rect.bottom - point)))[0]?.candidate;
+    const anchorTop = anchor?.getBoundingClientRect().top;
+    update();
+    if (anchor && Number.isFinite(anchorTop)) {
+      const shift = anchor.getBoundingClientRect().top - anchorTop;
+      if (Math.abs(shift) > 0.5) main.scrollTop += shift;
+    }
   }
 
   function collapseCard(card) {
@@ -77,23 +96,27 @@
     const collapsedPanel = card.querySelector(".stream-post-collapsed");
     if (!frame || !collapsedPanel || shouldKeepEditorOpen(card, frame) || frame.dataset.unloaded === "true") return;
     frame.dataset.editorUrl ||= frame.getAttribute("src") || "";
-    frame.hidden = true;
-    frame.dataset.unloaded = "true";
-    frame.removeAttribute("src");
-    collapsedPanel.hidden = false;
+    preserveScrollAnchor(card, () => {
+      frame.hidden = true;
+      frame.dataset.unloaded = "true";
+      frame.removeAttribute("src");
+      collapsedPanel.hidden = false;
+    });
   }
 
   function reopenCard(card, focus = false) {
     const frame = card.querySelector("iframe");
     const collapsedPanel = card.querySelector(".stream-post-collapsed");
     if (!frame) return null;
-    if (collapsedPanel) collapsedPanel.hidden = true;
-    frame.hidden = false;
-    if (frame.dataset.unloaded === "true") {
-      frame.dataset.unloaded = "false";
-      if (focus) card.dataset.focusRequested = "true";
-      frame.setAttribute("src", frame.dataset.editorUrl);
-    }
+    preserveScrollAnchor(card, () => {
+      if (collapsedPanel) collapsedPanel.hidden = true;
+      frame.hidden = false;
+      if (frame.dataset.unloaded === "true") {
+        frame.dataset.unloaded = "false";
+        if (focus) card.dataset.focusRequested = "true";
+        frame.setAttribute("src", frame.dataset.editorUrl);
+      }
+    });
     return frame;
   }
 
@@ -326,7 +349,9 @@
       selectSidebarPost(event.data.slug || "");
     }
     if (Number.isFinite(event.data.height)) {
-      frame.style.height = `${Math.max(300, Math.ceil(event.data.height))}px`;
+      preserveScrollAnchor(card, () => {
+        frame.style.height = `${Math.max(300, Math.ceil(event.data.height))}px`;
+      });
     }
     const saveState = card.querySelector(".stream-post-save-state");
     const title = card.querySelector("h2");

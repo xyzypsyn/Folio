@@ -1,6 +1,6 @@
 # Folio master roadmap
 
-Updated 2026-12-22 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
+Updated 2026-12-23 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
 around Folio's existing browser editor. [The package notes](packaging/ubuntu/README.md)
 record build commands and environment checks; this file sets product
 priorities and release gates.
@@ -166,6 +166,26 @@ iframe instead of rebuilding the whole site on every request. Its Refresh
 control explicitly rebuilds the selected draft or published preview. This
 reduces repeat load time; the first preview build and explicit refresh still
 depend on project size.
+
+Saving a post now writes the changed post and any uploaded media without
+rebuilding the draft preview or scanning the published output. The editor
+marks generated output as stale and points to Refresh or Build. Explicit builds
+still scan and parse post metadata and stage a complete output tree so post
+ordering, archives, draft inclusion, validation, and stale-file cleanup stay
+consistent. A best-effort XDG build cache reuses unchanged rendered pages and
+media with hard links where available. Editing an older post rerenders the
+archive page containing it; changing a site setting, template, or renderer
+invalidates all pages. New or edited media are processed again. Unchanged page
+builds skip Markdown rendering, while a full source scan and output validation
+remain for each explicit refresh or build. New chronological posts can shift
+archive page boundaries and may therefore rerender several archive pages.
+**Synthetic benchmark (2026-12-22):** 100 posts referencing 10,000 small PDF
+files built in 3.60 seconds cold, 1.92 seconds unchanged, and 2.00 seconds
+after editing one older post on this machine. This measures file-count and
+cache overhead; real media size and storage speed affect first-build time.
+**Automated verification (2026-12-23):** `python3 -m unittest discover -s
+tests -v` passed all 116 tests; `python3 -m compileall -q src tests` and
+`git diff --check` also passed. Full GTK shell visual checks remain outstanding.
 
 Continue with real Pages and D1 verification and the clean graphical Ubuntu
 package checks below. Those external and release checks remain separate from

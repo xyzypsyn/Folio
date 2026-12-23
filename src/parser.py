@@ -288,7 +288,12 @@ def _validate_media_filename(value: object, source: Path, kind: str) -> str:
     return value
 
 
-def parse_items(value: object, source: Path) -> tuple[Subitem, ...]:
+def parse_items(
+    value: object,
+    source: Path,
+    *,
+    render_text: bool = True,
+) -> tuple[Subitem, ...]:
     if not isinstance(value, list) or not value:
         raise SourceError(f"{source}: 'items' must be a non-empty list")
 
@@ -366,10 +371,10 @@ def parse_items(value: object, source: Path) -> tuple[Subitem, ...]:
                 )
             if has_html:
                 content = _require_item_text(item, "html", source)
-                text_html = sanitize_document_html(content)
+                text_html = sanitize_document_html(content) if render_text else ""
             else:
                 content = _require_item_text(item, "text", source)
-                text_html = render_markdown(content)
+                text_html = render_markdown(content) if render_text else ""
             subitems.append(Subitem(kind="text", title=title, text_html=text_html))
         elif kind == "youtube":
             raw_videos = item.get("videos")
@@ -422,7 +427,7 @@ def parse_items(value: object, source: Path) -> tuple[Subitem, ...]:
     return tuple(subitems)
 
 
-def parse_post(source: Path) -> Post:
+def parse_post(source: Path, *, render_text: bool = True) -> Post:
     metadata, body = split_source(source.read_text(encoding="utf-8"), source)
 
     title_value = metadata.get("title", "")
@@ -449,7 +454,7 @@ def parse_post(source: Path) -> Post:
         raise SourceError(f"{source}: 'summary' must be a string")
 
     if "items" in metadata:
-        subitems = parse_items(metadata["items"], source)
+        subitems = parse_items(metadata["items"], source, render_text=render_text)
         short_form = ""
         long_form = ""
         images = ()
@@ -461,12 +466,12 @@ def parse_post(source: Path) -> Post:
             Subitem(
                 kind="text",
                 title="Short form",
-                text_html=render_markdown(short_form),
+                text_html=render_markdown(short_form) if render_text else "",
             ),
             Subitem(
                 kind="text",
                 title="Long form",
-                text_html=render_markdown(long_form),
+                text_html=render_markdown(long_form) if render_text else "",
             ),
         )
         if images:
@@ -488,8 +493,8 @@ def parse_post(source: Path) -> Post:
         slug=slug,
         status=status,
         summary=summary_value.strip(),
-        short_form=render_markdown(short_form) if short_form else "",
-        long_form=render_markdown(long_form) if long_form else "",
+        short_form=render_markdown(short_form) if render_text and short_form else "",
+        long_form=render_markdown(long_form) if render_text and long_form else "",
         images=images,
         subitems=subitems,
     )
