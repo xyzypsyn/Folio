@@ -756,7 +756,12 @@ def _build_unlocked(
         if static_dir.exists():
             for source in static_dir.iterdir():
                 if source.is_file():
-                    shutil.copy2(source, temporary_dir / source.name)
+                    destination = temporary_dir / source.name
+                    if destination.exists():
+                        raise SourceError(
+                            f"static/{source.name} collides with a generated output file"
+                        )
+                    shutil.copy2(source, destination)
 
         for path in temporary_dir.rglob("*"):
             if path.is_file() and path.stat().st_size > MAX_DEPLOYED_FILE_BYTES:

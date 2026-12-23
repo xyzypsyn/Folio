@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
+from jinja2 import TemplateSyntaxError
 from PIL import Image
 
 from src import builder
@@ -23,6 +24,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class BuilderTests(unittest.TestCase):
+    @staticmethod
+    def output_snapshot(output: Path) -> dict[str, bytes]:
+        return {
+            path.relative_to(output).as_posix(): path.read_bytes()
+            for path in output.rglob("*")
+            if path.is_file()
+        }
+
     def test_build_rejects_post_changed_during_metadata_scan(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = initialize_author_project(Path(temporary) / "Journal")
@@ -90,6 +99,60 @@ class BuilderTests(unittest.TestCase):
                     marker,
                     (output / "index.html").read_text(encoding="utf-8"),
                 )
+
+    def test_build_collision_with_another_generated_page_preserves_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = initialize_author_project(Path(temporary) / "Journal")
+            with patch.dict(
+                os.environ,
+                {"XDG_CACHE_HOME": str(Path(temporary) / "cache")},
+            ):
+                build(root)
+                output = root / "build"
+                previous_output = self.output_snapshot(output)
+                static_collision = root / "static/submit.html"
+                static_collision.write_text("user static page", encoding="utf-8")
+
+                with self.assertRaisesRegex(
+                    SourceError,
+                    r"static/submit\.html collides with a generated output file",
+                ):
+                    build(root)
+
+                self.assertEqual(self.output_snapshot(output), previous_output)
+                self.assertEqual(
+                    static_collision.read_text(encoding="utf-8"),
+                    "user static page",
+                )
+                self.assertFalse((root / "build.tmp").exists())
+
+    def test_failed_template_render_preserves_previous_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = initialize_author_project(Path(temporary) / "Journal")
+            config_path = root / "config.toml"
+            config_path.write_text(
+                config_path.read_text(encoding="utf-8").replace(
+                    "sync_program_assets = true",
+                    "sync_program_assets = false",
+                ),
+                encoding="utf-8",
+            )
+            with patch.dict(
+                os.environ,
+                {"XDG_CACHE_HOME": str(Path(temporary) / "cache")},
+            ):
+                build(root)
+                output = root / "build"
+                previous_output = self.output_snapshot(output)
+                (root / "templates/index.html.jinja").write_text(
+                    "{% if %}", encoding="utf-8"
+                )
+
+                with self.assertRaises(TemplateSyntaxError):
+                    build(root)
+
+                self.assertEqual(self.output_snapshot(output), previous_output)
+                self.assertFalse((root / "build.tmp").exists())
 
     def test_build_prepares_large_still_image_under_image_limit(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -249,6 +312,29 @@ class BuilderTests(unittest.TestCase):
                     initial_inodes,
                 )
 
+                before_copy_fallback = self.output_snapshot(root / "build")
+                with patch.object(
+                    builder.os,
+                    "link",
+                    side_effect=OSError("hard links unavailable"),
+                ):
+                    self.assertEqual(build(root), (21, 0))
+                self.assertEqual(markdown_render.call_count, 0)
+                self.assertEqual(
+                    self.output_snapshot(root / "build"),
+                    before_copy_fallback,
+                )
+                copied_inodes = {
+                    path: path.stat().st_ino for path in initial_inodes
+                }
+                self.assertTrue(
+                    all(
+                        copied_inodes[path] != inode
+                        for path, inode in initial_inodes.items()
+                    )
+                )
+                initial_inodes = copied_inodes
+
                 edited_post = posts_dir / "2026-12-20-entry-10.txt"
                 edited_post.write_text(
                     edited_post.read_text(encoding="utf-8").replace(
@@ -273,6 +359,12 @@ class BuilderTests(unittest.TestCase):
                     "Updated entry 10",
                     first_archive.read_text(encoding="utf-8"),
                 )
+                cached_result = self.output_snapshot(root / "build")
+                builder._build_cache_path(root, root / "build").unlink()
+                markdown_render.reset_mock()
+                self.assertEqual(build(root), (21, 0))
+                self.assertEqual(markdown_render.call_count, 21)
+                self.assertEqual(self.output_snapshot(root / "build"), cached_result)
 
                 config_path = root / "config.toml"
                 config_path.write_text(
@@ -370,6 +462,10 @@ title: A draft
 date: 2026-12-14
 slug: unpublished-draft
 status: draft
+items:
+  - type: document
+    title: Draft attachment
+    file: 00007.txt
 ---
 ## Short form
 Draft note.
@@ -395,6 +491,9 @@ Draft details.
             )
             (root / "content/media/vv/00006.pdf").write_bytes(
                 b"%PDF-1.4\n% fixture\n%%EOF\n"
+            )
+            (root / "content/media/vv/00007.txt").write_text(
+                "Draft-only attachment.", encoding="utf-8"
             )
             (root / "content/media/manifest.json").write_text(
                 json.dumps(
@@ -436,6 +535,12 @@ Draft details.
                                 "title": "PDF form",
                                 "post": "complete-entry",
                             },
+                            {
+                                "file": "00007.txt",
+                                "type": "document",
+                                "title": "Draft attachment",
+                                "post": "unpublished-draft",
+                            },
                         ]
                     }
                 ),
@@ -443,6 +548,7 @@ Draft details.
             )
 
             self.assertEqual(build(root), (2, 1))
+            self.assertFalse((root / "build/vv/00007.txt").exists())
             output = (root / "build/index.html").read_text(encoding="utf-8")
             newest_position = output.index('id="2026-12-16-complete-entry"')
             earlier_position = output.index('id="2026-12-15-earlier-entry"')
@@ -563,6 +669,12 @@ Draft details.
             )
             self.assertIn("unpublished-draft", preview)
             self.assertIn("Draft preview only", preview)
+            self.assertEqual(
+                (root / ".author-preview/vv/00007.txt").read_text(
+                    encoding="utf-8"
+                ),
+                "Draft-only attachment.",
+            )
             preview_feed = ET.parse(root / ".author-preview/z.xml").getroot()
             self.assertEqual(len(preview_feed.findall("./channel/item")), 2)
             self.assertNotIn(
