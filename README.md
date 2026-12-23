@@ -14,6 +14,36 @@ and requires an explicit action.
 
 ## Quick start
 
+### Install the Ubuntu desktop app
+
+The first release target is Ubuntu 26.04 LTS on amd64. The 0.1.1 candidate
+has not been published, so there is no public download link yet. Once you have
+the `.deb` and its matching checksum from the release page, verify it and
+install it from the directory where you downloaded it:
+
+```bash
+sha256sum --check folio_0.1.1_all.deb.sha256
+sudo apt install ./folio_0.1.1_all.deb
+```
+
+Open **Folio** from the applications menu. You can also run `folio desktop`
+from a terminal. Folio keeps each site project in a folder you choose; the
+program package does not contain or replace your posts, media, or revisions.
+Back up the whole project folder, including `.author-history/`, `content/`,
+and `config.toml`.
+
+To upgrade, run `sudo apt install ./folio_VERSION_all.deb` with the newer
+downloaded package. To remove Folio while keeping your projects,
+run `sudo apt remove folio`. `sudo apt purge folio` also removes package
+configuration; your separately stored project folders remain yours.
+
+Folio edits and builds sites locally. Saving, previewing, and building do not
+upload or publish anything. Cloudflare Pages deployment is an optional,
+separate action. DNG import needs optional `rawpy`, which is not included in
+the Ubuntu package.
+
+### Install from source
+
 Python 3.12 or newer is required. From a checkout of this repository:
 
 ```bash

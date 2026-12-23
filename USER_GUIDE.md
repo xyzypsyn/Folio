@@ -12,11 +12,12 @@ source. It writes posts, media, revision snapshots, and build output only in
 the selected site project. If configured, Folio can call Wrangler to deploy
 the built output to Cloudflare Pages after an explicit confirmation.
 
-The browser authoring interface loads its templates and scripts from the
-program checkout, so updating and restarting Folio updates its controls.
-Each site build refreshes the generated site's managed index template and
-`z.css`/`z.js` from the program checkout. Other project assets remain in the
-site project, and site-specific CSS belongs in `static/site-overrides.css`.
+The desktop application hosts the shared browser editor in WebKitGTK. The CLI
+and editor use the same authoring and build code. An installed package reads
+its interface and templates from `/usr/share/folio`; a source installation
+reads them from its checkout. Each build refreshes the site's managed index
+template and `z.css`/`z.js`. Other project assets remain in the site project,
+and site-specific CSS belongs in `static/site-overrides.css`.
 
 For a blog that should not be pushed to the program repository, keep two
 directories:
@@ -30,12 +31,32 @@ Because the blog project has no `.git`, Git commands in the program directory
 cannot include its files in a push. A GitHub login on the computer does not
 cause Folio to use that login.
 
-## Install the program
+## Install Folio
 
-Python 3.12 or newer is required. On Ubuntu, `python3` may be a newer version,
-such as 3.14; check it with `python3 --version`.
+The first release target is Ubuntu 26.04 LTS on amd64. The 0.1.1 candidate is
+not published yet, so there is no download link. When the `.deb` and matching
+`.sha256` file are available from the release page, verify and install them:
 
-Clone the repository and create its virtual environment:
+```bash
+sha256sum --check folio_0.1.1_all.deb.sha256
+sudo apt install ./folio_0.1.1_all.deb
+```
+
+Open Folio from the applications menu or run `folio desktop`. Choose a project
+folder or open an existing one. The package installs the program under
+system-managed directories; it does not install or modify your site projects.
+
+To upgrade, download the newer package and run
+`sudo apt install ./folio_VERSION_all.deb`. To remove the program but keep project folders, run
+`sudo apt remove folio`. Purging the package also leaves project folders you
+stored elsewhere intact. Package removal and purge have not yet been verified
+in a disposable Ubuntu installation for this candidate.
+
+### Developer and source installation
+
+Python 3.12 or newer is required for a source installation. On Ubuntu,
+`python3` may be newer; check it with `python3 --version`. Clone the repository
+and create its virtual environment:
 
 ```bash
 mkdir -p "$HOME/apps"
@@ -60,8 +81,9 @@ pipx ensurepath
 pipx install --editable "$HOME/apps/f21-author"
 ```
 
-Open a new terminal if requested by `pipx ensurepath`. The editable install
-uses the source checkout, so program updates arrive through `git pull`.
+Open a new terminal if requested by `pipx ensurepath`. This editable install
+uses the checkout; update it by fetching the repository and reinstalling
+changed dependencies as described under [Update and back up](#update-and-back-up).
 
 ## Create the separate blog project
 
@@ -457,15 +479,19 @@ configured directory. Visit <http://127.0.0.1:8000/> and stop the server with
 
 ## Update and back up
 
-To update the program, fetch the newest repository version:
+For the Ubuntu package, download the newer `.deb` and run
+`sudo apt install ./folio_VERSION_all.deb`. The command upgrades the application in place; the
+site project remains in its own folder. The release checksum file can be
+checked with `sha256sum --check` before installation.
+
+For a source installation, fetch the newest repository version:
 
 ```bash
 git -C "$HOME/apps/f21-author" pull --ff-only
 ```
 
-This fetches and applies upstream program changes. It does not push, and it
-does not alter the separate blog directory. If the update changes dependencies,
-refresh the environment from the program checkout:
+This fetches and applies source changes. It does not push or alter the
+separate site directory. If dependencies changed, refresh the environment:
 
 ```bash
 cd "$HOME/apps/f21-author"
@@ -475,12 +501,11 @@ cd "$HOME/apps/f21-author"
 For a pipx installation, refresh dependencies after a release changes them with
 `pipx reinstall local-static-site-generator`.
 
-After pulling program changes, run the next build with the updated Folio
-checkout. It refreshes the managed index and scripts in the selected site and
-uses them to generate `build/`. Other files in `templates/` and `static/` stay
-site-owned. Back up the entire blog directory, especially `content/`,
-`.author-history/`, and `config.toml`; the program checkout is not a backup of
-later blog edits.
+After updating Folio, the next build refreshes the managed index and scripts
+in the selected site. Other files in `templates/` and `static/` stay
+site-owned. Back up the entire project folder, including `content/`,
+`.author-history/`, `config.toml`, and any custom templates or assets. The
+program installation or checkout is not a backup of site edits.
 
 ## Common setup issues
 
@@ -491,6 +516,8 @@ later blog edits.
 - **Project is not compatible:** make sure the selected folder has
   `config.toml`, `content/posts/`, the media manifest and directory,
   `templates/`, `static/`, and `authoring_static/`.
+- **DNG upload unavailable:** the Debian package does not include `rawpy`;
+  install `rawpy` in a supported source environment if you need DNG import.
 - **Browser does not open:** enter `http://127.0.0.1:8765/` manually while the
   Folio process is running.
 - **Port is in use:** start Folio with another port, for example

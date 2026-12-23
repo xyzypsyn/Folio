@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "folio-flat-file"
-version = "0.1.0"
+version = "0.1.1"
 description = "FOLIO (Flat-file Object Log & Index Output), a local-first static site tool"
 license = "0BSD"
 requires-python = ">=3.12"

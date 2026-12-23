@@ -1,13 +1,41 @@
 # Folio Quickstart
 
-Folio is a local browser app for writing posts and building a static site. It
-does not sign in to GitHub or push files. It can deploy to Cloudflare Pages
-through Wrangler after a separate confirmation. Python 3.12 or newer is
-required.
+Folio is a local-first app for writing posts and building a static site. It
+does not need a GitHub login. Saving, previewing, and building stay on your
+computer; Cloudflare Pages deployment is a separate optional action.
 
-## Install and start
+## Install the Ubuntu desktop app
 
-From the program checkout, create its virtual environment and install Folio:
+The intended first release supports Ubuntu 26.04 LTS on amd64. The 0.1.1
+candidate is not published yet, so no download link is available. After
+downloading the package and checksum from the release page, check the file and
+install it:
+
+```bash
+sha256sum --check folio_0.1.1_all.deb.sha256
+sudo apt install ./folio_0.1.1_all.deb
+```
+
+Start Folio from the applications menu, or run `folio desktop` in a terminal.
+Choose a folder for your site project or open an existing Folio project.
+Project files remain in that folder, separate from the program installation.
+Back up the entire project folder, including `content/`, `.author-history/`,
+and `config.toml`.
+
+To upgrade, run `sudo apt install ./folio_VERSION_all.deb` with the newer
+downloaded package. Remove the application with `sudo apt remove folio`;
+the project folders you chose are preserved. Purging the package also leaves
+those separately stored project folders intact.
+
+Folio supports Markdown text, image galleries, audio, documents, and YouTube
+embeds. DNG import requires optional `rawpy`, which is not included in the
+Ubuntu package. Local writing, preview, and build do not require Cloudflare or
+Wrangler.
+
+## Developer and source installation
+
+To work from the source checkout, use Python 3.12 or newer and create a
+virtual environment:
 
 ```bash
 python3 --version
@@ -16,27 +44,10 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -e .
 ```
 
-Choose or create a site project in a directory separate from the program
-checkout:
-
-```bash
-.venv/bin/folio setup
-```
-
-Then start Folio:
-
-```bash
-.venv/bin/folio
-```
-
-Choose **Open browser editor** from the menu. The browser app opens at
-<http://127.0.0.1:8765/>. Keep the terminal open while using it; press
-**Ctrl+C** there to stop the app. You can also start the browser editor
-directly with `.venv/bin/folio --gui`.
-
-On Ubuntu, `.venv/bin/folio desktop` opens the same editor in Folio's own
-desktop window. The older native GTK editor is available for evaluation with
-`.venv/bin/folio desktop --experimental-gtk`.
+Choose or create a project outside the program checkout with
+`.venv/bin/folio setup`, then run `.venv/bin/folio desktop` for the GTK shell
+or `.venv/bin/folio --gui` for the browser editor. Keep the terminal open for
+the browser editor and press **Ctrl+C** to stop it.
 
 ## Set up your site
 

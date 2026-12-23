@@ -42,7 +42,7 @@ when system Python lacks it (as on the checked Ubuntu 26.04 host). HEIC/HEIF and
 AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
 `libheif-plugin-aomdec` fallback packages.
 
-## Remaining package work
+## Release qualification status
 
 1. **Extracted payload checked.** The Ubuntu 26.04.1 amd64 system Python
    launched the GTK/WebKitGTK shell on a Unicode project path with spaces,
@@ -59,19 +59,20 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
 5. **Partly checked.** The package declares the installed GTK/WebKitGTK and
    libheif dependencies. The system converter handled a generated AVIF file;
    DNG is hidden without `rawpy`. No real HEIC or DNG fixture was available.
-6. **Open.** The existing installed prototype is version `0.1.0`; use a
-   candidate that sorts above it before claiming an upgrade. Do not install a
-   candidate over the user's package during development checks.
+6. **Version candidate.** The local release candidate is `0.1.1`, which Debian
+   orders after `0.1.0`. The primary development machine still has `0.1.0`;
+   do not install a candidate over that copy during qualification.
 7. **Partly checked.** The smoke test rejects development and user files, the
    package has no maintainer scripts, and repeated builds with a fixed source
    epoch match. Repeat the final build from the committed clean candidate.
 8. **Open.** Install, upgrade, removal and purge need a disposable Ubuntu
    system. Compare a real project and its revision history before and after.
 
-## Prototype Debian package
+## Debian package
 
-Build from the checkout with `sh packaging/ubuntu/build-deb.sh`. The result is
-`dist/folio_0.1.0_all.deb`, with a matching `.sha256` checksum file; pass
+Build from a clean checkout with `sh packaging/ubuntu/build-deb.sh`. The
+version comes from `pyproject.toml`. For candidate 0.1.1 the result is
+`dist/folio_0.1.1_all.deb`, with a matching `.sha256` checksum file; pass
 another directory as the script argument to place both files elsewhere. The
 package installs `/usr/bin/folio`, the desktop launcher, an icon, and the
 Python code and bundled site resources under `/usr/share/folio`. User projects
@@ -80,7 +81,7 @@ source commit time, so repeated builds from the same source produce the same
 archive. `folio desktop` opens the WebKitGTK shell; `folio serve` opens the
 browser editor in the system browser.
 
-The package was previously built and its extracted contents were used to
+The 0.1.0 package was previously built and its extracted contents were used to
 initialize and build a site. A server-only Ubuntu 26.04.1 package check
 verified apt installation, CLI site creation/build, a synthetic-version
 upgrade, and removal/purge preserving the project. That check predates the
