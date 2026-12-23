@@ -1083,12 +1083,21 @@ def create_app(project_root: Path) -> Flask:
                         raise SourceError("Item titles must be text.")
 
                     if item_type == "text":
-                        html_source = item.get("html")
-                        if not isinstance(html_source, str) or not html_source.strip():
+                        has_text = "text" in item
+                        has_html = "html" in item
+                        if has_text == has_html:
+                            raise SourceError(
+                                "Text items require exactly one of 'text' or 'html'."
+                            )
+                        content_key = "text" if has_text else "html"
+                        content = item[content_key]
+                        if not isinstance(content, str) or not content.strip():
                             raise SourceError("Text items cannot be empty.")
-                        normalized_items.append(
-                            {"type": "text", "title": title, "html": html_source}
-                        )
+                        normalized_items.append({
+                            "type": "text",
+                            "title": title,
+                            content_key: content,
+                        })
                     elif item_type == "gallery":
                         media = item.get("media")
                         if not isinstance(media, list) or not media:

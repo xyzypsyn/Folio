@@ -71,6 +71,24 @@ end-to-end Cloudflare service use.
 
 ### Next tasks
 
+The feature set is frozen for first-release stabilization. Work through the
+ordered reliability gates below before considering promotion to `main`:
+
+1. **Markdown saves — implemented and verified (2026-12-23).** The authoring
+   API now accepts Markdown `text` and HTML `html` payloads while requiring
+   exactly one representation. A regression test reproduces the former HTTP
+   400, then verifies saved Markdown source and generated preview output. The
+   full automated suite passes (117 tests). The separately prepared release
+   plan and check script were not present in the checkout during this pass.
+2. Protect unsaved edits when creating or saving posts in the desktop stream.
+3. Stabilize successive and concurrent saves, including uploaded media.
+4. Make builds consistent and recoverable during concurrent edits and failures.
+5. Protect project data during Clear site operations.
+6. Reconcile preview refresh, build status, and server shutdown behavior.
+7. Stabilize desktop lifecycle and error recovery.
+8. Qualify the Ubuntu installation package.
+9. Prepare promotion to `main` after the release gates pass.
+
 The desktop post list, revision comparison, and multi-file audio workflow are
 implemented in the current worktree. The remaining next steps are:
 

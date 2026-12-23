@@ -10,6 +10,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from src.authoring import get_post_history, get_post_record
+from src.builder import build
 from src.webapp import create_app
 
 
@@ -17,6 +18,63 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class WebAuthoringTests(unittest.TestCase):
+    def test_save_post_accepts_markdown_text_items_and_builds_them(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "content/posts").mkdir(parents=True)
+            (root / "content/media/vv").mkdir(parents=True)
+            for directory in ("templates", "static", "authoring_static"):
+                shutil.copytree(PROJECT_ROOT / directory, root / directory)
+            (root / "content/media/manifest.json").write_text(
+                '{"assets": [], "last_allocated_id": 0}', encoding="utf-8"
+            )
+            (root / "config.toml").write_text(
+                '[site]\ntitle = "Markdown save test"\nlanguage = "en"\n'
+                '[paths]\nposts = "content/posts"\nmedia = "content/media/vv"\n'
+                'media_manifest = "content/media/manifest.json"\n'
+                'templates = "templates"\nstatic = "static"\noutput = "build"\n',
+                encoding="utf-8",
+            )
+
+            app = create_app(root)
+            app.testing = True
+            client = app.test_client()
+            page = client.get("/")
+            self.assertEqual(page.status_code, 200)
+            with client.session_transaction() as session:
+                csrf_token = session["csrf_token"]
+
+            response = client.post(
+                "/api/posts",
+                data={
+                    "csrf_token": csrf_token,
+                    "payload": json.dumps(
+                        {
+                            "title": "Markdown entry",
+                            "slug": "markdown-entry",
+                            "status": "draft",
+                            "summary": "",
+                            "items": [
+                                {
+                                    "type": "text",
+                                    "title": "",
+                                    "text": "A **Markdown** paragraph.",
+                                }
+                            ],
+                        }
+                    ),
+                },
+                content_type="multipart/form-data",
+            )
+
+            self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
+            source = root / response.json["post"]
+            self.assertIn("text: A **Markdown** paragraph.", source.read_text(encoding="utf-8"))
+            self.assertNotIn("html:", source.read_text(encoding="utf-8"))
+            self.assertEqual(build(root, include_drafts=True), (0, 1))
+            generated = (root / ".author-preview/index.html").read_text(encoding="utf-8")
+            self.assertIn("<strong>Markdown</strong>", generated)
+
     def test_settings_can_confirm_empty_site_action_with_data_retention(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
