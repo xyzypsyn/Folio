@@ -163,10 +163,18 @@ ordered reliability gates below before considering promotion to `main`:
    server on exit. Runtime dependencies include the tested libheif HEVC and
    AV1 decoder plugins. A real generated AVIF fixture converted to WebP through
    the package fallback; DNG is omitted when system Python lacks `rawpy`.
-   No real HEIC or DNG fixture was available. The primary machine still has
-   Folio `0.1.0` installed, so it was preserved; genuine apt installation,
-   app-menu launch, upgrade, removal, and purge remain unverified. The
-   repeatable disposable-system procedure is in `packaging/ubuntu/README.md`.
+   In Multipass `folio-step3-clean` (Ubuntu 26.04.1 amd64 Server), apt upgraded
+   the existing 0.1.0 install to 0.1.1. A disposable project with a changed
+   site title, published post, PNG, valid MP3, Markdown document, and revision
+   kept identical source checksums across upgrade, removal, and purge. Media
+   audit and published build passed after upgrade; the fresh 0.1.1 install
+   after removal also built the preserved project. The VM's earlier
+   `folio-smoke` project and author state remained intact. This VM has no
+   desktop session, so application-menu launch remains unverified. A separate
+   extracted-payload `folio desktop` launch on the host opened Posts and
+   stopped its loopback server on exit. The primary host's installed 0.1.0
+   remains untouched. The repeatable procedure is in
+   `packaging/ubuntu/README.md`.
 9. **Promotion procedure prepared; promotion not performed.** The candidate
    remains on `dev/ubuntu-deb`. A history-preserving fast-forward, rollback,
    tagging, checksums, and release asset procedure is in
@@ -175,12 +183,11 @@ ordered reliability gates below before considering promotion to `main`:
 
 ### Remaining release gates
 
-1. **Disposable Ubuntu package lifecycle — release blocker.** A clean Ubuntu
-   26.04 amd64 graphical VM is needed to install the previous `0.1.0` package,
-   prepare a real project and history, upgrade to `0.1.1`, launch from the
-   application menu, then remove and purge Folio while comparing project and
-   user state. No VM/container runtime is available on this host, and the
-   installed `0.1.0` package was deliberately left untouched.
+1. **Graphical package review — release blocker.** The available Multipass VM
+   is server-only. It passed apt install, upgrade, remove, and purge checks,
+   but cannot launch Folio from an Ubuntu applications menu. Review the
+   installed package in a graphical Ubuntu 26.04 amd64 environment before a
+   public release. The primary host still has its original 0.1.0 installation.
 2. **Manual desktop review — still needed before a public release.** The
    updated source GTK/WebKitGTK app was exercised with disposable projects and
    screenshots at 850 pixels; GTK window allocation was checked at maximized
@@ -188,7 +195,9 @@ ordered reliability gates below before considering promotion to `main`:
    reopen, simultaneous edits, save protection, Markdown paste sanitization,
    gallery additions, per-file MP3 items, documents, build/draft isolation,
    settings, project switching, build error recovery, and shutdown passed.
-   Dialog choices were automated in this run; actual dialog/toast appearance,
+   The package launcher also opened the 0.1.1 Posts workspace locally from the
+   extracted payload. Dialog choices were automated in the source GTK run;
+   actual dialog/toast appearance,
    revision-history interaction, keyboard traversal and focus, screen-reader
    output, and real clipboard data from office/note-taking applications still
    need a person to review them in the installed package.

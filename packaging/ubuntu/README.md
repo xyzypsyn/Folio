@@ -50,8 +50,14 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    also exercised the project picker, Posts stream, media editing, Preview &
    Build, settings, project switching, build failure recovery, and shutdown.
    The 0.1.1 extracted payload opened Posts and closed its authoring server.
-   The package launcher from a clean dpkg install and application menu remains
-   unverified.
+   The actual package `folio desktop` launcher was run under system Python
+   with isolated XDG settings and a Unicode project; Posts loaded and its
+   loopback server closed on exit. On Multipass `folio-step3-clean` (Ubuntu
+   26.04.1 amd64 Server), apt upgraded 0.1.0 to 0.1.1 and a separate fresh
+   0.1.1 install passed. Project content, media, site settings, history, and
+   the VM's prior `folio-smoke` project survived upgrade, removal, and purge;
+   media audit and published build passed. This server VM has no applications
+   menu, so launch from an installed graphical desktop remains unverified.
 2. **Manual review remains.** The GTK test automated dialog choices and
    exercised Chromium keyboard save tests, but did not visually review native
    dialogs/toasts, revision history, screen-reader output, or real clipboard
@@ -59,9 +65,9 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    package using the disposable-system procedure below.
 3. **Checked in the extracted payload.** Resources resolve under
    `/usr/share/folio`, and packaged modules use the private `folio_app` name.
-4. **Partly checked.** The XDG recent-project state path remains
-   `~/.config/author/state.json`; preservation through a genuine package
-   upgrade remains open.
+4. **Checked across apt operations.** `~/.config/author/state.json` and
+   project source checksums remained unchanged across upgrade, removal, and
+   purge in the Multipass VM.
 5. **Partly checked.** The package declares the installed GTK/WebKitGTK and
    libheif dependencies. The system converter handled a generated AVIF file;
    DNG is hidden without `rawpy`. No real HEIC or DNG fixture was available.
@@ -72,10 +78,11 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    user files. The package has no maintainer scripts. Two clean builds were
    byte-identical; the checksum, archive contents, desktop entry, icon XML,
    0BSD copyright, dependencies, launcher, CLI setup, and build passed checks.
-8. **Release blocker.** Genuine apt installation, upgrade from the 0.1.0
-   package, removal, and purge have not been checked because no disposable
-   Ubuntu VM/container runtime is available on the primary system. Do not run
-   this lifecycle on the primary system, which has Folio 0.1.0 installed.
+8. **Apt lifecycle checked; graphical app-menu check remains.** On the Ubuntu
+   26.04.1 amd64 Server VM, apt upgraded an installed 0.1.0 package to 0.1.1,
+   removed it, and directly purged a fresh 0.1.1 install. Project and user
+   state survived. The VM has no desktop session; do not replace the primary
+   system's installed 0.1.0 to check the application menu there.
 
 ## Debian package
 
