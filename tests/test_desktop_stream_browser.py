@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.authoring import audit_media, create_post, get_post_record
+from src.image_import import SUPPORTED_UPLOAD_EXTENSIONS
 from src.webapp import AuthoringServer
 from src.workspaces import initialize_author_project
 
@@ -99,6 +100,16 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         self.page.locator("#desktop-new-post").click()
         self.page.locator('.stream-post[data-new="true"]').wait_for()
         self.assert_beta_edit_preserved()
+
+    def test_gallery_picker_matches_installed_dng_capability(self) -> None:
+        editor = self.editor("alpha")
+        editor.locator('[data-add="gallery"]').click()
+        gallery = editor.locator('.item-card[data-kind="gallery"]')
+        supports_dng = ".dng" in SUPPORTED_UPLOAD_EXTENSIONS
+        accepted = gallery.locator('input[type="file"]').get_attribute("accept")
+        hint = gallery.locator(".hint").inner_text()
+        self.assertEqual(".dng" in accepted.split(","), supports_dng)
+        self.assertEqual("DNG" in hint, supports_dng)
 
     def test_saving_other_post_keeps_unsaved_neighbor(self) -> None:
         alpha = self.editor("alpha")

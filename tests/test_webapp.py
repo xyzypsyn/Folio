@@ -12,6 +12,7 @@ from PIL import Image
 
 from src.authoring import create_post, get_post_history, get_post_record, update_post
 from src.builder import build
+from src.image_import import SUPPORTED_UPLOAD_EXTENSIONS
 from src.webapp import create_app
 from src.workspaces import initialize_author_project
 
@@ -20,6 +21,23 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class WebAuthoringTests(unittest.TestCase):
+    def test_editor_only_advertises_installed_image_capabilities(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = initialize_author_project(Path(temporary) / "Journal")
+            app = create_app(root)
+            app.testing = True
+            page = app.test_client().get("/")
+
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(
+                (
+                    b'data-dng-supported="true"'
+                    if ".dng" in SUPPORTED_UPLOAD_EXTENSIONS
+                    else b'data-dng-supported="false"'
+                ),
+                page.data,
+            )
+
     def test_cached_older_post_build_reports_output_fresh(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = initialize_author_project(Path(temporary) / "Journal")

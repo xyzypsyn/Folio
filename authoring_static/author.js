@@ -31,6 +31,7 @@
   const outputDisplay = form.dataset.outputDisplay || "build";
   const suggestFilenameLabels = form.dataset.suggestFilenameLabels !== "false";
   const useImageFilenameAsAlt = form.dataset.useImageFilenameAsAlt === "true";
+  const dngUploadSupported = form.dataset.dngSupported === "true";
   let slugWasEdited = false;
   let isDirty = false;
   let isSaving = false;
@@ -47,7 +48,7 @@
     youtube: "YouTube video",
   };
   const accepts = {
-    gallery: ".jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif,.avif,.mpo,.dng",
+    gallery: `.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif,.avif,.mpo${dngUploadSupported ? ",.dng" : ""}`,
     audio: ".mp3,audio/mpeg",
     document: ".txt,.md,.markdown,.pdf,.html,.htm,.epub,.mobi,.azw,.azw3,.doc,.docx,.docm,.dot,.dotx,.odt,.ott,.rtf,.ppt,.pptx,.pptm,.odp,.key,.xls,.xlsx,.xlsm,.ods,.numbers,.pages,.csv",
   };
@@ -1032,7 +1033,7 @@
       dropHint.className = "hint";
       dropHint.textContent =
         kind === "gallery"
-          ? "Choose or drop images (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF, MPO, DNG). Image imports up to 150 MiB; published output files must be 25 MiB or less."
+          ? `Choose or drop images (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF, MPO${dngUploadSupported ? ", DNG" : ""}). Image imports up to 150 MiB; published output files must be 25 MiB or less.`
           : kind === "audio"
             ? "Choose or drop one or more MP3 audio files (max 25 MiB each). Add an optional label to each file."
             : "Choose or drop Markdown, PDF, HTML, ebook, or office documents (max 25 MiB). Markdown displays in the post; EPUB and office files download.";

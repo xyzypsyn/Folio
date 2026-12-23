@@ -47,7 +47,7 @@ from .builder import build
 from .config import load_config, output_directory
 from .deployment import deploy_pages, deploy_pages_stream, list_pages_projects
 from .frontmatter import SourceError
-from .image_import import normalize_image
+from .image_import import SUPPORTED_UPLOAD_EXTENSIONS, normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import (
     DOCUMENT_EXTENSIONS,
@@ -168,6 +168,10 @@ def create_app(project_root: Path) -> Flask:
     )
     built_site_preview = BuiltSitePreviewServer()
     app.extensions["author_built_site_preview"] = built_site_preview
+
+    @app.context_processor
+    def image_import_capabilities() -> dict[str, bool]:
+        return {"dng_upload_supported": ".dng" in SUPPORTED_UPLOAD_EXTENSIONS}
 
     preview_dir = project_root / ".author-preview"
     project_config = load_config(project_root)

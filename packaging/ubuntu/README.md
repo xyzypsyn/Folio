@@ -34,29 +34,39 @@ shared Python dependencies. The Ubuntu WebKitGTK introspection package is
 `gir1.2-webkit-6.0`; it supplies the GTK 4 WebKit API used by the shell. Keep
 this dependency aligned with the supported Ubuntu release.
 
+The Debian package installs the application under the private `folio_app`
+Python package name rather than the generic source-checkout `src` name. Site
+templates and assets resolve from `/usr/share/folio`; user projects remain
+writable and separate. The package does not install `rawpy`, so DNG is omitted
+when system Python lacks it (as on the checked Ubuntu 26.04 host). HEIC/HEIF and
+AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
+`libheif-plugin-aomdec` fallback packages.
+
 ## Remaining package work
 
-1. Confirm the shell imports and opens the editor in the Ubuntu 26.04 package
-   environment, including project paths with spaces and non-ASCII characters.
-2. Test the desktop launcher from a clean graphical install. Check preview
-   links, media playback, external links, and server shutdown when the window
-   closes.
-3. Separate program resources from the checkout path. The package must resolve
-   templates and static files from installed paths without treating the
-   program directory as a writable project.
-4. Choose a private Python module name or package layout and preserve the
-   existing `~/.config/author/state.json` recent-project list.
-5. Audit supported image formats and runtime dependencies using Ubuntu system
-   Python. Keep optional format support explicit in the UI and documentation.
-6. Define versioning and compatibility guidance. Keep the command,
-   application name, desktop file, icon, and help text consistent. The
-   program uses 0BSD; the package installs machine-readable Debian copyright
-   metadata at `/usr/share/doc/folio/copyright`.
-7. Build repeatably from a clean tree; inspect archive contents and maintainer
-   scripts for project content, credentials, caches, development files, and
-   network side effects.
-8. Check install, upgrade, removal, and purge. Existing site projects and
-   history must remain untouched.
+1. **Extracted payload checked.** The Ubuntu 26.04.1 amd64 system Python
+   launched the GTK/WebKitGTK shell on a Unicode project path with spaces,
+   served its published preview, and closed both local ports. The desktop
+   launcher from a clean dpkg install and application menu remains unverified.
+2. **Open.** Check an installed package in a disposable graphical system for
+   preview links, media playback, external links, keyboard behavior, and
+   shutdown.
+3. **Checked in the extracted payload.** Resources resolve under
+   `/usr/share/folio`, and packaged modules use the private `folio_app` name.
+4. **Partly checked.** The XDG recent-project state path remains
+   `~/.config/author/state.json`; preservation through a genuine package
+   upgrade remains open.
+5. **Partly checked.** The package declares the installed GTK/WebKitGTK and
+   libheif dependencies. The system converter handled a generated AVIF file;
+   DNG is hidden without `rawpy`. No real HEIC or DNG fixture was available.
+6. **Open.** The existing installed prototype is version `0.1.0`; use a
+   candidate that sorts above it before claiming an upgrade. Do not install a
+   candidate over the user's package during development checks.
+7. **Partly checked.** The smoke test rejects development and user files, the
+   package has no maintainer scripts, and repeated builds with a fixed source
+   epoch match. Repeat the final build from the committed clean candidate.
+8. **Open.** Install, upgrade, removal and purge need a disposable Ubuntu
+   system. Compare a real project and its revision history before and after.
 
 ## Prototype Debian package
 
@@ -65,8 +75,10 @@ Build from the checkout with `sh packaging/ubuntu/build-deb.sh`. The result is
 another directory as the script argument to place both files elsewhere. The
 package installs `/usr/bin/folio`, the desktop launcher, an icon, and the
 Python code and bundled site resources under `/usr/share/folio`. User projects
-are not included. `folio desktop` opens the WebKitGTK shell; `folio serve`
-opens the browser editor in the system browser.
+are not included. The build uses `SOURCE_DATE_EPOCH` when set, otherwise the
+source commit time, so repeated builds from the same source produce the same
+archive. `folio desktop` opens the WebKitGTK shell; `folio serve` opens the
+browser editor in the system browser.
 
 The package was previously built and its extracted contents were used to
 initialize and build a site. A server-only Ubuntu 26.04.1 package check
@@ -81,4 +93,6 @@ launcher and desktop entry, rejects development/site/cache/credential files,
 then runs the launcher from outside the checkout, creates a user-owned site,
 builds it, and checks the bundled submission Function. The Python argument
 must have Folio's dependencies installed; use the development virtual
-environment until system dependencies are installed.
+environment until system dependencies are installed. An alternate package
+artifact can be passed as the second argument when qualifying a build outside
+the checkout's `dist` directory.

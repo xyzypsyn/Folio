@@ -64,6 +64,7 @@
         data-stream-item="{{ 'true' if stream_item else 'false' }}"
         data-suggest-filename-labels="{{ 'true' if suggest_filename_labels else 'false' }}"
         data-use-image-filename-as-alt="{{ 'true' if use_image_filename_as_alt else 'false' }}"
+        data-dng-supported="{{ 'true' if dng_upload_supported else 'false' }}"
         data-initial-post="{{ initial_post|tojson|forceescape if editing else '' }}"
         data-output-display="{{ output_dir_display }}"
         data-index-exists="{{ 'true' if index_exists else 'false' }}"

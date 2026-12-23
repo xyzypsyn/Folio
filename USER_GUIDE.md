@@ -195,8 +195,10 @@ seek controls follow the active audio track, including when playback advances
 to the next track.
 
 Supported still images are JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, AVIF,
-MPO, and DNG (including iPhone ProRAW). BMP, TIFF, HEIC/HEIF, AVIF, MPO, and
-DNG are converted to WebP. JPEG and WebP imports are optimized as WebP; other
+and MPO. Python installations with `rawpy` also support DNG, including iPhone
+ProRAW. The Ubuntu `.deb` does not currently install `rawpy`, so DNG is not
+normally offered by that package. BMP, TIFF, HEIC/HEIF, AVIF, MPO, and supported DNG
+imports are converted to WebP. JPEG and WebP imports are optimized as WebP; other
 still images are converted when orientation, dimensions, or size need adjusting.
 Web output limits still images to 2048 pixels on the longest side while
 preserving their aspect ratio. Processed still images and preserved animated GIFs are
@@ -206,11 +208,10 @@ primary picture is used; animated GIF files are preserved. Folio assigns media
 filenames and IDs. Other published files remain subject to the 25 MiB
 deployment limit.
 
-In the experimental GTK editor, HEIC/HEIF photos are converted to a temporary
-WebP when added to a post, then copied into the site when the post is saved.
-The selected original is left untouched. HEIC/HEIF import needs `pillow-heif`
-or Ubuntu's `heif-convert` packages, which the Folio `.deb` declares as
-dependencies.
+HEIC/HEIF and AVIF imports need `pillow-heif` or Ubuntu's `heif-convert` and
+decoder plugins. The Folio `.deb` declares the HEIC and AVIF decoder plugins
+it needs for its system-converter fallback. The selected original is left
+untouched when conversion creates a WebP.
 
 The Media audit page and `folio media-audit` report missing, unregistered,
 unreferenced, or misowned media. The audit is non-destructive; it does not

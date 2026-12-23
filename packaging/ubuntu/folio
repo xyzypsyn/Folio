@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share" / "folio"))
 
-from src.cli import author_main
+from folio_app.cli import author_main
 
 
 if __name__ == "__main__":

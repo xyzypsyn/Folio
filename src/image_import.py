@@ -46,6 +46,8 @@ IMAGE_EXTENSIONS_BY_FORMAT = {
 }
 PRIMARY_IMAGE_EXTENSIONS = {".mpo", ".heic", ".heif"}
 SUPPORTED_UPLOAD_EXTENSIONS = IMAGE_EXTENSIONS | CONVERTIBLE_IMAGE_EXTENSIONS
+if rawpy is None:
+    SUPPORTED_UPLOAD_EXTENSIONS = SUPPORTED_UPLOAD_EXTENSIONS - {".dng"}
 
 if register_heif_opener is not None:
     register_heif_opener()
@@ -56,13 +58,18 @@ MAX_WEB_IMAGE_DIMENSION = 2048
 
 def normalize_image(source: Path, destination_dir: Path) -> Path:
     extension = source.suffix.lower()
+    if extension == ".dng" and rawpy is None:
+        raise SourceError(
+            f"{source}: DNG conversion is unavailable in this installation; "
+            "it requires rawpy"
+        )
     if extension not in SUPPORTED_UPLOAD_EXTENSIONS:
         raise SourceError(f"{source}: unsupported image format '{extension}'")
     if source.stat().st_size > MAX_IMAGE_IMPORT_BYTES:
         raise SourceError(
             f"{source}: image exceeds the {MAX_IMAGE_IMPORT_BYTES}-byte import limit"
         )
-    if extension in {".heic", ".heif"} and register_heif_opener is None:
+    if extension in {".heic", ".heif", ".avif"} and register_heif_opener is None:
         return _convert_heif_with_tool(source, destination_dir)
     try:
         if extension == ".dng":
@@ -130,9 +137,15 @@ def normalize_image(source: Path, destination_dir: Path) -> Path:
 def _convert_heif_with_tool(source: Path, destination_dir: Path) -> Path:
     converter = shutil.which("heif-convert")
     if converter is None:
+        decoder_package = (
+            "libheif-plugin-aomdec"
+            if source.suffix.lower() == ".avif"
+            else "libheif-plugin-libde265"
+        )
         raise SourceError(
-            f"{source}: HEIC/HEIF support needs pillow-heif or the "
-            "libheif-examples and libheif-plugin-libde265 Ubuntu packages"
+            f"{source}: {source.suffix[1:].upper()} support needs pillow-heif "
+            "or Ubuntu's libheif-examples and "
+            f"{decoder_package} packages"
         )
     with tempfile.TemporaryDirectory(prefix="folio-heif-") as temporary:
         png = Path(temporary) / "decoded.png"
@@ -145,11 +158,13 @@ def _convert_heif_with_tool(source: Path, destination_dir: Path) -> Path:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise SourceError(f"{source}: HEIC/HEIF conversion failed: {exc}") from exc
+            raise SourceError(
+                f"{source}: HEIC/HEIF/AVIF conversion failed: {exc}"
+            ) from exc
         if result.returncode or not png.is_file():
             detail = (result.stderr or result.stdout).strip()[-1000:]
             raise SourceError(
-                f"{source}: HEIC/HEIF conversion failed"
+                f"{source}: HEIC/HEIF/AVIF conversion failed"
                 + (f": {detail}" if detail else "")
             )
         try:
@@ -161,12 +176,16 @@ def _convert_heif_with_tool(source: Path, destination_dir: Path) -> Path:
                     image.verify()
                 with Image.open(png) as image:
                     if image.format != "PNG":
-                        raise SourceError(f"{source}: HEIC decoder did not return a PNG image")
+                        raise SourceError(
+                            f"{source}: HEIF/AVIF decoder did not return a PNG image"
+                        )
                     converted = ImageOps.exif_transpose(image).copy()
         except SourceError:
             raise
         except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
-            raise SourceError(f"{source}: unable to read decoded HEIC/HEIF image: {exc}") from exc
+            raise SourceError(
+                f"{source}: unable to read decoded HEIC/HEIF/AVIF image: {exc}"
+            ) from exc
     return _save_webp(source, destination_dir, converted)
 
 

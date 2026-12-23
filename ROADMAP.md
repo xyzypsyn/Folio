@@ -147,7 +147,23 @@ ordered reliability gates below before considering promotion to `main`:
    port closure and template-error recovery. No screenshot-based visual review
    of the toast and error dialog was made; user review remains useful. No
    installed-package lifecycle check was made.
-8. Qualify the Ubuntu installation package.
+8. **Ubuntu package — source and extracted-payload qualification completed;
+   installation lifecycle open (2026-12-23).** On Ubuntu 26.04.1 amd64 with
+   system Python 3.14.3, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
+   the package builds as `Architecture: all`; its launcher and CLI smoke test
+   passed from outside the checkout using a Unicode project path with spaces.
+   The installed payload uses a private `folio_app` package and resolves
+   templates from its packaged root. Two builds with a fixed source epoch
+   produced matching SHA-256 values; the build script now defaults to the
+   source commit time. An extracted-payload GTK/WebKitGTK interaction opened
+   that project, served the published preview, and closed both loopback ports
+   on exit. Runtime dependencies include the tested libheif HEVC and AV1
+   decoder plugins. A real generated AVIF fixture converted to WebP through
+   the package fallback; DNG is omitted when system Python lacks `rawpy`.
+   No real HEIC or DNG fixture was available. The machine already has Folio
+   `0.1.0` installed, so no package was installed over it; genuine install,
+   app-menu, upgrade, removal and purge checks remain unverified. The current
+   package candidate is also `0.1.0`, so no upgrade is claimed.
 9. Prepare promotion to `main` after the release gates pass.
 
 The desktop post list, revision comparison, and multi-file audio workflow are
