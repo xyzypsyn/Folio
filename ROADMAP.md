@@ -213,7 +213,7 @@ complete suite passed 149 tests with Chromium enabled and no skips. The
 independent release checks passed all 13 core and Chromium checks. The desktop
 stream browser class passed all 11 tests, including preview source visibility,
 per-file MP3 selection, and narrow project-path layout. Final package build
-and hash results are recorded in `packaging/ubuntu/README.md`.
+and lifecycle results are recorded in `packaging/ubuntu/README.md`.
 
 Cloudflare Pages and D1 remain separate service gates and are not needed for
 local authoring or building. New editor, menu, context-menu, theme, and broad
