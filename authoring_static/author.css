@@ -511,6 +511,10 @@ kbd {
   tab-size: 2;
 }
 
+.markdown-editor textarea[data-role="markdown-source"][hidden] {
+  display: none;
+}
+
 .markdown-live-preview {
   min-height: 12rem;
   margin-top: 0.25rem;

@@ -101,6 +101,22 @@ class DesktopStreamBrowserTests(unittest.TestCase):
         self.page.locator('.stream-post[data-new="true"]').wait_for()
         self.assert_beta_edit_preserved()
 
+    def test_markdown_preview_hides_source_editor(self) -> None:
+        from playwright.sync_api import expect
+
+        self.page.locator("#desktop-new-post").click()
+        editor = self.page.frame_locator('.stream-post[data-new="true"] iframe')
+        editor.locator('[data-add="text"]').click()
+        source = editor.locator('textarea[data-role="markdown-source"]')
+        source.fill("## Preview heading\n\nRendered text.")
+        with self.page.expect_response("**/api/markdown-preview") as rendered:
+            editor.get_by_role("button", name="Preview").click()
+        self.assertTrue(rendered.value.ok, rendered.value.status)
+        expect(source).to_be_hidden()
+        expect(editor.locator(".markdown-live-preview h2")).to_have_text(
+            "Preview heading"
+        )
+
     def test_project_path_chip_does_not_wrap_or_overflow(self) -> None:
         page = self.browser.new_page(viewport={"width": 850, "height": 620})
         self.addCleanup(page.close)
