@@ -52,8 +52,9 @@ project folders, run `sudo apt remove folio`. Purging the package also leaves
 project folders you stored elsewhere intact. Installation and applications
 menu launch were checked in a disposable Ubuntu 26.04.1 amd64 VM running XFCE
 over xrdp. Apt upgrade from 0.1.0, removal, and purge were checked in a
-separate disposable Ubuntu VM. Native GNOME Wayland and screen-reader behavior
-remain unverified; see `packaging/ubuntu/README.md` for the release checks.
+separate disposable Ubuntu VM. The candidate also started in native GNOME
+Wayland, but its visual layout and full Orca spoken workflow have not been
+qualified. See `packaging/ubuntu/README.md` for the release checks.
 
 ### Developer and source installation
 

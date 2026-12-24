@@ -49,9 +49,12 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    26.04.1 amd64 desktop VM. It opened the GTK 4/libadwaita/WebKitGTK editor
    on a project folder with spaces. This Ubuntu image's default GNOME Wayland
    session opened a black xrdp window and closed; the VM was configured to use
-   XFCE over xrdp for review. Native GNOME Wayland behavior is therefore still
-   unverified. This test does not affect the primary computer's installed
-   0.1.0 package.
+   XFCE over xrdp for the installed-package review. Separately, the candidate
+   package payload was extracted on the primary host and launched in its
+   native GNOME Wayland session with `GDK_BACKEND=wayland`. The Posts route
+   loaded and its AT-SPI tree was available. A native-session screenshot was
+   unavailable, so visual layout and full Wayland interaction remain
+   unverified. The primary computer's installed 0.1.0 package was not touched.
 2. **Authoring and build workflows checked in the installed app.** The review
    exercised project selection, creating and reopening a post, save protection,
    Markdown Write/Preview, multiple edited posts, revision history, settings,
@@ -60,7 +63,14 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    items, and Markdown document import. The saved draft reopened with its two
    images, two MP3s, and document. Draft preview showed the draft, and the
    successful published build reported one published post and one draft while
-   the published output contained only the published post.
+   the published output contained only the published post. After a focused GTK
+   change in commit `059539c`, the updated 0.1.1 package was reinstalled in
+   this VM. Tab focus reached post fields, content actions, and post actions;
+   AT-SPI exposed the focused WebKit document and named editor controls.
+   LibreOffice Writer-generated HTML/plain-text content was pasted and saved
+   in the editor through a temporary GTK clipboard provider. The Markdown
+   output retained bold formatting and converted a table; xrdp did not forward
+   Writer's rich clipboard MIME types directly.
 3. **Apt lifecycle checked.** In the separate Ubuntu 26.04.1 amd64 server VM,
    apt upgraded Folio 0.1.0 to 0.1.1. Project source checksums and author state
    survived upgrade, removal, and purge. Media audit and published build
@@ -77,11 +87,17 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
    libheif dependencies. The system converter handled a generated AVIF file.
    No real HEIC fixture was available, and DNG is unavailable without optional
    `rawpy`.
-6. **Manual review still open.** Full keyboard traversal, screen-reader
-   output, clipboard content from office/note-taking applications, and the
-   appearance of error toasts/dialogs were not verified. Native GNOME Wayland
-   was also not tested. Review these before promotion if they are required for
-   the release acceptance criteria.
+6. **Manual review partially open.** A screenshot showed the native GTK build
+   error dialog after an intentionally unwritable output path; repairing the
+   path and retrying showed a successful build dialog with correct published
+   and skipped-draft counts. The downloaded-media toast was not triggered.
+   Orca announced the GTK shell actions, and AT-SPI exposed named WebKit
+   controls and the focused editor link. Full spoken navigation through the
+   editor remains unverified. Direct LibreOffice-to-Folio clipboard forwarding
+   and native GNOME Wayland visual review also remain unverified; only the
+   extracted candidate's launch and AT-SPI tree were checked in that session.
+   Review those items before promotion if they are part of the release
+   acceptance criteria.
 7. **Candidate status.** The local package version is `0.1.1`, which Debian
    orders after `0.1.0`. The candidate is not published; no public download is
    available. The repeatable install/upgrade/removal procedure follows below.

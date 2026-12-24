@@ -145,9 +145,13 @@ ordered reliability gates below before considering promotion to `main`:
    unit tests passed, including real separate-preview port checks and a
    malformed-template build. A disposable GTK 4/WebKitGTK 6 interaction run
    exercised failed and successful switches, stale callbacks, close blocking,
-   port closure and template-error recovery. No screenshot-based visual review
-   of the toast and error dialog was made; user review remains useful. The
-   installed-package lifecycle results are recorded in step 8.
+   port closure and template-error recovery. The installed package was also
+   exercised against a cloned project with an unwritable build output. A
+   screenshot review confirmed the error dialog named the failed path; after
+   restoring the output path, retry succeeded and the completion dialog
+   reported the published and skipped-draft counts. The media-download toast
+   was not triggered in this pass. The installed-package lifecycle results
+   are recorded in step 8.
 8. **Ubuntu package — 0.1.1 candidate and graphical package review passed
    (2026-12-23).** The authoritative
    version in `pyproject.toml` is now `0.1.1`, and Debian orders it after
@@ -176,40 +180,53 @@ ordered reliability gates below before considering promotion to `main`:
    and WebKitGTK 2.52.6 loaded the WebKit editor. The review covered project
    selection, posts, save protection, Markdown preview, gallery accumulation,
    separate MP3 items, document import, draft preview and published-build
-   isolation, revision history, settings, focus, resize, and maximize/restore.
-   A saved draft reopened with its media intact; the local build included one
-   published post and excluded that draft. The default GNOME Wayland session
-   could not be rendered through this VM's xrdp connection, so the review used
-   XFCE in the same Ubuntu VM. Native GNOME Wayland, full keyboard traversal,
-   screen-reader output, real office-app clipboard contents, and the visual
-   appearance of error toasts/dialogs remain unverified. The primary host's
-   installed 0.1.0 remains untouched. The repeatable procedure is in
-   `packaging/ubuntu/README.md`.
+   isolation, revision history, settings, resize, and maximize/restore. A
+   20-step Tab sequence showed visible focus through post fields, content-item
+   actions, and post actions. The saved draft reopened with its media intact;
+   the local build included one published post and excluded that draft. A
+   focused GTK fix in commit `059539c` marks WebKitWebView focusable. The
+   updated 0.1.1 package was reinstalled in the VM; AT-SPI reported the WebKit
+   document, named links and controls, and the currently focused editor link.
+   Orca announced GTK shell actions. Full spoken navigation within the editor
+   remains unverified.
+
+   Native GNOME Wayland startup was checked on the primary host by extracting
+   the candidate package and launching it with `GDK_BACKEND=wayland`. The
+   Posts route returned HTTP 200 and AT-SPI exposed the workspace tree. A
+   screenshot of that host window was unavailable, so native layout and full
+   Wayland interaction remain unreviewed. For office paste, LibreOffice
+   Writer-generated HTML/plain-text clipboard content was pasted and saved in
+   the installed VM editor through a temporary GTK clipboard provider because
+   xrdp did not forward those MIME types. The resulting Markdown preserved
+   bold text and converted the table. Direct LibreOffice-to-Folio clipboard
+   forwarding remains unverified. The primary host's installed 0.1.0 remains
+   untouched. The repeatable procedure is in `packaging/ubuntu/README.md`.
 9. **Promotion procedure prepared; promotion not performed.** The candidate
    remains on `dev/ubuntu-deb`. A history-preserving fast-forward, rollback,
    tagging, checksums, and release asset procedure is in
-   `packaging/ubuntu/RELEASE-PROMOTION.md`. No push, merge, tag, release, or
-   deployment was made.
+   `packaging/ubuntu/RELEASE-PROMOTION.md`. No merge into `main`, tag,
+   published release, website deployment, or Cloudflare change was made.
 
 ### Remaining release gates
 
-1. **Manual desktop review — remaining before promotion.** The installed
-   package has been reviewed in the graphical Ubuntu VM using XFCE over xrdp.
-   The session covered project selection, post editing and reopening,
-   simultaneous unsaved posts, Markdown Write/Preview, gallery additions,
-   per-file MP3 items, documents, draft preview and published-build isolation,
-   revision history, settings, visible focus, resizing, and maximize/restore.
-   The saved draft and its media survived reopening. The VM's default GNOME
-   Wayland session rendered a black xrdp window, so native GNOME was not
-   reviewed. Full keyboard traversal, screen-reader output, clipboard content
-   from office/note-taking apps, and error-toast/dialog appearance remain
-   unverified. Keep promotion on hold until these checks are reviewed.
+1. **Manual desktop review — partially complete; promotion remains on hold.**
+   The installed package has been reviewed in the graphical Ubuntu VM using
+   XFCE over xrdp. Posts, media, settings, revisions, draft isolation,
+   keyboard focus, resizing, and build failure/retry dialogs were exercised.
+   Native GNOME Wayland startup and its AT-SPI tree were checked on the host,
+   but no screenshot was available for visual review. Orca announced GTK shell
+   actions and AT-SPI exposed the named WebKit controls, but a complete spoken
+   editing workflow was not confirmed. LibreOffice-originated rich formatting
+   was pasted successfully through a GTK clipboard provider; direct clipboard
+   forwarding from LibreOffice into Folio remains unverified. Review these
+   remaining interaction details before promotion. The media-download toast
+   and optional HEIC/DNG samples were not exercised.
 2. **Optional image-format samples.** No real HEIC or DNG fixture was available.
    AVIF system-converter fallback was checked. DNG remains unavailable in the
    Ubuntu package without optional `rawpy`.
 
-**Automated verification (2026-12-23):** after the GTK preview fix, the
-complete suite passed 149 tests with Chromium enabled and no skips. The
+**Automated verification (2026-12-23):** after the GTK preview and focus fixes,
+the complete suite passed 150 tests with Chromium enabled and no skips. The
 independent release checks passed all 13 core and Chromium checks. The desktop
 stream browser class passed all 11 tests, including preview source visibility,
 per-file MP3 selection, and narrow project-path layout. Final package build

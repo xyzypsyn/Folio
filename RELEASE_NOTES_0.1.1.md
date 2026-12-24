@@ -14,6 +14,8 @@ published and no public download is available yet.
   overlapping saves and media registration, and builds during concurrent edits.
 - Recoverable Clear site failures, safer cached output replacement, and
   desktop server shutdown and build error handling.
+- Keyboard focus for the GTK-hosted WebKit editor, with named controls exposed
+  through the Ubuntu accessibility tree.
 - An Ubuntu `.deb` candidate with bundled templates, icon, launcher, and
   documented system dependencies.
 
@@ -26,9 +28,13 @@ published and no public download is available yet.
   local desktop release claim.
 - The package passed install and graphical app-menu launch in a disposable
   Ubuntu 26.04.1 amd64 VM using XFCE over xrdp, plus apt upgrade from 0.1.0,
-  removal, and purge checks in a separate disposable Ubuntu VM. Native GNOME
-  Wayland, full keyboard traversal, screen-reader output, office-app clipboard
-  content, and error toast/dialog appearance remain unverified. See
+  removal, and purge checks in a separate disposable Ubuntu VM. The extracted
+  candidate payload also started in native GNOME Wayland and exposed its
+  editor accessibility tree, but native visual layout and complete Orca
+  spoken navigation remain unverified. Keyboard focus and build error/retry
+  dialogs were reviewed in the VM. LibreOffice-generated rich content was
+  pasted successfully through a temporary GTK clipboard provider; direct
+  office-app clipboard forwarding remains unverified. See
   `packaging/ubuntu/README.md` for the complete qualification record.
 
 ## Installation when published
