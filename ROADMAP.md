@@ -149,9 +149,10 @@ ordered reliability gates below before considering promotion to `main`:
    exercised against a cloned project with an unwritable build output. A
    screenshot review confirmed the error dialog named the failed path; after
    restoring the output path, retry succeeded and the completion dialog
-   reported the published and skipped-draft counts. The media-download toast
-   was not triggered in this pass. The installed-package lifecycle results
-   are recorded in step 8.
+   reported the published and skipped-draft counts. A standalone GTK/WebKitGTK
+   download probe saved a loopback attachment, but the Folio preview attempt
+   produced no visible toast or saved file. The app-level notification remains
+   unverified. The installed-package lifecycle results are recorded in step 8.
 8. **Ubuntu package — 0.1.1 candidate and graphical package review passed
    (2026-12-23).** The authoritative
    version in `pyproject.toml` is now `0.1.1`, and Debian orders it after
@@ -220,7 +221,9 @@ ordered reliability gates below before considering promotion to `main`:
    was pasted successfully through a GTK clipboard provider; direct clipboard
    forwarding from LibreOffice into Folio remains unverified. Review these
    remaining interaction details before promotion. The media-download toast
-   and optional HEIC/DNG samples were not exercised.
+   remains unverified: a standalone GTK/WebKitGTK attachment probe succeeded,
+   but no Folio toast or downloaded file appeared during the preview attempt.
+   Optional HEIC/DNG samples were not exercised.
 2. **Optional image-format samples.** No real HEIC or DNG fixture was available.
    AVIF system-converter fallback was checked. DNG remains unavailable in the
    Ubuntu package without optional `rawpy`.
