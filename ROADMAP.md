@@ -152,7 +152,7 @@ ordered reliability gates below before considering promotion to `main`:
    (2026-12-23).** The authoritative
    version in `pyproject.toml` is now `0.1.1`, and Debian orders it after
    `0.1.0`. On Ubuntu 26.04.1 amd64 with
-   system Python 3.14.3, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
+   system Python 3.14.4, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
    the final clean candidate package reports `Architecture: all`. The package
    launcher and CLI smoke test passed from outside the checkout under
    `/usr/bin/python3` using a Unicode project path with spaces. The extracted
