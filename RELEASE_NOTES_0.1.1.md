@@ -24,9 +24,12 @@ published and no public download is available yet.
 - Local authoring and builds do not require Cloudflare. Cloudflare Pages and
   D1 workflows have separate service qualification and are not part of this
   local desktop release claim.
-- The package candidate still needs install, upgrade, removal, and purge checks
-  in a disposable Ubuntu environment. See `packaging/ubuntu/README.md` for the
-  qualification status before treating it as a release.
+- The package passed install and graphical app-menu launch in a disposable
+  Ubuntu 26.04.1 amd64 VM using XFCE over xrdp, plus apt upgrade from 0.1.0,
+  removal, and purge checks in a separate disposable Ubuntu VM. Native GNOME
+  Wayland, full keyboard traversal, screen-reader output, office-app clipboard
+  content, and error toast/dialog appearance remain unverified. See
+  `packaging/ubuntu/README.md` for the complete qualification record.
 
 ## Installation when published
 

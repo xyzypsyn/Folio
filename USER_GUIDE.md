@@ -47,11 +47,13 @@ folder or open an existing one. The package installs the program under
 system-managed directories; it does not install or modify your site projects.
 
 To upgrade, download the newer package and run
-`sudo apt install ./folio_VERSION_all.deb`. To remove the program but keep project folders, run
-`sudo apt remove folio`. Purging the package also leaves project folders you
-stored elsewhere intact. Upgrade, removal, and purge were checked in a
-disposable Ubuntu 26.04.1 Server VM. Launch from the applications menu still
-needs checking on a graphical Ubuntu installation.
+`sudo apt install ./folio_VERSION_all.deb`. To remove the program but keep
+project folders, run `sudo apt remove folio`. Purging the package also leaves
+project folders you stored elsewhere intact. Installation and applications
+menu launch were checked in a disposable Ubuntu 26.04.1 amd64 VM running XFCE
+over xrdp. Apt upgrade from 0.1.0, removal, and purge were checked in a
+separate disposable Ubuntu VM. Native GNOME Wayland and screen-reader behavior
+remain unverified; see `packaging/ubuntu/README.md` for the release checks.
 
 ### Developer and source installation
 

@@ -44,45 +44,47 @@ AVIF use the declared `heif-convert`, `libheif-plugin-libde265`, and
 
 ## Release qualification status
 
-1. **Extracted payload checked.** The Ubuntu 26.04.1 amd64 system Python
-   launched the GTK/WebKitGTK shell on a Unicode project path with spaces,
-   served its published preview, and closed both local ports. Source GTK runs
-   also exercised the project picker, Posts stream, media editing, Preview &
-   Build, settings, project switching, build failure recovery, and shutdown.
-   The 0.1.1 extracted payload opened Posts and closed its authoring server.
-   The actual package `folio desktop` launcher was run under system Python
-   with isolated XDG settings and a Unicode project; Posts loaded and its
-   loopback server closed on exit. On Multipass `folio-step3-clean` (Ubuntu
-   26.04.1 amd64 Server), apt upgraded 0.1.0 to 0.1.1 and a separate fresh
-   0.1.1 install passed. Project content, media, site settings, history, and
-   the VM's prior `folio-smoke` project survived upgrade, removal, and purge;
-   media audit and published build passed. This server VM has no applications
-   menu, so launch from an installed graphical desktop remains unverified.
-2. **Manual review remains.** The GTK test automated dialog choices and
-   exercised Chromium keyboard save tests, but did not visually review native
-   dialogs/toasts, revision history, screen-reader output, or real clipboard
-   content from office applications. Complete these checks on the installed
-   package using the disposable-system procedure below.
-3. **Checked in the extracted payload.** Resources resolve under
+1. **Installed graphical package checked.** The 0.1.1 package was installed
+   and launched from the XFCE Applications menu in the Multipass Ubuntu
+   26.04.1 amd64 desktop VM. It opened the GTK 4/libadwaita/WebKitGTK editor
+   on a project folder with spaces. This Ubuntu image's default GNOME Wayland
+   session opened a black xrdp window and closed; the VM was configured to use
+   XFCE over xrdp for review. Native GNOME Wayland behavior is therefore still
+   unverified. This test does not affect the primary computer's installed
+   0.1.0 package.
+2. **Authoring and build workflows checked in the installed app.** The review
+   exercised project selection, creating and reopening a post, save protection,
+   Markdown Write/Preview, multiple edited posts, revision history, settings,
+   a visible keyboard focus state, resize and maximize/restore, successive
+   gallery additions, selection of multiple MP3 files into separate audio
+   items, and Markdown document import. The saved draft reopened with its two
+   images, two MP3s, and document. Draft preview showed the draft, and the
+   successful published build reported one published post and one draft while
+   the published output contained only the published post.
+3. **Apt lifecycle checked.** In the separate Ubuntu 26.04.1 amd64 server VM,
+   apt upgraded Folio 0.1.0 to 0.1.1. Project source checksums and author state
+   survived upgrade, removal, and purge. Media audit and published build
+   passed after upgrade; a fresh 0.1.1 install after removal also built the
+   preserved project. The project contained a site setting, published post,
+   PNG, valid MP3, Markdown document, and revision history.
+4. **Package payload and smoke checks passed.** Resources resolve under
    `/usr/share/folio`, and packaged modules use the private `folio_app` name.
-4. **Checked across apt operations.** `~/.config/author/state.json` and
-   project source checksums remained unchanged across upgrade, removal, and
-   purge in the Multipass VM.
-5. **Partly checked.** The package declares the installed GTK/WebKitGTK and
-   libheif dependencies. The system converter handled a generated AVIF file;
-   DNG is hidden without `rawpy`. No real HEIC or DNG fixture was available.
-6. **Version candidate.** The local release candidate is `0.1.1`, which Debian
-   orders after `0.1.0`. The primary development machine still has `0.1.0`;
-   it has not been changed during qualification.
-7. **Checked for the local candidate.** The smoke test rejects development and
-   user files. The package has no maintainer scripts. Two clean builds were
-   byte-identical; the checksum, archive contents, desktop entry, icon XML,
-   0BSD copyright, dependencies, launcher, CLI setup, and build passed checks.
-8. **Apt lifecycle checked; graphical app-menu check remains.** On the Ubuntu
-   26.04.1 amd64 Server VM, apt upgraded an installed 0.1.0 package to 0.1.1,
-   removed it, and directly purged a fresh 0.1.1 install. Project and user
-   state survived. The VM has no desktop session; do not replace the primary
-   system's installed 0.1.0 to check the application menu there.
+   The package has no maintainer scripts. Two clean builds were byte-identical;
+   the checksum, archive contents, desktop entry, icon XML, 0BSD copyright,
+   dependencies, launcher, CLI setup, and build passed checks. `lintian` was
+   unavailable. The primary system's installed 0.1.0 was not touched.
+5. **Media dependency limits.** The package declares the GTK/WebKitGTK and
+   libheif dependencies. The system converter handled a generated AVIF file.
+   No real HEIC fixture was available, and DNG is unavailable without optional
+   `rawpy`.
+6. **Manual review still open.** Full keyboard traversal, screen-reader
+   output, clipboard content from office/note-taking applications, and the
+   appearance of error toasts/dialogs were not verified. Native GNOME Wayland
+   was also not tested. Review these before promotion if they are required for
+   the release acceptance criteria.
+7. **Candidate status.** The local package version is `0.1.1`, which Debian
+   orders after `0.1.0`. The candidate is not published; no public download is
+   available. The repeatable install/upgrade/removal procedure follows below.
 
 ## Debian package
 

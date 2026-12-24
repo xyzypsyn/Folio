@@ -53,19 +53,20 @@ presentation flag. That context provides a project sidebar, searchable post
 list, destination navigation, and a wider work area while ordinary browser
 visits retain the existing page layout. Revisions remain attached to post
 editing; submissions stay a destination because the existing workflow supports
-reading them. The installed Ubuntu package and full shell workflow still need
-release verification.
+reading them. The 0.1.1 package has now been launched from the applications
+menu and exercised in a graphical Ubuntu 26.04.1 amd64 VM. The remaining manual
+checks and the distinction between the VM's XFCE/xrdp session and native GNOME
+are listed below.
 
 The previous native GTK post editor is preserved in
 `src/desktop_gtk_experimental.py` and is available with
 `folio desktop --experimental-gtk`. The default desktop command opens the
 browser editor inside the GTK shell.
 
-The prototype `.deb` previously passed server-side install, CLI site
-creation/build, synthetic-version upgrade, and removal/purge checks that
-preserved the project. Those results predate the WebKitGTK shell and do not
-cover a clean graphical Ubuntu install, a real older-package upgrade, or
-end-to-end Cloudflare service use.
+The 0.1.1 `.deb` passed a real apt upgrade from 0.1.0 in the separate Ubuntu
+26.04.1 server VM, and the project and user state survived upgrade, removal,
+and purge. The installed GTK/WebKitGTK application was separately reviewed in
+the graphical Ubuntu VM. Cloudflare Pages and D1 remain separate service gates.
 
 ## Execution order
 
@@ -147,8 +148,8 @@ ordered reliability gates below before considering promotion to `main`:
    port closure and template-error recovery. No screenshot-based visual review
    of the toast and error dialog was made; user review remains useful. The
    installed-package lifecycle results are recorded in step 8.
-8. **Ubuntu package — 0.1.1 candidate, extracted GTK, and apt lifecycle
-   qualified; graphical installation open (2026-12-23).** The authoritative
+8. **Ubuntu package — 0.1.1 candidate and graphical package review passed
+   (2026-12-23).** The authoritative
    version in `pyproject.toml` is now `0.1.1`, and Debian orders it after
    `0.1.0`. On Ubuntu 26.04.1 amd64 with
    system Python 3.14.3, GTK 4.22.4, libadwaita 1.9.1, and WebKitGTK 2.52.6,
@@ -169,11 +170,20 @@ ordered reliability gates below before considering promotion to `main`:
    kept identical source checksums across upgrade, removal, and purge. Media
    audit and published build passed after upgrade; the fresh 0.1.1 install
    after removal also built the preserved project. The VM's earlier
-   `folio-smoke` project and author state remained intact. This VM has no
-   desktop session, so application-menu launch remains unverified. A separate
-   extracted-payload `folio desktop` launch on the host opened Posts and
-   stopped its loopback server on exit. The primary host's installed 0.1.0
-   remains untouched. The repeatable procedure is in
+   `folio-smoke` project and author state remained intact. A separate
+   `folio-release-desktop` Ubuntu 26.04.1 amd64 VM ran the installed package
+   from the XFCE Applications menu over xrdp. GTK 4.22.4, libadwaita 1.9.1,
+   and WebKitGTK 2.52.6 loaded the WebKit editor. The review covered project
+   selection, posts, save protection, Markdown preview, gallery accumulation,
+   separate MP3 items, document import, draft preview and published-build
+   isolation, revision history, settings, focus, resize, and maximize/restore.
+   A saved draft reopened with its media intact; the local build included one
+   published post and excluded that draft. The default GNOME Wayland session
+   could not be rendered through this VM's xrdp connection, so the review used
+   XFCE in the same Ubuntu VM. Native GNOME Wayland, full keyboard traversal,
+   screen-reader output, real office-app clipboard contents, and the visual
+   appearance of error toasts/dialogs remain unverified. The primary host's
+   installed 0.1.0 remains untouched. The repeatable procedure is in
    `packaging/ubuntu/README.md`.
 9. **Promotion procedure prepared; promotion not performed.** The candidate
    remains on `dev/ubuntu-deb`. A history-preserving fast-forward, rollback,
@@ -183,32 +193,27 @@ ordered reliability gates below before considering promotion to `main`:
 
 ### Remaining release gates
 
-1. **Graphical package review — release blocker.** The available Multipass VM
-   is server-only. It passed apt install, upgrade, remove, and purge checks,
-   but cannot launch Folio from an Ubuntu applications menu. Review the
-   installed package in a graphical Ubuntu 26.04 amd64 environment before a
-   public release. The primary host still has its original 0.1.0 installation.
-2. **Manual desktop review — still needed before a public release.** The
-   updated source GTK/WebKitGTK app was exercised with disposable projects and
-   screenshots at 850 pixels; GTK window allocation was checked at maximized
-   and restored sizes. Startup, post editing and
-   reopen, simultaneous edits, save protection, Markdown paste sanitization,
-   gallery additions, per-file MP3 items, documents, build/draft isolation,
-   settings, project switching, build error recovery, and shutdown passed.
-   The package launcher also opened the 0.1.1 Posts workspace locally from the
-   extracted payload. Dialog choices were automated in the source GTK run;
-   actual dialog/toast appearance,
-   revision-history interaction, keyboard traversal and focus, screen-reader
-   output, and real clipboard data from office/note-taking applications still
-   need a person to review them in the installed package.
-3. **Optional image-format samples.** No real HEIC or DNG fixture was available.
+1. **Manual desktop review — remaining before promotion.** The installed
+   package has been reviewed in the graphical Ubuntu VM using XFCE over xrdp.
+   The session covered project selection, post editing and reopening,
+   simultaneous unsaved posts, Markdown Write/Preview, gallery additions,
+   per-file MP3 items, documents, draft preview and published-build isolation,
+   revision history, settings, visible focus, resizing, and maximize/restore.
+   The saved draft and its media survived reopening. The VM's default GNOME
+   Wayland session rendered a black xrdp window, so native GNOME was not
+   reviewed. Full keyboard traversal, screen-reader output, clipboard content
+   from office/note-taking apps, and error-toast/dialog appearance remain
+   unverified. Keep promotion on hold until these checks are reviewed.
+2. **Optional image-format samples.** No real HEIC or DNG fixture was available.
    AVIF system-converter fallback was checked. DNG remains unavailable in the
    Ubuntu package without optional `rawpy`.
 
-**Automated verification (2026-12-23):** the complete suite passed 148 tests
-with Chromium enabled and no skips. The independent release checks passed all
-13 core and Chromium checks. The desktop stream Chromium class passed all 10
-tests, including per-file MP3 selection and narrow project-path layout.
+**Automated verification (2026-12-23):** after the GTK preview fix, the
+complete suite passed 149 tests with Chromium enabled and no skips. The
+independent release checks passed all 13 core and Chromium checks. The desktop
+stream browser class passed all 11 tests, including preview source visibility,
+per-file MP3 selection, and narrow project-path layout. Final package build
+and hash results are recorded in `packaging/ubuntu/README.md`.
 
 Cloudflare Pages and D1 remain separate service gates and are not needed for
 local authoring or building. New editor, menu, context-menu, theme, and broad
