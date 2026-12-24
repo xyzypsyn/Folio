@@ -190,6 +190,10 @@ class DesktopShellTests(unittest.TestCase):
         self.assertIn("Discard and open project", source)
         self.assertIn("Discard and close", source)
 
+    def test_shell_makes_webkit_editor_focusable_for_accessibility(self):
+        source = (PROJECT_ROOT / "src/desktop.py").read_text(encoding="utf-8")
+        self.assertIn("self.webview.set_focusable(True)", source)
+
     def test_header_build_worker_receives_only_the_project_argument(self):
         module = ast.parse(
             (PROJECT_ROOT / "src/desktop.py").read_text(encoding="utf-8")

@@ -442,6 +442,10 @@ def run_desktop(project: Path | None = None) -> int:
                 previous_server.stop()
 
             self.webview = WebKit.WebView(hexpand=True, vexpand=True)
+            # GTK's WebKitWebView is not focusable by default. Keep the
+            # embedded document in the GTK focus chain so keyboard and Orca
+            # users can reach its browser-editor controls from the shell.
+            self.webview.set_focusable(True)
             self.webview.connect("decide-policy", self.decide_navigation)
             self.webview.connect("load-changed", self.editor_load_changed)
             self.webview.connect("load-failed", self.editor_load_failed)
