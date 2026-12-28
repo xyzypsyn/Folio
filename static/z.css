@@ -64,18 +64,18 @@ button:focus-visible,
   text-decoration: none;
 }
 
-.site-rss-link {
-  color: CanvasText;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-decoration: none;
+.site-header > a:not(.site-title),
+.site-contact {
+  font-size: 0.9rem;
+  font-weight: 400;
 }
 
-.site-rss-link:hover { text-decoration: underline; }
-
-.site-submit-link {
-  font-weight: 600;
-}
+.guestbook-honeypot { position: absolute; left: -10000px; }
+.guestbook-list { margin-top: 2rem; }
+.guestbook-entry { border-top: 1px solid var(--rule); padding: 0.8rem 0; }
+.guestbook-entry h3 { display: inline; margin: 0 0.6rem 0 0; font-size: 1rem; }
+.guestbook-entry time { color: var(--muted); font-size: 0.85rem; }
+.guestbook-entry p { margin: 0.5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .site-logo {
   width: auto;
@@ -150,6 +150,26 @@ button:focus-visible,
   font: inherit;
 }
 
+.submit-field input::placeholder,
+.submit-field textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+#guestbook-form {
+  display: grid;
+  gap: 0.55rem;
+  max-width: 32rem;
+}
+
+#guestbook-form .submit-field:first-child input {
+  max-width: 17rem;
+}
+
+#guestbook-status {
+  margin: 0;
+}
+
 .submit-check {
   display: flex;
   align-items: center;
@@ -181,7 +201,6 @@ button:focus-visible,
   flex-wrap: wrap;
   gap: 0.45rem;
   color: var(--muted);
-  font-size: 0.9rem;
 }
 
 .post-controls {

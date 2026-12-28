@@ -6,15 +6,18 @@ computer; Cloudflare Pages deployment is a separate optional action.
 
 ## Install the Ubuntu desktop app
 
-The intended first release supports Ubuntu 26.04 LTS on amd64. The 0.1.1
-candidate is not published yet, so no download link is available. After
-downloading the package and checksum from the release page, check the file and
-install it:
+The intended first release supports Ubuntu 26.04 LTS on amd64. The local 0.1.2
+candidate is in this checkout's `dist/` directory. From the checkout, verify
+and install it:
 
 ```bash
-sha256sum --check folio_0.1.1_all.deb.sha256
-sudo apt install ./folio_0.1.1_all.deb
+cd dist
+sha256sum --check folio_0.1.2_all.deb.sha256
+sudo apt install ./folio_0.1.2_all.deb
 ```
+
+If Folio 0.1.2 is already installed and you are replacing it with an updated
+local candidate, use `sudo apt install --reinstall ./folio_0.1.2_all.deb`.
 
 Start Folio from the applications menu, or run `folio desktop` in a terminal.
 Choose a folder for your site project or open an existing Folio project.
@@ -57,6 +60,12 @@ bar. Settings also lets you choose the build output folder, dark mode, RSS
 output, and optional Cloudflare Pages deployment details. Changes are saved to
 the selected site's `config.toml`; site appearance changes apply on the next
 build.
+
+For visitor messages, Folio offers a private **Submit** form and a public
+**Guestbook**. Guestbook posts appear immediately. The forms use separate Cloudflare
+D1 databases. Follow **Receive visitor messages** in the [User Guide](USER_GUIDE.md)
+before enabling the links or deploying the forms. No payment method, Turnstile,
+or media storage is needed for this text-only setup.
 
 In the editor, create an entry and add text or media. Keep its status as
 **Draft** while composing; drafts appear in the local preview but are excluded

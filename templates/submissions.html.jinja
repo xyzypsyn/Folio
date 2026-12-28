@@ -25,11 +25,17 @@
         <a href="/">New post</a>
         <a href="/posts">Browse existing posts</a>
         <a href="/submissions" aria-current="page">Submissions</a>
+        <a href="/guestbook-inbox">Guestbook inbox</a>
         <a href="/media">Media audit</a>
         <a href="/settings">Settings</a>
       </nav>
     </header>
     <main id="main-content" class="narrow-main">
+      <p>Unread submissions remain until you handle them. Handled submissions are removed 30 days later when another submission arrives.</p>
+      <form action="/submissions/export" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Export all submissions as JSON</button>
+      </form>
       {% if desktop_mode and not error %}
       <section id="submission-stream" data-page="{{ page }}">
         <p id="submission-progress" class="status-banner" data-state="busy" role="status" aria-live="polite">
@@ -51,7 +57,7 @@
       {% for record in records %}
       <article class="panel-card submission-record">
         <h2>{{ record.fields.name or "Anonymous" }}</h2>
-        <p><time datetime="{{ record.created_at }}">{{ record.created_at }}</time></p>
+        <p><time datetime="{{ record.created_at }}">{{ record.created_at }}</time>{% if record.handled_at %} · Handled{% endif %}</p>
         <dl>
           {% for label, key in [
             ("Message", "message"), ("Email", "email"), ("Phone", "phone"),
@@ -67,6 +73,14 @@
           {% endif %}
           {% endfor %}
         </dl>
+        {% if not record.handled_at %}
+        <form action="/submissions/handled" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="id" value="{{ record.id }}">
+          <label><input type="checkbox" name="confirm" value="yes" required> I understand this submission may be deleted 30 days after I mark it handled.</label>
+          <button type="submit">Mark handled</button>
+        </form>
+        {% endif %}
       </article>
       {% endfor %}
       {% else %}

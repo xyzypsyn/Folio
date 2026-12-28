@@ -4,6 +4,7 @@ import re
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import load_config
@@ -34,6 +35,7 @@ def _submission_rows(stdout: str) -> tuple[list[dict], bool]:
                 "id": str(row["id"]),
                 "created_at": str(row["created_at"]),
                 "fields": data,
+                "handled_at": row.get("handled_at"),
             })
     except (ValueError, KeyError, TypeError) as exc:
         raise SourceError("Wrangler returned an invalid submission list") from exc
@@ -64,7 +66,7 @@ def stream_submissions(project_root: Path, page: int = 1):
     name = submission_database(project_root)
     offset = (page - 1) * PAGE_SIZE
     query = (
-        "SELECT id, created_at, data FROM submissions "
+        "SELECT id, created_at, data, handled_at FROM submissions "
         f"ORDER BY created_at DESC LIMIT {PAGE_SIZE + 1} OFFSET {offset}"
     )
     command = [wrangler, "d1", "execute", name, "--remote", "--command", query, "--json"]
@@ -167,7 +169,7 @@ def list_submissions(project_root: Path, page: int = 1) -> tuple[list[dict], boo
     name = submission_database(project_root)
     offset = (page - 1) * PAGE_SIZE
     query = (
-        "SELECT id, created_at, data FROM submissions "
+        "SELECT id, created_at, data, handled_at FROM submissions "
         f"ORDER BY created_at DESC LIMIT {PAGE_SIZE + 1} OFFSET {offset}"
     )
     try:
@@ -197,3 +199,40 @@ def list_submissions(project_root: Path, page: int = 1) -> tuple[list[dict], boo
             + (f" {detail[-1000:]}" if detail else "")
         )
     return _submission_rows(result.stdout)
+
+
+def export_submissions(project_root: Path) -> list[dict]:
+    records = []
+    page = 1
+    while True:
+        rows, has_next = list_submissions(project_root, page)
+        records.extend(rows)
+        if not has_next:
+            return records
+        page += 1
+
+
+def mark_submission_handled(project_root: Path, submission_id: str) -> None:
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", submission_id):
+        raise SourceError("Invalid submission ID")
+    wrangler = find_wrangler()
+    if wrangler is None:
+        raise SourceError("Wrangler was not found. Install Wrangler and log in.")
+    check_wrangler_login(wrangler, project_root)
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    sql = ("UPDATE submissions SET handled_at = '" + timestamp +
+           f"' WHERE id = '{submission_id}'")
+    options = {"cwd": project_root, "capture_output": True, "text": True,
+               "timeout": 30, "check": False}
+    environment = wrangler_environment(wrangler)
+    if environment is not None:
+        options["env"] = environment
+    try:
+        result = subprocess.run(
+            [wrangler, "d1", "execute", submission_database(project_root),
+             "--remote", "--command", sql, "--json"], **options,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SourceError(f"Could not update the submission: {exc}") from exc
+    if result.returncode:
+        raise SourceError("Could not mark the submission handled. Check its database and Wrangler login.")

@@ -47,6 +47,7 @@
       time.dateTime = record.created_at;
       time.textContent = record.created_at;
       dateLine.append(time);
+      if (record.handled_at) dateLine.append(" · Handled");
       article.append(dateLine);
       const list = document.createElement("dl");
       fields.forEach(([label, key]) => {
@@ -58,6 +59,35 @@
         list.append(term, detail);
       });
       article.append(list);
+      if (!record.handled_at) {
+        const form = document.createElement("form");
+        form.action = "/submissions/handled";
+        form.method = "post";
+        const token = document.createElement("input");
+        token.type = "hidden";
+        token.name = "csrf_token";
+        token.value = document.querySelector('input[name="csrf_token"]')?.value || "";
+        const id = document.createElement("input");
+        id.type = "hidden";
+        id.name = "id";
+        id.value = record.id;
+        const desktop = document.createElement("input");
+        desktop.type = "hidden";
+        desktop.name = "desktop";
+        desktop.value = "1";
+        const label = document.createElement("label");
+        const confirm = document.createElement("input");
+        confirm.type = "checkbox";
+        confirm.name = "confirm";
+        confirm.value = "yes";
+        confirm.required = true;
+        label.append(confirm, " I understand this submission may be deleted 30 days after I mark it handled.");
+        const button = document.createElement("button");
+        button.type = "submit";
+        button.textContent = "Mark handled";
+        form.append(token, id, desktop, label, button);
+        article.append(form);
+      }
       results.append(article);
     });
 

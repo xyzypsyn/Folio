@@ -124,6 +124,25 @@ def _desktop_build_result(
         return None, str(exc).strip() or type(exc).__name__
 
 
+class _DownloadSessionBinding:
+    """Keep one download-started listener for the active WebView."""
+
+    def __init__(self) -> None:
+        self.session = None
+        self.handler_id = None
+
+    def bind(self, session, callback) -> None:
+        self.release()
+        self.session = session
+        self.handler_id = session.connect("download-started", callback)
+
+    def release(self) -> None:
+        if self.session is not None and self.handler_id is not None:
+            self.session.disconnect(self.handler_id)
+        self.session = None
+        self.handler_id = None
+
+
 def run_desktop(project: Path | None = None) -> int:
     try:
         import gi
@@ -144,6 +163,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.project = None
             self.server = None
             self.webview = None
+            self.download_binding = _DownloadSessionBinding()
+            self.download_toasts = {}
             self.build_in_progress = False
             self.close_allowed = False
             self.close_check_pending = False
@@ -177,8 +198,8 @@ def run_desktop(project: Path | None = None) -> int:
             self.project_name_label = Gtk.Label(label="Choose a project", xalign=0)
             self.project_name_label.set_hexpand(True)
             self.header.pack_start(self.project_name_label)
-            self.open_button = Gtk.Button(label="Open project…")
-            self.open_button.connect("clicked", self.choose_project)
+            self.open_button = Gtk.Button(label="Projects…")
+            self.open_button.connect("clicked", self.show_project_picker)
             self.header.pack_start(self.open_button)
             self.folder_button = Gtk.Button(label="Open folder in file manager")
             self.folder_button.set_sensitive(False)
@@ -214,7 +235,7 @@ def run_desktop(project: Path | None = None) -> int:
                 margin_end=32,
             )
             page.append(Gtk.Label(
-                label="Open a Folio site project",
+                label="Open or create a Folio site project",
                 xalign=0,
                 css_classes=["title-2"],
             ))
@@ -238,27 +259,118 @@ def run_desktop(project: Path | None = None) -> int:
             create_button.connect("clicked", self.create_project_from_entry)
             actions.append(create_button)
             page.append(actions)
+
+            navigation = Gtk.Box(spacing=8)
+            self.return_to_project_button = Gtk.Button(
+                label="Return to current project",
+            )
+            self.return_to_project_button.set_visible(False)
+            self.return_to_project_button.connect(
+                "clicked", self.return_to_current_project,
+            )
+            navigation.append(self.return_to_project_button)
+            self.pages_setup_button = Gtk.Button(
+                label="Cloudflare Pages settings…",
+            )
+            self.pages_setup_button.set_visible(False)
+            self.pages_setup_button.set_tooltip_text(
+                "Create or select a Pages project for the current Folio site"
+            )
+            self.pages_setup_button.connect("clicked", self.open_pages_settings)
+            navigation.append(self.pages_setup_button)
+            page.append(navigation)
+
             self.project_status = Gtk.Label(xalign=0, wrap=True)
             page.append(self.project_status)
+            self.recent_projects_box = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=6,
+            )
+            page.append(self.recent_projects_box)
 
+            self.content.add_named(page, "project-picker")
+            self.refresh_project_picker_recents()
+
+        def refresh_project_picker_recents(self):
+            while child := self.recent_projects_box.get_first_child():
+                self.recent_projects_box.remove(child)
             try:
                 recent = load_workspace_state().get("recent_projects", [])
             except SourceError as exc:
-                recent = []
                 self.project_status.set_text(str(exc))
-            if recent:
-                page.append(Gtk.Label(label="Recent projects", xalign=0))
-                for recent_path in recent:
-                    path = Path(recent_path)
-                    button = Gtk.Button(
-                        label=path.name or str(path),
-                        tooltip_text=str(path),
-                        halign=Gtk.Align.FILL,
-                    )
-                    button.connect("clicked", self.open_project_path, path)
-                    page.append(button)
+                recent = []
+            self.recent_projects_box.append(Gtk.Label(
+                label="Recent projects",
+                xalign=0,
+            ))
+            if not recent:
+                self.recent_projects_box.append(Gtk.Label(
+                    label="No recent projects",
+                    xalign=0,
+                ))
+                return
+            for recent_path in recent:
+                path = Path(recent_path)
+                button = Gtk.Button(
+                    label=path.name or str(path),
+                    tooltip_text=str(path),
+                    halign=Gtk.Align.FILL,
+                )
+                button.connect("clicked", self.open_project_path, path)
+                self.recent_projects_box.append(button)
 
-            self.content.add_named(page, "project-picker")
+        def show_project_picker(self, _button=None):
+            has_project = self.project is not None
+            self.return_to_project_button.set_visible(has_project)
+            self.pages_setup_button.set_visible(has_project)
+            self.refresh_project_picker_recents()
+            self.content.set_visible_child_name("project-picker")
+
+        def return_to_current_project(self, _button):
+            self.show_editor_or_project_picker()
+
+        def open_pages_settings(self, _button):
+            if self.project is None or self.webview is None or self.server is None:
+                return
+            self.webview.evaluate_javascript(
+                "Boolean(window.__folioHasUnsavedStreamPosts)",
+                -1,
+                None,
+                None,
+                None,
+                self.pages_settings_dirty_check,
+            )
+
+        def pages_settings_dirty_check(self, webview, result):
+            try:
+                has_unsaved = webview.evaluate_javascript_finish(result).to_boolean()
+            except GLib.Error as exc:
+                self.show_error("Could not check for unsaved changes", str(exc))
+                return
+            if not has_unsaved:
+                self.load_pages_settings()
+                return
+            dialog = Gtk.AlertDialog(
+                message="Discard unsaved post changes and open site settings?",
+                detail="The unsaved changes in the current Posts workspace will be lost.",
+            )
+            dialog.set_buttons(["Keep editing", "Discard and open settings"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(0)
+            dialog.choose(self.window, None, self.pages_settings_choice)
+
+        def pages_settings_choice(self, dialog, result):
+            try:
+                if dialog.choose_finish(result) == 1:
+                    self.load_pages_settings()
+            except GLib.Error:
+                return
+
+        def load_pages_settings(self):
+            if self.project is None or self.webview is None or self.server is None:
+                return
+            self.webview.load_uri(f"{self.server.url.rstrip('/')}/settings?desktop=1")
+            self.show_editor_or_project_picker()
 
         def build_loading_page(self):
             page = Gtk.Box(
@@ -297,7 +409,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.open_selected_project(selected)
 
         def choose_project(self, _button):
-            dialog = Gtk.FileDialog(title="Choose a Folio site project")
+            dialog = Gtk.FileDialog(title="Choose a site folder")
             dialog.select_folder(
                 self.window, None,
                 lambda picker, result: self.project_folder_chosen(picker, result),
@@ -309,7 +421,11 @@ def run_desktop(project: Path | None = None) -> int:
             except GLib.Error:
                 return
             if folder and folder.get_path():
-                self.open_project_path(None, Path(folder.get_path()))
+                self.project_entry.set_text(folder.get_path())
+                self.project_status.set_text(
+                    "Folder selected. Open an existing Folio site, or create "
+                    "a new site in an empty folder."
+                )
 
         def open_project_from_entry(self, _button):
             value = self.project_entry.get_text().strip()
@@ -332,6 +448,13 @@ def run_desktop(project: Path | None = None) -> int:
             self.open_selected_project(selected)
 
         def open_project_path(self, _button, path):
+            if path.is_dir() and not (path / "config.toml").exists():
+                self.project_entry.set_text(str(path))
+                self.project_status.set_text(
+                    "This folder is not a Folio site. If it is empty, choose "
+                    "Create site here."
+                )
+                return
             try:
                 selected = validate_author_project(path)
             except (OSError, SourceError, ValueError) as exc:
@@ -350,6 +473,7 @@ def run_desktop(project: Path | None = None) -> int:
                 self.show_error("Project is not writable", write_error)
                 return
             if self.project is not None and selected == self.project:
+                self.show_editor_or_project_picker()
                 return
             if self.project is not None and selected != self.project:
                 if self.webview is None:
@@ -449,8 +573,9 @@ def run_desktop(project: Path | None = None) -> int:
             self.webview.connect("decide-policy", self.decide_navigation)
             self.webview.connect("load-changed", self.editor_load_changed)
             self.webview.connect("load-failed", self.editor_load_failed)
-            network_session = self.webview.get_network_session()
-            network_session.connect("download-started", self.download_started)
+            self.download_binding.bind(
+                self.webview.get_network_session(), self.download_started,
+            )
             page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             page.append(self.webview)
             page_name = f"editor-{id(self.webview)}"
@@ -460,6 +585,7 @@ def run_desktop(project: Path | None = None) -> int:
             self.webview.load_uri(f"{self.server.url.rstrip('/')}/posts?desktop=1")
 
         def retire_webview(self):
+            self.download_binding.release()
             previous = self.webview
             self.webview = None
             if previous is None:
@@ -478,6 +604,8 @@ def run_desktop(project: Path | None = None) -> int:
 
         def editor_load_failed(self, webview, _event, uri, error):
             if webview is not self.webview:
+                return True
+            if error.matches(WebKit.network_error_quark(), WebKit.NetworkError.CANCELLED):
                 return True
             self.stop_server()
             self.retire_webview()
@@ -514,7 +642,11 @@ def run_desktop(project: Path | None = None) -> int:
                     counter += 1
                 download.set_destination(str(destination))
                 self.project_status.set_text(f"Downloading to {destination}")
-                self.show_toast(f"Downloading {filename}…")
+                toast = self.show_toast(f"Downloading {filename}…")
+                self.download_toasts[id(download)] = toast
+                toast.connect(
+                    "dismissed", self.download_toast_dismissed, id(download),
+                )
             except OSError as exc:
                 download.cancel()
                 self.show_error("Could not save download", str(exc))
@@ -523,16 +655,33 @@ def run_desktop(project: Path | None = None) -> int:
         def download_failed(self, _download, error):
             if "cancel" not in error.message.lower():
                 self.project_status.set_text(f"Download failed: {error.message}")
-                self.show_toast(f"Audio download failed: {error.message}")
+                self.finish_download_toast(
+                    _download, f"Download failed: {error.message}",
+                )
 
         def download_finished(self, download):
             destination = download.get_destination()
             if destination and Path(destination).is_file():
-                self.project_status.set_text(f"Downloaded {Path(destination).name}")
-                self.show_toast(f"Downloaded {Path(destination).name}")
+                filename = Path(destination).name
+                self.project_status.set_text(f"Downloaded {filename}")
+                self.finish_download_toast(download, f"Downloaded {filename}")
+
+        def finish_download_toast(self, download, message):
+            toast = self.download_toasts.pop(id(download), None)
+            if toast is None:
+                self.show_toast(message)
+                return
+            toast.set_title(message)
+            toast.set_timeout(5)
+
+        def download_toast_dismissed(self, toast, download_id):
+            if self.download_toasts.get(download_id) is toast:
+                self.download_toasts.pop(download_id, None)
 
         def show_toast(self, message):
-            self.toast_overlay.add_toast(Adw.Toast.new(message))
+            toast = Adw.Toast.new(message)
+            self.toast_overlay.add_toast(toast)
+            return toast
 
         @staticmethod
         def decide_navigation(_webview, decision, decision_type):
@@ -743,6 +892,7 @@ def run_desktop(project: Path | None = None) -> int:
                 GLib.source_remove(self.state_save_source)
                 self.state_save_source = 0
             self.save_window_state()
+            self.retire_webview()
             self.stop_server()
             return False
 
@@ -758,4 +908,5 @@ def run_desktop(project: Path | None = None) -> int:
         return application.run([])
     finally:
         application.save_window_state()
+        application.retire_webview()
         application.stop_server()

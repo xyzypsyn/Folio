@@ -341,37 +341,52 @@ remain supported; Discord URLs must point to server invites. Old Bluesky and
 TikTok values remain in config files but are no longer shown or rendered. Build
 the site to update its output. These links do not require Cloudflare or Wrangler.
 
-### Receive visitor submissions
+### Receive visitor messages
 
-The generated site includes `submit.html`. The **Submit** header link is off
-by default and can be enabled under Blog appearance in Settings.
-The form collects a required name, optional email address and phone number,
-and a message. The message limit is 4,000 characters, and the endpoint accepts
-at most 16 KiB per submission. It accepts one submission per 10-minute time
-window from an IP address. Submissions remain private in D1.
+Folio builds two text-only forms. **Submit** sends a private message with an
+optional name, email address, phone number, and up to 4,000 message characters.
+**Guestbook** accepts public signatures with an optional message of up to
+2,000 characters. Names default to Anonymous on both forms. Guestbook entries
+appear immediately. The header links are off
+by default; enable them under Blog appearance in Settings after setup. The form
+pages are still accessible by their direct URLs when the links are off.
 
-Before deploying the form, create a D1 database with Wrangler, then run the
-schema against it:
+Use separate D1 databases. The examples below use the default names; use the
+actual names shown in Folio Settings if you changed them. Run migrations 0001
+and 0003 on the Submit database, and 0002 on the Guestbook database:
 
 ```bash
 wrangler d1 create folio-submissions
+wrangler d1 create folio-guestbook
 wrangler d1 execute folio-submissions --remote --file=/path/to/folio/migrations/0001_submissions.sql
+wrangler d1 execute folio-submissions --remote --file=/path/to/folio/migrations/0003_submissions_retention.sql
+wrangler d1 execute folio-guestbook --remote --file=/path/to/folio/migrations/0002_guestbook.sql
 ```
 
-Bind the database to
-the Pages project as `SUBMISSIONS_DB` in **Settings → Bindings** and add a
-strong random `RATE_LIMIT_SECRET` under **Settings → Variables and Secrets**.
-Redeploy after adding the binding and secret. The existing Wrangler deployment
-will include the project-root `functions/api/submit.js` Pages Function.
-Without both settings, the endpoint returns a configuration error.
+Bind them to the Pages project as `SUBMISSIONS_DB` and `GUESTBOOK_DB`. In Pages
+**Settings → Variables and Secrets**, create a strong random encrypted
+`RATE_LIMIT_SECRET` for both Production and Preview. Redeploy each environment
+after changing its settings. The Pages Functions live under the site project's
+`functions/api/` folder. Its `_routes.json` keeps static pages outside the
+Functions request count. These forms do not require Turnstile or file uploads.
 
-Open **Submissions** in the local Folio editor to read the latest 50 records at
-a time. This view uses your Wrangler login to query the remote D1 database.
-Set its name in Settings if you chose a name other than `folio-submissions`.
-Responses can also be read in the Cloudflare D1 dashboard or with Wrangler. The
-database stores names, contact details, links, messages, and submission times.
-Review and delete records there as needed. This first version does not accept
-file uploads.
+Each form accepts at most one message per IP address per 10-minute window.
+The newest 500 public Guestbook messages are kept; older ones are deleted as
+new public messages arrive. The private Submit inbox stops accepting messages
+at 500 unhandled entries. In the local Folio editor, export Submit records as
+JSON before marking them handled. Handled private records older than 30 days
+are deleted when a new message arrives. Deletion does not run while the forms
+are idle.
+Public messages are unmoderated at posting time; hide unwanted entries in
+**Guestbook inbox**. Distributed spam is still possible without an additional
+challenge or stronger abuse controls.
+
+Open **Submissions** or **Guestbook inbox** in the local Folio editor to read
+the remote databases through your Wrangler login. These owner views are not
+published with the site. Guestbook inbox can hide or show public messages.
+Private Guestbook records created before the public-only change remain private
+in the owner view; they are never automatically published. Exported JSON may
+contain private messages and contact information, so store it somewhere private.
 
 Build the site with:
 

@@ -22,7 +22,7 @@ mkdir -p "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/share/applications" \
     "$stage/usr/share/doc/folio" \
     "$stage/usr/share/icons/hicolor/scalable/apps" \
     "$app_dir/folio_app" "$app_dir/templates" "$app_dir/static" \
-    "$app_dir/authoring_static" "$app_dir/functions/api"
+    "$app_dir/authoring_static" "$app_dir/functions/api" "$app_dir/migrations"
 
 install -m 755 "$source_root/packaging/ubuntu/folio" "$stage/usr/bin/folio"
 install -m 644 "$source_root/packaging/ubuntu/folio.desktop" "$stage/usr/share/applications/folio.desktop"
@@ -33,6 +33,7 @@ install -m 644 "$source_root"/templates/*.jinja "$app_dir/templates/"
 install -m 644 "$source_root"/static/* "$app_dir/static/"
 install -m 644 "$source_root"/authoring_static/* "$app_dir/authoring_static/"
 install -m 644 "$source_root"/functions/api/*.js "$app_dir/functions/api/"
+install -m 644 "$source_root"/migrations/*.sql "$app_dir/migrations/"
 
 cat > "$stage/DEBIAN/control" <<EOF
 Package: folio

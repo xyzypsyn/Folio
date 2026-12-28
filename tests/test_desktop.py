@@ -9,6 +9,7 @@ from urllib.request import urlopen
 from unittest.mock import patch
 
 from src.desktop import (
+    _DownloadSessionBinding,
     _desktop_build_result,
     resolve_desktop_project,
     start_authoring_server,
@@ -21,6 +22,45 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class DesktopShellTests(unittest.TestCase):
+    def test_download_listener_follows_active_view_across_project_switches(self):
+        class SharedSession:
+            def __init__(self):
+                self.handlers = {}
+                self.next_id = 1
+
+            def connect(self, signal, callback):
+                self.assert_signal(signal)
+                handler_id = self.next_id
+                self.next_id += 1
+                self.handlers[handler_id] = callback
+                return handler_id
+
+            def disconnect(self, handler_id):
+                del self.handlers[handler_id]
+
+            @staticmethod
+            def assert_signal(signal):
+                if signal != "download-started":
+                    raise AssertionError(signal)
+
+            def start_download(self):
+                for callback in tuple(self.handlers.values()):
+                    callback()
+
+        session = SharedSession()
+        binding = _DownloadSessionBinding()
+        calls = []
+        binding.bind(session, lambda: calls.append("first"))
+        session.start_download()
+        binding.bind(session, lambda: calls.append("second"))
+        session.start_download()
+        self.assertEqual(calls, ["first", "second"])
+        self.assertEqual(len(session.handlers), 1)
+        binding.release()
+        binding.release()
+        session.start_download()
+        self.assertEqual(calls, ["first", "second"])
+
     def test_authoring_server_uses_ephemeral_loopback_port_and_stops(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = initialize_author_project(Path(temporary) / "site")

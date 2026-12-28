@@ -127,6 +127,15 @@
             <span class="toggle-switch-label">Show Submit link in site header</span>
           </label>
           <p>The form page remains available at <code>submit.html</code> when this link is hidden.</p>
+          <input type="hidden" name="show_guestbook_link_submitted" value="1">
+          <label class="toggle-switch" for="settings-show-guestbook-link">
+            <input id="settings-show-guestbook-link" class="toggle-switch-input"
+              name="show_guestbook_link" type="checkbox" role="switch"
+              {% if settings.show_guestbook_link %}checked{% endif %}>
+            <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+            <span class="toggle-switch-label">Show Guestbook link in site header</span>
+          </label>
+          <p>Enable only after the Guestbook D1 binding and schema have been checked. The page remains available at <code>guestbook.html</code> when hidden.</p>
           <input type="hidden" name="rss_enabled_submitted" value="1">
           <label class="toggle-switch" for="settings-rss-enabled">
             <input
@@ -218,6 +227,9 @@
           <label for="submissions-database">Submissions D1 database</label>
           <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64">
           <p>Enter the name of an existing Cloudflare D1 database. The local Submissions page reads it through Wrangler. This is separate from the Pages deployment project.</p>
+          <label for="guestbook-database">Guestbook D1 database</label>
+          <input id="guestbook-database" name="guestbook_database" value="{{ settings.guestbook_database }}" maxlength="64">
+          <p>Guestbook posts are public; Submit messages are private. Keep them in separate D1 databases. The Guestbook Pages binding is <code>GUESTBOOK_DB</code>.</p>
         </fieldset>
 
         <fieldset class="destructive-settings">

@@ -1,5 +1,12 @@
 # Folio master roadmap
 
+## Maintenance baseline — 2026-12-24
+
+0.1.2 is the local daily-use baseline. Keep the existing feature set steady;
+prioritize reproducible bugs, data preservation, and usability problems found
+in ordinary use. The proposals below are a backlog, not a commitment to expand
+the app. See [MAINTENANCE.md](MAINTENANCE.md) for verification and recovery.
+
 Updated 2026-12-23 for `dev/ubuntu-deb`. The Ubuntu desktop app is a GTK shell
 around Folio's existing browser editor. [The package notes](packaging/ubuntu/README.md)
 record build commands and environment checks; this file sets product
@@ -151,8 +158,8 @@ ordered reliability gates below before considering promotion to `main`:
    restoring the output path, retry succeeded and the completion dialog
    reported the published and skipped-draft counts. A standalone GTK/WebKitGTK
    download probe saved a loopback attachment, but the Folio preview attempt
-   produced no visible toast or saved file. The app-level notification remains
-   unverified. The installed-package lifecycle results are recorded in step 8.
+   produced no visible toast or saved file at that time. The follow-up
+   installed-package check is recorded in step 8.
 8. **Ubuntu package — 0.1.1 candidate and graphical package review passed
    (2026-12-23).** The authoritative
    version in `pyproject.toml` is now `0.1.1`, and Debian orders it after
@@ -217,16 +224,46 @@ ordered reliability gates below before considering promotion to `main`:
    Native GNOME Wayland startup and its AT-SPI tree were checked on the host,
    but no screenshot was available for visual review. Orca announced GTK shell
    actions and AT-SPI exposed the named WebKit controls, but a complete spoken
-   editing workflow was not confirmed. LibreOffice-originated rich formatting
-   was pasted successfully through a GTK clipboard provider; direct clipboard
-   forwarding from LibreOffice into Folio remains unverified. Review these
-   remaining interaction details before promotion. The media-download toast
-   remains unverified: a standalone GTK/WebKitGTK attachment probe succeeded,
-   but no Folio toast or downloaded file appeared during the preview attempt.
-   Optional HEIC/DNG samples were not exercised.
-2. **Optional image-format samples.** No real HEIC or DNG fixture was available.
-   AVIF system-converter fallback was checked. DNG remains unavailable in the
-   Ubuntu package without optional `rawpy`.
+   editing workflow was not confirmed. The remaining Orca check should cover
+   opening a post, editing, saving, and hearing the save result.
+   LibreOffice-originated rich formatting was pasted successfully through a
+   GTK clipboard provider; direct clipboard forwarding from LibreOffice into
+   Folio remains unverified. Review these
+   remaining interaction details before promotion. The media download and
+   completion toast have now been checked in the installed candidate. The
+   project owner reports using a real HEIC with Folio; that use was not a
+   package qualification check. No DNG sample was available.
+
+   On 2026-12-24, a source-only lifecycle fix removed the download listener
+   when its WebView retires, preventing callbacks from accumulating on WebKit's
+   shared network session after project switches. A focused regression and the
+   full suite passed (151 tests, 16 optional skips). The source GTK/WebKit Posts
+   view opened with a disposable project and isolated XDG state. The installed
+   candidate was then rebuilt and tested: its draft preview downloaded valid
+   MP3 media and showed both the start and completion toast. The package SHA256
+   was `f341eeb6cc3a5d254ba0a98e8e1dd1eb270df3f276e87ed61c5ecedf478e32c2`.
+   On 2026-12-24, the same package was rebuilt byte for byte from this working
+   tree. Its extracted launcher created and built a Unicode-path project with
+   system Python; checksum and package metadata passed. The full source suite
+   passed 151 tests with 16 optional skips when loopback sockets were allowed.
+   This local candidate can be used for writing while the remaining graphical
+   accessibility and hosted-service gates stay open.
+   A subsequent 2026-12-24 local candidate fixes the desktop folder chooser:
+   choosing an empty folder now fills the path field, and Open project points
+   to Create site here instead of showing a missing-config dialog. The source
+   suite passes 151 tests with 16 optional skips, the extracted package setup
+   and build smoke test passes, and a GTK callback check confirms the empty
+   folder stays selected without creating files. Its SHA256 is
+   `f7a1ebbcf70c33c7b785b253e82d9c1df333307cf7dd5c1a714fd522203e03db`.
+   This exact updated package still needs a normal installed GUI review.
+   The next local 0.1.1 candidate also moves RSS after contact links in the
+   generated header and gives it the contact links' text treatment. The
+   published and draft build tests pass, as does the package smoke check. Its
+   SHA256 is `23a4acc07e4fb5b18feaccd55e5582bc6ca9207467a95e445ef4710d01af3c76`.
+2. **Optional image-format samples.** The project owner reports successful
+   real-world use of a HEIC file with Folio. AVIF system-converter fallback was
+   also checked. DNG remains unavailable in the Ubuntu package without
+   optional `rawpy`; no DNG sample was available.
 
 **Automated verification (2026-12-23):** after the GTK preview and focus fixes,
 the complete suite passed 150 tests with Chromium enabled and no skips. The
@@ -475,8 +512,19 @@ using the CLI.
    configuration/existence problem, but does not establish whether the account,
    schema, or login is otherwise correct. No remote database was created or
    changed, and real D1 verification remains open.
+   **Preview verification (2026-12-24):** separate `f21-submissions` and
+   `f21-guestbook` D1 databases were created without a payment method. A Pages
+   preview accepted real Submit and public/private Guestbook POSTs. Public GET
+   excluded private and locally hidden entries, and the Folio owner inbox read
+   and updated remote records. Test records were deleted. Production was later
+   deployed. The current Guestbook accepts only public signatures and optional
+   messages; Submit stays private. Broader abuse testing remains open.
 3. Add explicit inbox export and deliberate deletion. Document retention and
    require confirmation before deletion.
+   JSON export and mark-handled controls are implemented. Automatic retention
+   prunes handled private records after 30 days on later POSTs, and the newest
+   500 public Guestbook entries are kept. Manual deletion in the owner UI is
+   still open.
 
 **Done when:** hosted claims have been exercised against real Pages and D1
 resources. They do not block local site building.

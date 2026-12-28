@@ -13,21 +13,14 @@
     <script src="./submit.js" defer></script>
   </head>
   <body>
-    <header class="site-header">
-      {% if has_logo %}<img class="site-logo" src="./logo.webp" alt="" aria-hidden="true">{% endif %}
-      <a class="site-title" href="./">{{ site.title }}</a>
-      {% if rss_enabled %}<a class="site-rss-link" href="./z.xml" aria-label="RSS feed">RSS</a>{% endif %}
-      <a class="site-submit-link" href="./submit.html" aria-current="page">Submit</a>
-      {% if social_links %}
-      {% include "_social_links.html.jinja" %}
-      {% endif %}
-    </header>
+    {% include "_site_header.html.jinja" %}
     <main class="submit-page">
       <h1>Submit</h1>
+      <p>Send a private message to the site owner. It will not appear in the Guestbook.</p>
       <form id="submit-form" action="./api/submit" method="post">
         <div class="submit-field">
-          <label for="submit-name">Name</label>
-          <input id="submit-name" name="name" autocomplete="name" maxlength="100" required>
+          <label for="submit-name">Name (optional)</label>
+          <input id="submit-name" name="name" autocomplete="nickname" maxlength="100" placeholder="Anonymous">
         </div>
         <div class="submit-field">
           <label for="submit-email">Email</label>

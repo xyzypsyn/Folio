@@ -2,6 +2,8 @@ import tempfile
 import tomllib
 import unittest
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +16,68 @@ from src.site_links import site_social_links
 
 
 class SiteSettingsTests(unittest.TestCase):
+    def test_overlapping_settings_saves_preserve_independent_changes(self) -> None:
+        from src import site_settings
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+            first_read = threading.Event()
+            release_first = threading.Event()
+            second_started = threading.Event()
+            second_read = threading.Event()
+            original_read = site_settings._read_config_document
+
+            def paused_read(path):
+                document = original_read(path)
+                if not first_read.is_set():
+                    first_read.set()
+                    if not release_first.wait(5):
+                        raise TimeoutError("Settings save was not released")
+                else:
+                    second_read.set()
+                return document
+
+            def save_title():
+                second_started.set()
+                return save_project_settings(
+                    root, output="build", pages_enabled=False,
+                    project_name="", branch="", site_title="Updated title",
+                )
+
+            with patch.object(site_settings, "_read_config_document", side_effect=paused_read):
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    first = executor.submit(save_site_dark_mode, root, True)
+                    try:
+                        self.assertTrue(first_read.wait(5))
+                        second = executor.submit(save_title)
+                        self.assertTrue(second_started.wait(5))
+                        self.assertFalse(second_read.wait(0.2))
+                    finally:
+                        release_first.set()
+                    first.result(timeout=5)
+                    second.result(timeout=5)
+            settings = project_settings(root)
+            self.assertTrue(settings["dark_mode"])
+            self.assertEqual(settings["site_title"], "Updated title")
+
+    def test_pages_creation_preserves_settings_saved_during_remote_request(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.make_project(Path(temporary))
+
+            def remote_create(*args):
+                save_project_settings(
+                    root, output="public", pages_enabled=False,
+                    project_name="", branch="", site_title="New title",
+                )
+                return {"name": "new-site", "production_branch": "main"}
+
+            with patch("src.site_settings.create_pages_project", side_effect=remote_create):
+                create_and_configure_pages_project(root, "new-site", "main")
+            settings = project_settings(root)
+            self.assertEqual(settings["output"], "public")
+            self.assertEqual(settings["site_title"], "New title")
+            self.assertEqual(settings["project_name"], "new-site")
+
     def test_new_pages_project_becomes_deployment_target(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = self.make_project(Path(temporary))

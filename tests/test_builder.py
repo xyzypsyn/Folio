@@ -556,6 +556,8 @@ Draft details.
             self.assertIn('class="post-header"', output)
             self.assertIn('rel="alternate" type="application/rss+xml"', output)
             self.assertIn('class="site-rss-link" href="./z.xml"', output)
+            self.assertLess(output.index('mailto:hello@example.test'), output.index('tel:'))
+            self.assertLess(output.index('tel:'), output.index('class="site-rss-link"'))
             self.assertIn('class="post-header"', output[earlier_position:])
             site_styles = (root / "build/z.css").read_text(encoding="utf-8")
             self.assertIn("grid-template-columns: minmax(0, 1fr) auto", site_styles)
@@ -604,7 +606,7 @@ Draft details.
             self.assertNotIn('id="submit-discord-invite"', submit_page)
             self.assertNotIn('id="submit-other-links"', submit_page)
             self.assertNotIn('id="submit-spotify"', submit_page)
-            self.assertIn('name="name" autocomplete="name" maxlength="100" required', submit_page)
+            self.assertIn('name="name" autocomplete="nickname" maxlength="100" placeholder="Anonymous"', submit_page)
             site_script = (root / "build/z.js").read_text(encoding="utf-8")
             self.assertIn('document.addEventListener("ended"', site_script)
             self.assertIn("next.play()", site_script)
@@ -661,6 +663,11 @@ Draft details.
                 'class="site-rss-link" href="./z.xml"',
                 (root / "build/submit.html").read_text(encoding="utf-8"),
             )
+            submit_output = (root / "build/submit.html").read_text(encoding="utf-8")
+            self.assertLess(
+                submit_output.index('class="site-rss-link"'),
+                submit_output.index('class="site-submit-link"'),
+            )
             self.assertFalse((root / ".author-preview").exists())
 
             self.assertEqual(build(root, include_drafts=True), (2, 1))
@@ -668,6 +675,7 @@ Draft details.
                 encoding="utf-8"
             )
             self.assertIn("unpublished-draft", preview)
+            self.assertLess(preview.index('tel:'), preview.index('class="site-rss-link"'))
             self.assertIn("Draft preview only", preview)
             self.assertEqual(
                 (root / ".author-preview/vv/00007.txt").read_text(

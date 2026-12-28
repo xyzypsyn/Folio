@@ -12,6 +12,7 @@ from tomlkit.items import Table
 from .config import load_config, output_directory
 from .deployment import create_pages_project, validate_pages_target
 from .frontmatter import SourceError
+from .project_lock import project_mutation_lock, serialize_project_mutation
 from .site_branding import LOGO_SOURCE
 from .site_links import SOCIAL_PLATFORMS, site_social_links, social_setting_value
 from .submissions import DATABASE_NAME, submission_database
@@ -89,6 +90,15 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     show_submit_link = site.get("show_submit_link", False)
     if not isinstance(show_submit_link, bool):
         raise SourceError("config.toml: site.show_submit_link must be a boolean")
+    show_guestbook_link = site.get("show_guestbook_link", False)
+    if not isinstance(show_guestbook_link, bool):
+        raise SourceError("config.toml: site.show_guestbook_link must be a boolean")
+    guestbook_config = config.get("guestbook", {})
+    if not isinstance(guestbook_config, dict):
+        raise SourceError("config.toml: guestbook must be a table")
+    guestbook_database = guestbook_config.get("database", "folio-guestbook")
+    if not isinstance(guestbook_database, str) or not DATABASE_NAME.fullmatch(guestbook_database):
+        raise SourceError("config.toml: guestbook.database must be a valid D1 database name")
     rss_enabled = site.get("rss_enabled", False)
     if not isinstance(rss_enabled, bool):
         raise SourceError("config.toml: site.rss_enabled must be a boolean")
@@ -123,6 +133,8 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "dark_mode": dark_mode,
         "monospace_font": monospace_font,
         "show_submit_link": show_submit_link,
+        "show_guestbook_link": show_guestbook_link,
+        "guestbook_database": guestbook_database,
         "rss_enabled": rss_enabled,
         "suggest_filename_labels": suggest_filename_labels,
         "use_image_filename_as_alt": use_image_filename_as_alt,
@@ -131,6 +143,7 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     }
 
 
+@serialize_project_mutation
 def save_site_dark_mode(project_root: Path, dark_mode: bool) -> dict[str, Any]:
     """Persist the blog's dark_mode setting in config.toml and return updated settings."""
     root = project_root.resolve()
@@ -144,6 +157,7 @@ def save_site_dark_mode(project_root: Path, dark_mode: bool) -> dict[str, Any]:
     return project_settings(root)
 
 
+@serialize_project_mutation
 def save_project_settings(
     project_root: Path,
     *,
@@ -158,10 +172,12 @@ def save_project_settings(
     dark_mode: bool | None = None,
     monospace_font: bool | None = None,
     show_submit_link: bool | None = None,
+    show_guestbook_link: bool | None = None,
     rss_enabled: bool | None = None,
     suggest_filename_labels: bool | None = None,
     use_image_filename_as_alt: bool | None = None,
     submissions_database: str | None = None,
+    guestbook_database: str | None = None,
 ) -> dict[str, Any]:
     root = project_root.resolve()
     config_path = root / "config.toml"
@@ -183,6 +199,9 @@ def save_project_settings(
     if submissions_database is not None:
         if not DATABASE_NAME.fullmatch(submissions_database):
             raise SourceError("D1 database name must contain 1 to 64 letters, digits, hyphens, or underscores")
+    if guestbook_database is not None:
+        if not DATABASE_NAME.fullmatch(guestbook_database):
+            raise SourceError("Guestbook D1 database name must contain 1 to 64 letters, digits, hyphens, or underscores")
 
     contacts: dict[str, str | None] = {}
     for key, value, limit in (("email", email, 254), ("phone", phone, 40)):
@@ -251,6 +270,12 @@ def save_project_settings(
             raise SourceError("config.toml: project requires a [site] table")
         site_table["show_submit_link"] = bool(show_submit_link)
 
+    if show_guestbook_link is not None:
+        site_table = document.get("site")
+        if not isinstance(site_table, Table):
+            raise SourceError("config.toml: project requires a [site] table")
+        site_table["show_guestbook_link"] = bool(show_guestbook_link)
+
     if rss_enabled is not None:
         site_table = document.get("site")
         if not isinstance(site_table, Table):
@@ -315,6 +340,14 @@ def save_project_settings(
         if not isinstance(submissions_table, Table):
             raise SourceError("config.toml: submissions must be a table")
         submissions_table["database"] = submissions_database
+    if guestbook_database is not None:
+        guestbook_table = document.get("guestbook")
+        if guestbook_table is None:
+            guestbook_table = tomlkit.table()
+            document["guestbook"] = guestbook_table
+        if not isinstance(guestbook_table, Table):
+            raise SourceError("config.toml: guestbook must be a table")
+        guestbook_table["database"] = guestbook_database
     _write_config_document(root, config_path, document)
 
     return project_settings(root)
@@ -324,16 +357,19 @@ def create_and_configure_pages_project(
     project_root: Path, project_name: str, branch: str
 ) -> dict[str, str]:
     """Create a Pages project and select it for explicit future deployments."""
-    current = project_settings(project_root)
     created = create_pages_project(project_root, project_name, branch)
     try:
-        save_project_settings(
-            project_root,
-            output=current["output"],
-            pages_enabled=True,
-            project_name=created["name"],
-            branch=created["production_branch"],
-        )
+        # The remote request can take a while. Preserve settings saved while
+        # it was running, and hold the lock through the read and update.
+        with project_mutation_lock(project_root):
+            current = project_settings(project_root)
+            save_project_settings(
+                project_root,
+                output=current["output"],
+                pages_enabled=True,
+                project_name=created["name"],
+                branch=created["production_branch"],
+            )
     except (OSError, SourceError) as exc:
         raise SourceError(
             f"Cloudflare project '{created['name']}' was created, "

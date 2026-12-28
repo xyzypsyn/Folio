@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{ site.language }}" data-theme="{{ 'dark' if site.dark_mode else 'light' }}" data-font="{{ 'monospace' if site.monospace_font else 'system' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Guestbook — {{ site.title }}</title>
+    <link rel="stylesheet" href="./z.css">
+    <link rel="stylesheet" href="./site-overrides.css">
+    {% if has_logo %}<link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="./favicon.png">{% endif %}
+    <script src="./guestbook.js" defer></script>
+  </head>
+  <body>
+    {% include "_site_header.html.jinja" %}
+    <main class="submit-page">
+      <h1>Guestbook</h1>
+      <p>Sign your name, or leave it blank to sign as Anonymous. A message is optional. Everything posted here is public immediately. For a private message to the site owner, use <a href="./submit.html">Submit</a>.</p>
+      <form id="guestbook-form" action="./api/guestbook" method="post">
+        <div class="submit-field">
+          <label for="guestbook-name">Display name (optional)</label>
+          <input id="guestbook-name" name="name" autocomplete="nickname" maxlength="100" placeholder="Anonymous">
+        </div>
+        <div class="submit-field">
+          <label for="guestbook-message">Message (optional)</label>
+          <textarea id="guestbook-message" name="message" rows="2" maxlength="2000" placeholder="Optional message"></textarea>
+        </div>
+        <div class="guestbook-honeypot" aria-hidden="true">
+          <label for="guestbook-website">Leave this field empty</label>
+          <input id="guestbook-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="submit-button" type="submit">Post publicly</button>
+        <p id="guestbook-status" role="status" aria-live="polite"></p>
+      </form>
+      <section class="guestbook-list" aria-label="Public guestbook messages">
+        <h2>Public messages</h2>
+        <p id="guestbook-load-status" role="status" aria-live="polite">Loading…</p>
+        <div id="guestbook-entries"></div>
+        <button id="guestbook-more" type="button" hidden>Load older messages</button>
+      </section>
+    </main>
+  </body>
+</html>

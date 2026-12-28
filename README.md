@@ -16,15 +16,18 @@ and requires an explicit action.
 
 ### Install the Ubuntu desktop app
 
-The first release target is Ubuntu 26.04 LTS on amd64. The 0.1.1 candidate
-has not been published, so there is no public download link yet. Once you have
-the `.deb` and its matching checksum from the release page, verify it and
-install it from the directory where you downloaded it:
+The first release target is Ubuntu 26.04 LTS on amd64. The local 0.1.2
+candidate is in this checkout's `dist/` directory. From the checkout, verify
+and install it:
 
 ```bash
-sha256sum --check folio_0.1.1_all.deb.sha256
-sudo apt install ./folio_0.1.1_all.deb
+cd dist
+sha256sum --check folio_0.1.2_all.deb.sha256
+sudo apt install ./folio_0.1.2_all.deb
 ```
+
+If 0.1.2 is already installed, use
+`sudo apt install --reinstall ./folio_0.1.2_all.deb` from `dist/`.
 
 Open **Folio** from the applications menu. You can also run `folio desktop`
 from a terminal. Folio keeps each site project in a folder you choose; the
@@ -39,7 +42,9 @@ configuration; your separately stored project folders remain yours.
 
 Folio edits and builds sites locally. Saving, previewing, and building do not
 upload or publish anything. Cloudflare Pages deployment is an optional,
-separate action. DNG import needs optional `rawpy`, which is not included in
+separate action. The optional text-only Submit and Guestbook forms use separate
+D1 databases; see the [User Guide](USER_GUIDE.md) for setup and retention.
+DNG import needs optional `rawpy`, which is not included in
 the Ubuntu package.
 
 ### Install from source
@@ -134,6 +139,10 @@ through `export` and `edit`, then use `build` to update published output.
 `deploy` builds posts already marked Published and uploads them; it does not
 change post statuses. RSS can be enabled by setting `rss_enabled = true` in
 the project's `[site]` section in `config.toml`.
+
+The current maintenance baseline and repeatable checks are recorded in
+[MAINTENANCE.md](MAINTENANCE.md). Feature expansion is deferred while daily use
+identifies usability issues and bugs.
 
 ## Guides
 

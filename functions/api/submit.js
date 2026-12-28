@@ -43,7 +43,7 @@ export async function onRequestPost({ request, env }) {
     }
     fields[key] = value.trim();
   }
-  if (!fields.name) return reply({ error: "Name is required." }, 400);
+  fields.name ||= "Anonymous";
   if (fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) {
     return reply({ error: "Invalid email." }, 400);
   }
@@ -59,14 +59,27 @@ export async function onRequestPost({ request, env }) {
   );
   const rateKey = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   try {
-    await env.SUBMISSIONS_DB.prepare(
-      "INSERT INTO submissions (id, created_at, rate_key, data) VALUES (?, ?, ?, ?)"
+    const result = await env.SUBMISSIONS_DB.prepare(
+      "INSERT INTO submissions (id, created_at, rate_key, data) " +
+      "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM submissions " +
+      "WHERE handled_at IS NULL) < 500"
     ).bind(crypto.randomUUID(), new Date().toISOString(), rateKey, JSON.stringify(fields)).run();
+    if (!result.meta?.changes) {
+      return reply({ error: "The submissions inbox is full. Please try later." }, 503);
+    }
   } catch (error) {
     if (String(error).includes("UNIQUE constraint failed")) {
       return reply({ error: "Please wait a few minutes before submitting again." }, 429);
     }
     return reply({ error: "Could not save your submission." }, 500);
+  }
+  try {
+    const cutoff = new Date(Date.now() - 30 * 86400000).toISOString();
+    await env.SUBMISSIONS_DB.prepare(
+      "DELETE FROM submissions WHERE handled_at IS NOT NULL AND handled_at < ?"
+    ).bind(cutoff).run();
+  } catch {
+    // The submission was saved; cleanup can retry on a later submission.
   }
   return reply({ ok: true }, 201);
 }

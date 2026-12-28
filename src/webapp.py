@@ -47,6 +47,7 @@ from .builder import build
 from .config import load_config, output_directory
 from .deployment import deploy_pages, deploy_pages_stream, list_pages_projects
 from .frontmatter import SourceError
+from .guestbook import guestbook_database, list_guestbook, export_guestbook, update_guestbook_entry
 from .image_import import SUPPORTED_UPLOAD_EXTENSIONS, normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
 from .parser import (
@@ -63,7 +64,7 @@ from .site_settings import create_and_configure_pages_project, project_settings,
 from .site_branding import LOGO_SOURCE, save_logo
 from .site_clear import clear_site
 from .site_links import SOCIAL_PLATFORMS
-from .submissions import list_submissions, stream_submissions, submission_database
+from .submissions import list_submissions, stream_submissions, submission_database, export_submissions, mark_submission_handled
 from .workspaces import APPLICATION_ROOT
 from .youtube import extract_youtube_video_id
 
@@ -555,7 +556,102 @@ def create_app(project_root: Path) -> Flask:
             page=page,
             has_next=has_next,
             error=error,
+            csrf_token=session.setdefault("csrf_token", secrets.token_urlsafe(32)),
         )
+
+    @app.post("/submissions/export")
+    def submissions_export():
+        require_local_csrf()
+        try:
+            records = export_submissions(project_root)
+        except SourceError as exc:
+            return jsonify(error=str(exc)), 400
+        response = Response(json.dumps(records, ensure_ascii=False, indent=2) + "\n",
+                            mimetype="application/json")
+        response.headers["Content-Disposition"] = "attachment; filename=folio-submissions-export.json"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/submissions/handled")
+    def submissions_handled():
+        require_local_csrf()
+        if request.form.get("confirm") != "yes":
+            abort(400)
+        try:
+            mark_submission_handled(project_root, request.form.get("id", ""))
+        except SourceError as exc:
+            return render_template("author_error.html.jinja", message=str(exc)), 400
+        return redirect("/submissions" + ("?desktop=1" if request.form.get("desktop") == "1" else ""))
+
+    @app.get("/guestbook-inbox")
+    def guestbook_inbox():
+        try:
+            page = int(request.args.get("page", "1"))
+            if page < 1 or page > 10000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        desktop_mode = request.args.get("desktop") == "1"
+        token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        try:
+            database_name = guestbook_database(project_root)
+            if desktop_mode:
+                entries, has_next = [], False
+            else:
+                entries, has_next = list_guestbook(project_root, page)
+            error = None
+        except SourceError as exc:
+            database_name = ""
+            entries, has_next, error = [], False, str(exc)
+        return render_template(
+            "guestbook_inbox.html.jinja", project_root=project_root,
+            database_name=database_name, entries=entries, has_next=has_next,
+            page=page, error=error, csrf_token=token, desktop_mode=desktop_mode,
+        )
+
+    @app.get("/api/guestbook-inbox")
+    def guestbook_inbox_records():
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            abort(403)
+        try:
+            page = int(request.args.get("page", "1"))
+            if page < 1 or page > 10000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        try:
+            entries, has_next = list_guestbook(project_root, page)
+        except SourceError as exc:
+            return jsonify(error=str(exc)), 503
+        response = jsonify(entries=entries, has_next=has_next)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/guestbook-inbox/action")
+    def guestbook_inbox_action():
+        require_local_csrf()
+        action = request.form.get("action", "")
+        if action == "handled" and request.form.get("confirm") != "yes":
+            abort(400)
+        try:
+            update_guestbook_entry(project_root, request.form.get("id", ""), action)
+        except SourceError as exc:
+            return render_template("author_error.html.jinja", message=str(exc)), 400
+        return redirect("/guestbook-inbox" + ("?desktop=1" if request.form.get("desktop") == "1" else ""))
+
+    @app.post("/guestbook-inbox/export")
+    def guestbook_inbox_export():
+        require_local_csrf()
+        try:
+            records = export_guestbook(project_root)
+        except SourceError as exc:
+            return jsonify(error=str(exc)), 400
+        response = Response(json.dumps(records, ensure_ascii=False, indent=2) + "\n",
+                            mimetype="application/json")
+        response.headers["Content-Disposition"] = "attachment; filename=folio-guestbook-export.json"
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/api/submissions/stream")
     def submissions_stream():
@@ -639,6 +735,10 @@ def create_app(project_root: Path) -> Flask:
                 show_submit_link: bool | None = request.form.get("show_submit_link") in {"on", "true", "1"}
             else:
                 show_submit_link = None
+            if "show_guestbook_link_submitted" in request.form or "show_guestbook_link" in request.form:
+                show_guestbook_link: bool | None = request.form.get("show_guestbook_link") in {"on", "true", "1"}
+            else:
+                show_guestbook_link = None
             if "rss_enabled_submitted" in request.form or "rss_enabled" in request.form:
                 rss_enabled: bool | None = request.form.get("rss_enabled") in {"on", "true", "1"}
             else:
@@ -665,10 +765,12 @@ def create_app(project_root: Path) -> Flask:
                 dark_mode=dark_mode,
                 monospace_font=monospace_font,
                 show_submit_link=show_submit_link,
+                show_guestbook_link=show_guestbook_link,
                 rss_enabled=rss_enabled,
                 suggest_filename_labels=suggest_filename_labels,
                 use_image_filename_as_alt=use_image_filename_as_alt,
                 submissions_database=request.form.get("submissions_database"),
+                guestbook_database=request.form.get("guestbook_database"),
             )
             logo_upload = request.files.get("logo")
             if logo_upload and logo_upload.filename:
