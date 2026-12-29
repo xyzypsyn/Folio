@@ -61,11 +61,12 @@ output, and optional Cloudflare Pages deployment details. Changes are saved to
 the selected site's `config.toml`; site appearance changes apply on the next
 build.
 
-For visitor messages, Folio offers a private **Submit** form and a public
-**Guestbook**. Guestbook posts appear immediately. The forms use separate Cloudflare
-D1 databases. Follow **Receive visitor messages** in the [User Guide](USER_GUIDE.md)
-before enabling the links or deploying the forms. No payment method, Turnstile,
-or media storage is needed for this text-only setup.
+For visitor messages, Folio offers private **Submit** and **Contact** forms and
+a public **Guestbook**. Guestbook posts appear immediately. Each form uses a
+separate Cloudflare D1 database and inbox. Use **Settings → Visitor submissions**
+to check Wrangler and create plus initialize databases. Follow **Receive visitor
+messages** in the [User Guide](USER_GUIDE.md) for Pages bindings and retention.
+No payment method, Turnstile, or media storage is needed for this text-only setup.
 
 In the editor, create an entry and add text or media. Keep its status as
 **Draft** while composing; drafts appear in the local preview but are excluded

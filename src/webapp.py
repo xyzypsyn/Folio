@@ -46,7 +46,9 @@ from .authoring import (
 from .builder import build
 from .config import load_config, output_directory
 from .deployment import deploy_pages, deploy_pages_stream, list_pages_projects
+from .d1_setup import create_and_initialize_d1, wrangler_status
 from .frontmatter import SourceError
+from .contacts import contact_database, export_contact, list_contact, mark_contact_handled
 from .guestbook import guestbook_database, list_guestbook, export_guestbook, update_guestbook_entry
 from .image_import import SUPPORTED_UPLOAD_EXTENSIONS, normalize_image
 from .limits import MAX_DEPLOYED_FILE_BYTES
@@ -609,6 +611,75 @@ def create_app(project_root: Path) -> Flask:
             page=page, error=error, csrf_token=token, desktop_mode=desktop_mode,
         )
 
+    @app.get("/contact-inbox")
+    def contact_inbox():
+        try:
+            page = int(request.args.get("page", "1"))
+            if page < 1 or page > 10000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        desktop_mode = request.args.get("desktop") == "1"
+        token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        try:
+            database_name = contact_database(project_root)
+            if desktop_mode:
+                entries, has_next = [], False
+            else:
+                entries, has_next = list_contact(project_root, page)
+            error = None
+        except SourceError as exc:
+            database_name = ""
+            entries, has_next, error = [], False, str(exc)
+        return render_template(
+            "contact_inbox.html.jinja", project_root=project_root,
+            database_name=database_name, entries=entries, has_next=has_next,
+            page=page, error=error, csrf_token=token, desktop_mode=desktop_mode,
+        )
+
+    @app.get("/api/contact-inbox")
+    def contact_inbox_records():
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            abort(403)
+        try:
+            page = int(request.args.get("page", "1"))
+            if page < 1 or page > 10000:
+                raise ValueError
+        except ValueError:
+            abort(400)
+        try:
+            entries, has_next = list_contact(project_root, page)
+        except SourceError as exc:
+            return jsonify(error=str(exc)), 503
+        response = jsonify(entries=entries, has_next=has_next)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/contact-inbox/handled")
+    def contact_inbox_handled():
+        require_local_csrf()
+        if request.form.get("confirm") != "yes":
+            abort(400)
+        try:
+            mark_contact_handled(project_root, request.form.get("id", ""))
+        except SourceError as exc:
+            return render_template("author_error.html.jinja", message=str(exc)), 400
+        return redirect("/contact-inbox" + ("?desktop=1" if request.form.get("desktop") == "1" else ""))
+
+    @app.post("/contact-inbox/export")
+    def contact_inbox_export():
+        require_local_csrf()
+        try:
+            records = export_contact(project_root)
+        except SourceError as exc:
+            return jsonify(error=str(exc)), 400
+        response = Response(json.dumps(records, ensure_ascii=False, indent=2) + "\n",
+                            mimetype="application/json")
+        response.headers["Content-Disposition"] = "attachment; filename=folio-contact-export.json"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/api/guestbook-inbox")
     def guestbook_inbox_records():
         origin = request.headers.get("Origin")
@@ -713,6 +784,41 @@ def create_app(project_root: Path) -> Flask:
             return jsonify(error=str(exc)), 400
         return jsonify(project=created, settings=project_settings(project_root))
 
+    @app.post("/api/settings/wrangler-status")
+    def settings_wrangler_status():
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            abort(403)
+        expected_token = session.get("csrf_token", "")
+        supplied_token = request.form.get("csrf_token", "")
+        if not expected_token or not hmac.compare_digest(expected_token, supplied_token):
+            abort(403)
+        try:
+            return jsonify(wrangler_status(project_root))
+        except (SourceError, OSError, ValueError) as exc:
+            return jsonify(error=str(exc)), 400
+
+    @app.post("/api/settings/d1/create")
+    def settings_create_d1():
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            abort(403)
+        expected_token = session.get("csrf_token", "")
+        supplied_token = request.form.get("csrf_token", "")
+        if not expected_token or not hmac.compare_digest(expected_token, supplied_token):
+            abort(403)
+        if request.form.get("confirm") != "yes":
+            return jsonify(error="Confirm D1 creation before continuing."), 400
+        try:
+            result = create_and_initialize_d1(
+                project_root,
+                request.form.get("feature", ""),
+                request.form.get("database_name", ""),
+            )
+        except (SourceError, OSError, ValueError) as exc:
+            return jsonify(error=str(exc)), 400
+        return jsonify(setup=True, **result)
+
     @app.put("/api/settings")
     def save_settings():
         origin = request.headers.get("Origin")
@@ -739,6 +845,10 @@ def create_app(project_root: Path) -> Flask:
                 show_guestbook_link: bool | None = request.form.get("show_guestbook_link") in {"on", "true", "1"}
             else:
                 show_guestbook_link = None
+            if "show_contact_link_submitted" in request.form or "show_contact_link" in request.form:
+                show_contact_link: bool | None = request.form.get("show_contact_link") in {"on", "true", "1"}
+            else:
+                show_contact_link = None
             if "rss_enabled_submitted" in request.form or "rss_enabled" in request.form:
                 rss_enabled: bool | None = request.form.get("rss_enabled") in {"on", "true", "1"}
             else:
@@ -766,11 +876,13 @@ def create_app(project_root: Path) -> Flask:
                 monospace_font=monospace_font,
                 show_submit_link=show_submit_link,
                 show_guestbook_link=show_guestbook_link,
+                show_contact_link=show_contact_link,
                 rss_enabled=rss_enabled,
                 suggest_filename_labels=suggest_filename_labels,
                 use_image_filename_as_alt=use_image_filename_as_alt,
                 submissions_database=request.form.get("submissions_database"),
                 guestbook_database=request.form.get("guestbook_database"),
+                contact_database=request.form.get("contact_database"),
             )
             logo_upload = request.files.get("logo")
             if logo_upload and logo_upload.filename:

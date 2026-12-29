@@ -42,8 +42,9 @@ configuration; your separately stored project folders remain yours.
 
 Folio edits and builds sites locally. Saving, previewing, and building do not
 upload or publish anything. Cloudflare Pages deployment is an optional,
-separate action. The optional text-only Submit and Guestbook forms use separate
-D1 databases; see the [User Guide](USER_GUIDE.md) for setup and retention.
+separate action. The optional text-only Submit, Contact, and Guestbook forms
+use separate D1 databases and owner inboxes; see the [User Guide](USER_GUIDE.md)
+for setup and retention.
 DNG import needs optional `rawpy`, which is not included in
 the Ubuntu package.
 

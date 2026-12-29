@@ -13,6 +13,7 @@
     <a href="/preview-build?desktop=1"{% if request.path == '/preview-build' %} aria-current="page"{% endif %}>Preview &amp; Build</a>
     <a href="/settings?desktop=1"{% if request.path == '/settings' %} aria-current="page"{% endif %}>Settings</a>
     <a href="/submissions?desktop=1"{% if request.path == '/submissions' %} aria-current="page"{% endif %}>Submissions</a>
+    <a href="/contact-inbox?desktop=1"{% if request.path == '/contact-inbox' %} aria-current="page"{% endif %}>Contact inbox</a>
     <a href="/guestbook-inbox?desktop=1"{% if request.path == '/guestbook-inbox' %} aria-current="page"{% endif %}>Guestbook inbox</a>
   </nav>
   <div class="desktop-sidebar-context">
@@ -48,6 +49,8 @@
     <h2>Site settings</h2><p>Identity, build output, appearance, and optional Pages configuration.</p>
     {% elif request.path == '/submissions' %}
     <h2>Submissions</h2><p>Visitor submissions stored by the configured service.</p>
+    {% elif request.path == '/contact-inbox' %}
+    <h2>Contact inbox</h2><p>Private messages sent through the Contact page.</p>
     {% elif request.path == '/guestbook-inbox' %}
     <h2>Guestbook inbox</h2><p>Review public posts and any older private messages.</p>
     {% elif request.path.startswith('/history/') %}

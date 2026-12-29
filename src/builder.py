@@ -46,6 +46,7 @@ def build_transaction():
 MANAGED_SITE_ASSETS = (
     (Path("templates/index.html.jinja"), "template"),
     (Path("templates/submit.html.jinja"), "template"),
+    (Path("templates/contact.html.jinja"), "template"),
     (Path("templates/guestbook.html.jinja"), "template"),
     (Path("templates/_site_header.html.jinja"), "template"),
     (Path("templates/_post.html.jinja"), "template"),
@@ -54,9 +55,11 @@ MANAGED_SITE_ASSETS = (
     (Path("static/z.css"), "static"),
     (Path("static/z.js"), "static"),
     (Path("static/submit.js"), "static"),
+    (Path("static/contact.js"), "static"),
     (Path("static/guestbook.js"), "static"),
     (Path("static/_routes.json"), "static"),
     (Path("functions/api/submit.js"), "function"),
+    (Path("functions/api/contact.js"), "function"),
     (Path("functions/api/guestbook.js"), "function"),
 )
 
@@ -670,6 +673,9 @@ def _build_unlocked(
         show_guestbook_link = config["site"].get("show_guestbook_link", False)
         if not isinstance(show_guestbook_link, bool):
             raise SourceError("config.toml: site.show_guestbook_link must be a boolean")
+        show_contact_link = config["site"].get("show_contact_link", False)
+        if not isinstance(show_contact_link, bool):
+            raise SourceError("config.toml: site.show_contact_link must be a boolean")
         rss_enabled = config["site"].get("rss_enabled", False)
         if not isinstance(rss_enabled, bool):
             raise SourceError("config.toml: site.rss_enabled must be a boolean")
@@ -698,6 +704,7 @@ def _build_unlocked(
                 has_logo=has_logo,
                 show_submit_link=show_submit_link,
                 show_guestbook_link=show_guestbook_link,
+                show_contact_link=show_contact_link,
                 rss_enabled=rss_enabled,
                 current_page="index",
                 posts=enrich_posts(initial_posts),
@@ -713,16 +720,29 @@ def _build_unlocked(
             submit_page = environment.get_template("submit.html.jinja").render(
                 site=config["site"], has_logo=has_logo, social_links=social_links,
                 rss_enabled=rss_enabled, show_guestbook_link=show_guestbook_link,
-                show_submit_link=show_submit_link, current_page="submit",
+                show_submit_link=show_submit_link, show_contact_link=show_contact_link,
+                current_page="submit",
             )
             (temporary_dir / "submit.html").write_text(submit_page, encoding="utf-8")
             record_output("submit.html", submit_key)
+
+        contact_key = _input_fingerprint([render_environment_key, "contact"])
+        if not reuse_output("contact.html", contact_key):
+            contact_page = environment.get_template("contact.html.jinja").render(
+                site=config["site"], has_logo=has_logo, social_links=social_links,
+                rss_enabled=rss_enabled, show_guestbook_link=show_guestbook_link,
+                show_submit_link=show_submit_link, show_contact_link=show_contact_link,
+                current_page="contact",
+            )
+            (temporary_dir / "contact.html").write_text(contact_page, encoding="utf-8")
+            record_output("contact.html", contact_key)
 
         guestbook_key = _input_fingerprint([render_environment_key, "guestbook"])
         if not reuse_output("guestbook.html", guestbook_key):
             guestbook_page = environment.get_template("guestbook.html.jinja").render(
                 site=config["site"], has_logo=has_logo, social_links=social_links,
                 show_submit_link=show_submit_link,
+                show_contact_link=show_contact_link,
                 show_guestbook_link=show_guestbook_link, rss_enabled=rss_enabled,
                 current_page="guestbook",
             )
@@ -767,6 +787,7 @@ def _build_unlocked(
                 has_logo=has_logo,
                 show_submit_link=show_submit_link,
                 show_guestbook_link=show_guestbook_link,
+                show_contact_link=show_contact_link,
                 rss_enabled=rss_enabled,
                 current_page="index",
                 posts=enrich_posts(chunk),

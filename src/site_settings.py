@@ -93,12 +93,21 @@ def project_settings(project_root: Path) -> dict[str, Any]:
     show_guestbook_link = site.get("show_guestbook_link", False)
     if not isinstance(show_guestbook_link, bool):
         raise SourceError("config.toml: site.show_guestbook_link must be a boolean")
+    show_contact_link = site.get("show_contact_link", False)
+    if not isinstance(show_contact_link, bool):
+        raise SourceError("config.toml: site.show_contact_link must be a boolean")
     guestbook_config = config.get("guestbook", {})
     if not isinstance(guestbook_config, dict):
         raise SourceError("config.toml: guestbook must be a table")
     guestbook_database = guestbook_config.get("database", "folio-guestbook")
     if not isinstance(guestbook_database, str) or not DATABASE_NAME.fullmatch(guestbook_database):
         raise SourceError("config.toml: guestbook.database must be a valid D1 database name")
+    contact_config = config.get("contact", {})
+    if not isinstance(contact_config, dict):
+        raise SourceError("config.toml: contact must be a table")
+    contact_database = contact_config.get("database", "folio-contact")
+    if not isinstance(contact_database, str) or not DATABASE_NAME.fullmatch(contact_database):
+        raise SourceError("config.toml: contact.database must be a valid D1 database name")
     rss_enabled = site.get("rss_enabled", False)
     if not isinstance(rss_enabled, bool):
         raise SourceError("config.toml: site.rss_enabled must be a boolean")
@@ -134,7 +143,9 @@ def project_settings(project_root: Path) -> dict[str, Any]:
         "monospace_font": monospace_font,
         "show_submit_link": show_submit_link,
         "show_guestbook_link": show_guestbook_link,
+        "show_contact_link": show_contact_link,
         "guestbook_database": guestbook_database,
+        "contact_database": contact_database,
         "rss_enabled": rss_enabled,
         "suggest_filename_labels": suggest_filename_labels,
         "use_image_filename_as_alt": use_image_filename_as_alt,
@@ -173,11 +184,13 @@ def save_project_settings(
     monospace_font: bool | None = None,
     show_submit_link: bool | None = None,
     show_guestbook_link: bool | None = None,
+    show_contact_link: bool | None = None,
     rss_enabled: bool | None = None,
     suggest_filename_labels: bool | None = None,
     use_image_filename_as_alt: bool | None = None,
     submissions_database: str | None = None,
     guestbook_database: str | None = None,
+    contact_database: str | None = None,
 ) -> dict[str, Any]:
     root = project_root.resolve()
     config_path = root / "config.toml"
@@ -202,6 +215,9 @@ def save_project_settings(
     if guestbook_database is not None:
         if not DATABASE_NAME.fullmatch(guestbook_database):
             raise SourceError("Guestbook D1 database name must contain 1 to 64 letters, digits, hyphens, or underscores")
+    if contact_database is not None:
+        if not DATABASE_NAME.fullmatch(contact_database):
+            raise SourceError("Contact D1 database name must contain 1 to 64 letters, digits, hyphens, or underscores")
 
     contacts: dict[str, str | None] = {}
     for key, value, limit in (("email", email, 254), ("phone", phone, 40)):
@@ -276,6 +292,12 @@ def save_project_settings(
             raise SourceError("config.toml: project requires a [site] table")
         site_table["show_guestbook_link"] = bool(show_guestbook_link)
 
+    if show_contact_link is not None:
+        site_table = document.get("site")
+        if not isinstance(site_table, Table):
+            raise SourceError("config.toml: project requires a [site] table")
+        site_table["show_contact_link"] = bool(show_contact_link)
+
     if rss_enabled is not None:
         site_table = document.get("site")
         if not isinstance(site_table, Table):
@@ -348,8 +370,37 @@ def save_project_settings(
         if not isinstance(guestbook_table, Table):
             raise SourceError("config.toml: guestbook must be a table")
         guestbook_table["database"] = guestbook_database
+    if contact_database is not None:
+        contact_table = document.get("contact")
+        if contact_table is None:
+            contact_table = tomlkit.table()
+            document["contact"] = contact_table
+        if not isinstance(contact_table, Table):
+            raise SourceError("config.toml: contact must be a table")
+        contact_table["database"] = contact_database
     _write_config_document(root, config_path, document)
 
+    return project_settings(root)
+
+
+@serialize_project_mutation
+def save_d1_database(project_root: Path, feature: str, database_name: str) -> dict[str, Any]:
+    """Save one service's D1 selection without rewriting other settings."""
+    if feature not in {"submissions", "guestbook", "contact"}:
+        raise SourceError("Unknown D1 feature")
+    if not isinstance(database_name, str) or not DATABASE_NAME.fullmatch(database_name):
+        raise SourceError("D1 database name must contain 1 to 64 letters, digits, hyphens, or underscores")
+    root = project_root.resolve()
+    config_path = root / "config.toml"
+    document = _read_config_document(config_path)
+    table = document.get(feature)
+    if table is None:
+        table = tomlkit.table()
+        document[feature] = table
+    if not isinstance(table, Table):
+        raise SourceError(f"config.toml: {feature} must be a table")
+    table["database"] = database_name
+    _write_config_document(root, config_path, document)
     return project_settings(root)
 
 

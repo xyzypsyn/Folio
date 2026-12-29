@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{ site.language }}" data-theme="{{ 'dark' if site.dark_mode else 'light' }}" data-font="{{ 'monospace' if site.monospace_font else 'system' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Contact — {{ site.title }}</title>
+    <link rel="stylesheet" href="./z.css">
+    <link rel="stylesheet" href="./site-overrides.css">
+    {% if rss_enabled %}<link rel="alternate" type="application/rss+xml" title="{{ site.title|e }} RSS" href="./z.xml">{% endif %}
+    {% if has_logo %}<link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">{% endif %}
+    <script src="./contact.js" defer></script>
+  </head>
+  <body>
+    {% include "_site_header.html.jinja" %}
+    <main class="submit-page">
+      <h1>Contact</h1>
+      <p>Send a private message to the site owner. Messages are stored in the private Contact inbox and are not sent by email.</p>
+      <form id="contact-form" action="./api/contact" method="post">
+        <div class="submit-field">
+          <label for="contact-name">Name</label>
+          <input id="contact-name" name="name" autocomplete="name" maxlength="100" required>
+        </div>
+        <div class="submit-field">
+          <label for="contact-email">Email</label>
+          <input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <div class="submit-field">
+          <label for="contact-message">Message</label>
+          <textarea id="contact-message" name="message" rows="8" maxlength="4000" required></textarea>
+        </div>
+        <div class="guestbook-honeypot" aria-hidden="true">
+          <label for="contact-website">Leave this field empty</label>
+          <input id="contact-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="submit-button" type="submit">Send message</button>
+        <p id="contact-status" role="status" aria-live="polite"></p>
+      </form>
+    </main>
+  </body>
+</html>

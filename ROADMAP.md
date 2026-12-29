@@ -46,24 +46,29 @@ and building must work without a Cloudflare account or Wrangler installation.
 - Saving and previewing are local operations. Publishing to Pages requires a
   separate, confirmed action. Draft-inclusive previews must be clearly
   distinguished from the published build.
-- The optional submission form uses the built `submit.html`, a Cloudflare
-  Pages Function, and D1. Keep credentials out of the site project.
+- Optional Submit, Contact, and Guestbook forms use separate generated pages,
+  Cloudflare Pages Functions, and D1 databases. Contact and Submit are private;
+  Guestbook posts are public. Keep credentials out of the site project.
 
 ## What exists on this branch
 
 The shared core and browser editor support text, gallery, audio, document, and
 YouTube items; media IDs and manifests; post revisions; sanitized HTML;
-published builds; draft-inclusive preview; site settings; submissions; and
-explicit Pages deployment. The GTK launcher owns project selection and the
-local server lifecycle, then opens the shared editor with an explicit desktop
-presentation flag. That context provides a project sidebar, searchable post
-list, destination navigation, and a wider work area while ordinary browser
-visits retain the existing page layout. Revisions remain attached to post
-editing; submissions stay a destination because the existing workflow supports
-reading them. The 0.1.1 package has now been launched from the applications
-menu and exercised in a graphical Ubuntu 26.04.1 amd64 VM. The remaining manual
-checks and the distinction between the VM's XFCE/xrdp session and native GNOME
-are listed below.
+published builds; draft-inclusive preview; site settings; separate Submit,
+Contact, and Guestbook forms and inboxes; and explicit Pages deployment. The
+Settings page can check Wrangler and create or initialize each form's D1
+schema. Pages bindings still require setup in Cloudflare; the new Contact
+function and its real D1 path have not been service-qualified. The GTK launcher
+owns project selection and the local server lifecycle, then opens the shared
+editor with an explicit desktop presentation flag. That context provides a
+project sidebar, searchable post list, destination navigation, and a wider
+work area while ordinary browser visits retain the existing page layout.
+Revisions remain attached to post editing; message inboxes stay destinations
+because their workflows support reading and handling records. The 0.1.1
+package has now been launched from the applications menu and exercised in a
+graphical Ubuntu 26.04.1 amd64 VM. The remaining manual checks and the
+distinction between the VM's XFCE/xrdp session and native GNOME are listed
+below.
 
 The previous native GTK post editor is preserved in
 `src/desktop_gtk_experimental.py` and is available with

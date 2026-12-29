@@ -28,6 +28,7 @@
         <a href="/">New post</a>
         <a href="/posts">Browse existing posts</a>
         <a href="/submissions">Submissions</a>
+        <a href="/contact-inbox">Contact inbox</a>
         <a href="/media">Media audit</a>
         <a href="/settings" aria-current="page">Settings</a>
       </nav>
@@ -136,6 +137,15 @@
             <span class="toggle-switch-label">Show Guestbook link in site header</span>
           </label>
           <p>Enable only after the Guestbook D1 binding and schema have been checked. The page remains available at <code>guestbook.html</code> when hidden.</p>
+          <input type="hidden" name="show_contact_link_submitted" value="1">
+          <label class="toggle-switch" for="settings-show-contact-link">
+            <input id="settings-show-contact-link" class="toggle-switch-input"
+              name="show_contact_link" type="checkbox" role="switch"
+              {% if settings.show_contact_link %}checked{% endif %}>
+            <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+            <span class="toggle-switch-label">Show Contact link in site header</span>
+          </label>
+          <p>The page remains available at <code>contact.html</code> when this link is hidden.</p>
           <input type="hidden" name="rss_enabled_submitted" value="1">
           <label class="toggle-switch" for="settings-rss-enabled">
             <input
@@ -225,11 +235,21 @@
         <fieldset>
           <legend>Visitor submissions</legend>
           <label for="submissions-database">Submissions D1 database</label>
-          <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64">
-          <p>Enter the name of an existing Cloudflare D1 database. The local Submissions page reads it through Wrangler. This is separate from the Pages deployment project.</p>
+          <input id="submissions-database" name="submissions_database" value="{{ settings.submissions_database }}" maxlength="64" pattern="[A-Za-z0-9_-]{1,64}">
+          <p>Submit messages are private and use their own D1 database. The local Submissions inbox reads it through Wrangler.</p>
+          <button id="create-submissions-d1" type="button" data-feature="submissions">Set up this D1</button>
+          <label for="contact-database">Contact D1 database</label>
+          <input id="contact-database" name="contact_database" value="{{ settings.contact_database }}" maxlength="64" pattern="[A-Za-z0-9_-]{1,64}">
+          <p>Contact messages are private and use a separate database and inbox from Submit.</p>
+          <button id="create-contact-d1" type="button" data-feature="contact">Set up this D1</button>
           <label for="guestbook-database">Guestbook D1 database</label>
-          <input id="guestbook-database" name="guestbook_database" value="{{ settings.guestbook_database }}" maxlength="64">
-          <p>Guestbook posts are public; Submit messages are private. Keep them in separate D1 databases. The Guestbook Pages binding is <code>GUESTBOOK_DB</code>.</p>
+          <input id="guestbook-database" name="guestbook_database" value="{{ settings.guestbook_database }}" maxlength="64" pattern="[A-Za-z0-9_-]{1,64}">
+          <p>Guestbook posts are public and stay separate from private messages.</p>
+          <button id="create-guestbook-d1" type="button" data-feature="guestbook">Set up this D1</button>
+          <button id="check-wrangler-d1" type="button">Check Wrangler and load D1 databases</button>
+          <p id="wrangler-d1-status" class="status-banner" role="status" aria-live="polite"></p>
+          <ul id="wrangler-d1-list" class="hint" aria-label="D1 databases in Wrangler"></ul>
+          <p class="hint">Creating a database and applying its schema are remote Cloudflare changes. Folio asks before each setup. Afterward, configure Pages bindings <code>SUBMISSIONS_DB</code>, <code>CONTACT_DB</code>, and <code>GUESTBOOK_DB</code>, plus the encrypted <code>RATE_LIMIT_SECRET</code>, then redeploy. The status check verifies Wrangler login and lists D1 databases; it does not change Pages bindings.</p>
         </fieldset>
 
         <fieldset class="destructive-settings">

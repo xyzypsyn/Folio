@@ -8,6 +8,7 @@
     {% if site.phone %}<a href="tel:{{ site.phone | urlencode }}" target="_blank" rel="noopener noreferrer">{{ site.phone }}</a>{% endif %}
   </nav>
   {% endif %}
+  {% if show_contact_link or current_page == 'contact' %}<a class="site-contact-link" href="./contact.html"{% if current_page == 'contact' %} aria-current="page"{% endif %}>Contact</a>{% endif %}
   {% if rss_enabled %}<a class="site-rss-link" href="./z.xml" aria-label="RSS feed">RSS</a>{% endif %}
   {% if social_links %}{% include "_social_links.html.jinja" %}{% endif %}
   {% if show_guestbook_link or current_page == 'guestbook' %}<a class="site-guestbook-link" href="./guestbook.html"{% if current_page == 'guestbook' %} aria-current="page"{% endif %}>Guestbook</a>{% endif %}

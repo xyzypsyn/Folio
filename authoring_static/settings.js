@@ -14,6 +14,9 @@
   const emptySiteKeepData = document.querySelector("#empty-site-keep-data");
   const emptySiteMessage = document.querySelector("#empty-site-message");
   const emptySiteStatus = document.querySelector("#empty-site-status");
+  const wranglerD1Button = document.querySelector("#check-wrangler-d1");
+  const wranglerD1Status = document.querySelector("#wrangler-d1-status");
+  const wranglerD1List = document.querySelector("#wrangler-d1-list");
 
   logoButton.addEventListener("click", () => logoInput.click());
   logoInput.addEventListener("change", () => {
@@ -36,6 +39,109 @@
     if (state) emptySiteStatus.dataset.state = state;
     else delete emptySiteStatus.dataset.state;
   }
+
+  function setWranglerD1Status(state, text) {
+    wranglerD1Status.textContent = text;
+    if (state) wranglerD1Status.dataset.state = state;
+    else delete wranglerD1Status.dataset.state;
+  }
+
+  function renderD1List(databases, configured = {}) {
+    wranglerD1List.replaceChildren();
+    if (!databases.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "No D1 databases were found.";
+      wranglerD1List.append(empty);
+    }
+    const names = new Set(databases.map((database) => database.name));
+    for (const database of databases) {
+      const item = document.createElement("li");
+      item.textContent = database.name;
+      wranglerD1List.append(item);
+    }
+    const labels = { submissions: "Submit", contact: "Contact", guestbook: "Guestbook" };
+    for (const [feature, entry] of Object.entries(configured)) {
+      const item = document.createElement("li");
+      const databaseFound = entry.found ?? names.has(entry.name);
+      const state = !databaseFound
+        ? "not found in this Wrangler account"
+        : entry.schema_ready
+          ? "database and schema ready"
+          : "database found; required schema missing or inaccessible";
+      item.textContent = `${labels[feature] || feature}: ${entry.name} — ${state}`;
+      wranglerD1List.append(item);
+    }
+  }
+
+  wranglerD1Button.addEventListener("click", async () => {
+    wranglerD1Button.disabled = true;
+    wranglerD1Button.setAttribute("aria-busy", "true");
+    setWranglerD1Status("busy", "Checking Wrangler login and D1 databases…");
+    const data = new FormData();
+    data.append("csrf_token", form.elements.csrf_token.value);
+    try {
+      const response = await fetch("/api/settings/wrangler-status", { method: "POST", body: data });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not check Wrangler status.");
+      renderD1List(result.databases || [], result.configured || {});
+      setWranglerD1Status(result.database_listed ? "success" : "error", result.message);
+    } catch (error) {
+      setWranglerD1Status("error", error.message || "Could not check Wrangler status.");
+    } finally {
+      wranglerD1Button.disabled = false;
+      wranglerD1Button.removeAttribute("aria-busy");
+    }
+  });
+
+  document.querySelectorAll("[data-feature][id$='-d1']").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const feature = button.dataset.feature;
+      const inputId = {
+        submissions: "submissions-database",
+        contact: "contact-database",
+        guestbook: "guestbook-database",
+      }[feature];
+      const input = document.getElementById(inputId);
+      const name = input.value.trim();
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) {
+        input.setCustomValidity("Use 1 to 64 letters, digits, hyphens, or underscores.");
+        input.reportValidity();
+        input.addEventListener("input", () => input.setCustomValidity(""), { once: true });
+        return;
+      }
+      const label = { submissions: "Submit", contact: "Contact", guestbook: "Guestbook" }[feature];
+      if (!window.confirm(
+        `Set up remote Cloudflare D1 database “${name}” for ${label}? Folio will create it if it does not exist, ` +
+        "or initialize it if its schema is missing. This changes the logged-in Cloudflare account and does not configure Pages bindings."
+      )) return;
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      setWranglerD1Status("busy", `Creating and initializing the ${label} database…`);
+      const data = new FormData();
+      data.append("csrf_token", form.elements.csrf_token.value);
+      data.append("confirm", "yes");
+      data.append("feature", feature);
+      data.append("database_name", name);
+      try {
+        const response = await fetch("/api/settings/d1/create", { method: "POST", body: data });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Could not set up the ${label} database.`);
+        input.value = result.database_name;
+        const setupMessage = result.already_ready
+          ? `${label} D1 was already initialized and is now selected in Folio.`
+          : result.created
+            ? `${label} D1 created and initialized.`
+            : `${label} D1 initialized.`;
+        setWranglerD1Status("success", `${setupMessage} Configure its Pages binding, then redeploy.`);
+        wranglerD1Button.click();
+      } catch (error) {
+        setWranglerD1Status("error", error.message || `Could not set up the ${label} database.`);
+      } finally {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+      }
+    });
+  });
 
   emptySiteButton.addEventListener("click", async () => {
     const keepData = emptySiteKeepData.checked;
